@@ -1,0 +1,330 @@
+"""Quadranten auf der Karte von DJI Pilot 2 (Cloud API, Map Elements).
+
+Pilot 2 holt die Ebenen per HTTP und erfährt Änderungen über den WebSocket.
+Je laufendem Einsatz gibt es eine gesperrte Ebene (Quadranten und Einsatzort),
+dazu die von Pilot verlangte geteilte Ebene für dort gezeichnete Elemente.
+Jede Verbindung vergleicht ihren letzten Stand mit dem aktuellen; so gelten
+auch Rechteänderungen und Einsatzende ohne eigene Meldungen.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+import uuid
+from datetime import datetime
+
+from sqlalchemy import delete, func, insert, select, update
+
+from open_bos_stream.auth.permissions import VIEW, may
+from open_bos_stream.db.schema import MAP_ITEM_STATUS, pilot_elements
+from open_bos_stream.incidents.map import IncidentMap
+from open_bos_stream.incidents.service import IncidentError, IncidentService
+
+
+# Nur diese Farben kennt DJI. "searching" nennt die Doku "orange".
+COLORS = {
+    "open": "#2D8CF0",
+    "assigned": "#FFBB00",
+    "searching": "#B620E0",
+    "done": "#19BE6B",
+    "finding": "#E23C39",
+}
+POSITION_COLOR = "#E23C39"
+
+# Ebenentypen der Cloud API: eigene bzw. von Pilot geteilte Ebene.
+GROUP_CUSTOM = 0
+GROUP_SHARED = 2
+SHARED_NAME = "Aus Pilot 2"
+
+ELEMENT_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+MAX_RESOURCE_BYTES = 20_000
+MAX_ELEMENTS_PER_CONTROLLER = 500
+KEEP_DAYS = 30
+# Ab so vielen Änderungen einer Ebene lädt Pilot sie besser neu.
+REFRESH_FROM = 10
+
+
+def _uuid(*parts) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, ":".join(["open-bos", *map(str, parts)])))
+
+
+SHARED_GROUP_ID = _uuid("pilot-shared")
+
+
+def group_id(incident_id: int) -> str:
+    return _uuid("incident", incident_id)
+
+
+def _millis(value) -> int:
+    try:
+        return int(datetime.fromisoformat(str(value)).timestamp() * 1000)
+    except ValueError:
+        return 0
+
+
+def _element(element_id: str, name: str, kind: int, geometry: dict, color: str,
+             created: int, updated: int, user_name: str) -> dict:
+    return {
+        "id": element_id,
+        "name": name,
+        "create_time": created,
+        "update_time": updated,
+        "resource": {
+            "type": kind,
+            "user_name": user_name,
+            "content": {
+                "type": "Feature",
+                "properties": {"color": color, "clampToGround": True},
+                "geometry": geometry,
+            },
+        },
+    }
+
+
+def _incident_group(incident: dict, items: list[dict]) -> dict:
+    title = " · ".join(part for part in (incident["code"], incident.get("keyword")) if part)
+    if incident.get("exercise"):
+        title = f"ÜBUNG {title}"
+    elements = {}
+    created = _millis(incident.get("created_at"))
+    if incident.get("latitude") is not None and incident.get("longitude") is not None:
+        element_id = _uuid("position", incident["id"])
+        elements[element_id] = _element(
+            element_id, "ÜBUNG Einsatzort" if incident.get("exercise") else "Einsatzort", 0,
+            {"type": "Point", "coordinates": [incident["longitude"], incident["latitude"]]},
+            POSITION_COLOR, created, created, "Open BOS",
+        )
+    for item in items:
+        element_id = _uuid("item", incident["id"], item["id"])
+        status = MAP_ITEM_STATUS.get(item["status"], item["status"])
+        elements[element_id] = _element(
+            element_id, f"{item['name']} · {status}", 2, item["geometry"],
+            COLORS.get(item["status"], COLORS["open"]),
+            _millis(item["created_at"]), _millis(item["updated_at"]), "Open BOS",
+        )
+    return {"name": title, "type": GROUP_CUSTOM, "is_lock": True,
+            "create_time": created, "elements": elements}
+
+
+class PilotMap:
+    def __init__(self, incidents_service: IncidentService, clock=time.time) -> None:
+        self.incidents = incidents_service
+        self.clock = clock
+
+    @property
+    def _engine(self):
+        return self.incidents.org.db.engine
+
+    def _now(self) -> int:
+        return int(self.clock() * 1000)
+
+    # -----------------------------------------------------
+    # Stand für eine Fernsteuerung
+    # -----------------------------------------------------
+
+    @staticmethod
+    def _visible_element(user: dict, row) -> bool:
+        if row.user_id == user["user_id"]:
+            return True
+        return row.organization_id is not None and may(user, "drones", VIEW, row.organization_id)
+
+    def _shared_group(self, user: dict) -> dict:
+        with self._engine.connect() as connection:
+            rows = connection.execute(
+                select(pilot_elements).order_by(pilot_elements.c.created_ms, pilot_elements.c.id)
+            ).all()
+        elements = {}
+        for row in rows:
+            if not self._visible_element(user, row):
+                continue
+            resource = json.loads(row.resource)
+            elements[row.id] = {
+                "id": row.id,
+                "name": row.name,
+                "create_time": row.created_ms,
+                "update_time": row.updated_ms,
+                "resource": resource | {"user_name": row.user_name},
+                "serial": row.serial,
+            }
+        return {"name": SHARED_NAME, "type": GROUP_SHARED, "is_lock": False,
+                "create_time": 0, "elements": elements}
+
+    def snapshot(self, user: dict) -> dict[str, dict]:
+        """Ebenen mit Elementen: geteilte Ebene und laufende Einsätze."""
+
+        result = {SHARED_GROUP_ID: self._shared_group(user)}
+        incident_map = IncidentMap(self.incidents)
+        for incident in self.incidents.visible(user, status="running"):
+            result[group_id(incident["id"])] = _incident_group(
+                incident, incident_map.items(incident["id"]))
+        return result
+
+    @staticmethod
+    def groups(snapshot: dict, wanted: list[str] | None = None) -> list[dict]:
+        """Antwort für ``GET element-groups``."""
+
+        return [
+            {
+                "id": key,
+                "name": group["name"],
+                "type": group["type"],
+                "is_lock": group["is_lock"],
+                "create_time": group["create_time"],
+                "elements": [
+                    {name: value for name, value in element.items() if name != "serial"}
+                    for element in group["elements"].values()
+                ],
+            }
+            for key, group in snapshot.items()
+            if not wanted or key in wanted
+        ]
+
+    # -----------------------------------------------------
+    # In Pilot gezeichnete Elemente
+    # -----------------------------------------------------
+
+    @staticmethod
+    def _clean_resource(kind, content) -> str:
+        if kind not in (0, 1, 2) or not isinstance(content, dict) \
+                or not isinstance(content.get("geometry"), dict):
+            raise IncidentError("Ungültiges Kartenelement.")
+        try:
+            text = json.dumps({"type": kind, "content": content}, allow_nan=False)
+        except ValueError as exc:
+            raise IncidentError("Ungültiges Kartenelement.") from exc
+        if len(text.encode()) > MAX_RESOURCE_BYTES:
+            raise IncidentError("Das Kartenelement ist zu groß.")
+        return text
+
+    def _row(self, connection, element_id: str):
+        return connection.execute(
+            select(pilot_elements).where(pilot_elements.c.id == element_id)
+        ).first()
+
+    def _own_row(self, connection, user: dict, element_id: str):
+        row = self._row(connection, element_id)
+        if row is None or not self._visible_element(user, row):
+            raise LookupError("Kartenelement nicht gefunden.")
+        return row
+
+    def create(self, user: dict, controller: dict, group: str, element_id: str,
+               name: str, resource: dict) -> str:
+        if group != SHARED_GROUP_ID:
+            raise IncidentError("Diese Ebene ist gesperrt.")
+        if not ELEMENT_ID.match(element_id or ""):
+            raise IncidentError("Ungültige Kennung.")
+        values = {
+            "name": str(name or "")[:100],
+            "resource": self._clean_resource(resource.get("type"), resource.get("content")),
+            "updated_ms": self._now(),
+        }
+        with self.incidents._lock, self._engine.begin() as connection:
+            connection.execute(delete(pilot_elements).where(
+                pilot_elements.c.updated_ms < self._now() - KEEP_DAYS * 86_400_000))
+            if self._row(connection, element_id) is not None:
+                # Wiederholte Anfrage: vorhandenes Element überschreiben.
+                self._own_row(connection, user, element_id)
+                connection.execute(update(pilot_elements)
+                                   .where(pilot_elements.c.id == element_id).values(**values))
+                return element_id
+            count = connection.execute(
+                select(func.count()).select_from(pilot_elements)
+                .where(pilot_elements.c.serial == controller["serial"])
+            ).scalar_one()
+            if count >= MAX_ELEMENTS_PER_CONTROLLER:
+                raise IncidentError("Zu viele gezeichnete Elemente. Bitte alte löschen.")
+            connection.execute(insert(pilot_elements).values(
+                id=element_id,
+                serial=controller["serial"],
+                user_id=user["user_id"],
+                organization_id=controller["organization_id"],
+                user_name=str(user.get("display_name") or user["username"])[:80],
+                created_ms=values["updated_ms"],
+                **values,
+            ))
+        return element_id
+
+    def update(self, user: dict, element_id: str, name: str | None, content: dict | None) -> str:
+        with self.incidents._lock, self._engine.begin() as connection:
+            row = self._own_row(connection, user, element_id)
+            values: dict = {"updated_ms": self._now()}
+            if name is not None:
+                values["name"] = str(name)[:100]
+            if content is not None:
+                kind = json.loads(row.resource)["type"]
+                values["resource"] = self._clean_resource(kind, content)
+            connection.execute(update(pilot_elements)
+                               .where(pilot_elements.c.id == element_id).values(**values))
+        return element_id
+
+    def remove(self, user: dict, element_id: str) -> str:
+        with self.incidents._lock, self._engine.begin() as connection:
+            self._own_row(connection, user, element_id)
+            connection.execute(delete(pilot_elements).where(pilot_elements.c.id == element_id))
+        return element_id
+
+
+# ----------------------------------------------------------------------
+# Änderungen für den WebSocket
+# ----------------------------------------------------------------------
+
+
+def _message(code: str, data: dict, now: int) -> dict:
+    return {"biz_code": code, "version": "1.0", "timestamp": now, "data": data}
+
+
+def _push(element: dict, group: str) -> dict:
+    return {"id": element["id"], "group_id": group, "name": element["name"],
+            "resource": element["resource"]}
+
+
+def _same(first: dict, second: dict) -> bool:
+    return first["name"] == second["name"] and first["resource"] == second["resource"]
+
+
+def changes(old: dict, new: dict, serial: str, now: int) -> list[dict]:
+    """Meldungen, die ``old`` auf den Stand ``new`` bringen.
+
+    Eigene Elemente der Fernsteuerung ``serial`` werden nicht zurückgemeldet.
+    """
+
+    messages: list[dict] = []
+    refresh: list[str] = []
+    for key in sorted(set(old) | set(new)):
+        before = old.get(key, {}).get("elements", {})
+        after = new.get(key, {}).get("elements", {})
+        if key not in old:
+            refresh.append(key)
+            continue
+        found = []
+        for element_id, element in before.items():
+            if element_id not in after and element.get("serial") != serial:
+                found.append(_message("map_element_delete", {"id": element_id, "group_id": key}, now))
+        for element_id, element in after.items():
+            if element.get("serial") == serial:
+                continue
+            if element_id not in before:
+                found.append(_message("map_element_create", _push(element, key), now))
+            elif not _same(before[element_id], element):
+                found.append(_message("map_element_update", _push(element, key), now))
+        if key not in new:
+            # Einsatz beendet: Elemente einzeln entfernen, dann die Ebenen neu laden.
+            messages += found
+            refresh.append(key)
+        elif len(found) > REFRESH_FROM:
+            refresh.append(key)
+        else:
+            messages += found
+            if old[key]["name"] != new[key]["name"]:
+                refresh.append(key)
+    if refresh:
+        messages.append(_message("map_group_refresh", {"ids": refresh}, now))
+    return messages
+
+
+def refresh_all(snapshot: dict, now: int) -> dict:
+    """Nach (Wieder-)Verbinden: alle Ebenen neu laden."""
+
+    return _message("map_group_refresh", {"ids": list(snapshot)}, now)

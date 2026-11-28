@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.0** (2026-11-28): Einsatzort und Quadranten auf der Karte in Pilot 2
+  (noch ohne Test am Gerät)
 - **0.27.7** (2026-11-28): Datensicherung und Wiederherstellung, täglich
   und vor Updates, mit Anzeige auf der Systemseite
 - **0.27.6** (2026-11-28): Bildqualität und Linse des DJI-Livebilds wählen
@@ -303,7 +305,8 @@ Schwerpunkt bleiben Drohnen und Drohneneinsätze. Geplante Reihenfolge:
    - 0.27.2: Livebild direkt an der DJI-Drohne ✔
    - 0.27.6: Linse (z. B. Wärmebild) und Qualität wählen ✔
 10. **0.28** Lagebild auf der Fernsteuerung:
-    - 0.28.0: Quadranten mit Status auf der Karte in Pilot 2
+    - 0.28.0: Quadranten mit Status auf der Karte in Pilot 2 (gebaut,
+      Test am Gerät offen)
     - 0.28.1: andere Drohnen und freiwillig geteilte Standorte in Pilot 2
 11. **0.29** Quadranten abfliegen: Quadrant als Flugroute in Pilot 2 wählen,
     Start immer durch den Fernpiloten; danach in Pilot 2 gezeichnete

@@ -60,6 +60,7 @@ from open_bos_stream.api.web import router as web_router
 from open_bos_stream.api.system import router as system_router
 from open_bos_stream.api.dashboard import router as dashboard_router
 from open_bos_stream.api.config import router as config_router
+from open_bos_stream.api.pilot import router as pilot_router
 from open_bos_stream.api.recording import router as recording_router
 from open_bos_stream.api.snapshot import router as snapshot_router
 from open_bos_stream.api.media import (
@@ -319,3 +320,4 @@ app.include_router(incidents_router)
 app.include_router(checklists_router)
 app.include_router(documents_router)
 app.include_router(dji_router)
+app.include_router(pilot_router)

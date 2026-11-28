@@ -11,6 +11,22 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.28.0] - 2026-11-28
+
+Lagebild auf der Fernsteuerung. Noch nicht am Gerät geprüft. Das Update
+ändert die Datenbank: vorher sichern.
+
+### Added
+
+- Die Karte in DJI Pilot 2 zeigt Einsatzort und Quadranten laufender
+  Einsätze der eigenen bzw. beteiligten Wehr, farbig nach Status; Änderungen
+  kommen ohne Neuladen an (siehe `docs/dji.md`).
+- In Pilot 2 gezeichnete Elemente werden gespeichert und innerhalb der
+  eigenen Wehr geteilt.
+- Neue Abhängigkeit `websockets`.
+
+---
+
 ## [0.27.7] - 2026-11-28
 
 Datensicherung und Wiederherstellung.

@@ -383,6 +383,10 @@ GATES = {
         GET /auth/status; POST /auth/login; POST /auth/logout; POST /auth/setup
         GET /dji; GET /g/{token}; GET /login; GET /sw.js; GET /display/stream
         POST /internal/mediamtx/auth
+        GET /map/api/v1/workspaces/{workspace_id}/element-groups
+        POST /map/api/v1/workspaces/{workspace_id}/element-groups/{group_id}/elements
+        PUT /map/api/v1/workspaces/{workspace_id}/elements/{element_id}
+        DELETE /map/api/v1/workspaces/{workspace_id}/elements/{element_id}
     """,
     "guest": """
         GET /auth/media-access; GET /auth/media-token
@@ -454,7 +458,7 @@ GATES = {
         GET /api/incidents/{incident_id}/telemetry.jsonl
     """,
     "operator": """
-        GET /api/dji/pilot-config; POST /api/dji/pilot-account
+        GET /api/dji/pilot-config; POST /api/dji/pilot-account; POST /api/dji/pilot-token
         GET /guest-links; POST /guest-links
         DELETE /guest-links/{link_id}; GET /media/files
         GET /recording/files; GET /recording/download/{filename}; GET /recording/play/{filename}
@@ -511,7 +515,8 @@ def _gate_routes() -> dict[str, str]:
 def _app_routes() -> set[str]:
     def walk(routes):
         for route in routes:
-            if hasattr(route, "dependant"):
+            # WebSockets haben keine Methoden; sie prüfen ihren Token selbst.
+            if hasattr(route, "dependant") and hasattr(route, "methods"):
                 for method in route.methods:
                     yield f"{method} {route.path}"
             else:

@@ -17,6 +17,8 @@ PUBLIC_PREFIXES = (
     "/display/stream",
     "/internal/mediamtx/auth",
     "/g/",
+    # Kartenschnittstelle für DJI Pilot 2: eigener Token (x-auth-token).
+    "/map/api/",
 )
 
 

@@ -42,7 +42,7 @@ const DJI_ADDRESS_KEY = "openBosDjiAddress";
 // Der Aufbau kann über Mobilfunk dauern; danach wird weiter nachgefragt.
 const DJI_CHECK_MS = [3000, 7000, 12000, 20000, 30000, 45000, 60000];
 
-const djiLink = {addresses: [], index: 0, attempt: 0, connected: false, live: false};
+const djiLink = {addresses: [], index: 0, attempt: 0, connected: false, live: false, map: false};
 
 function djiRemember(value) {
     try {
@@ -63,7 +63,94 @@ function djiConnected() {
         djiShow("Verbunden. Die Drohne meldet ihre Daten an den Server.");
         djiStatus.classList.remove("is-error");
         djiLoadLiveshare();
+        djiLoadMap().catch(error => {
+            djiLink.map = false;
+            djiLog(`Karte: ${error.message}`);
+        });
     }
+}
+
+// Quadranten auf der Karte: Module "api" und "ws", danach "map". Fehler hier
+// lassen Datenübertragung und Livebild unberührt.
+let djiMapUser = "";
+let djiMapLoaded = false;
+
+function djiUnloadMap() {
+    djiMapLoaded = false;
+    ["map", "ws", "api"].forEach(name => {
+        try {
+            window.djiBridge.platformUnloadComponent(name);
+        } catch (error) {
+            djiLog(error.message);
+        }
+    });
+}
+
+function djiLoadMapModule() {
+    if (djiMapLoaded) {
+        return;
+    }
+    djiMapLoaded = true;
+    try {
+        djiCall("platformLoadComponent", "map", JSON.stringify({
+            userName: djiMapUser,
+            elementPreName: djiMapUser,
+        }));
+        djiShow("Verbunden. Die Quadranten laufender Einsätze erscheinen auf der Karte.");
+    } catch (error) {
+        djiMapLoaded = false;
+        djiLog(`Karte: ${error.message}`);
+    }
+}
+
+window.openBosDjiSocket = value => {
+    djiLog(`WebSocket: ${JSON.stringify(value)}`);
+    if (value === true || value === "true") {
+        djiLoadMapModule();
+    }
+};
+
+async function djiLoadMap() {
+    if (djiLink.map) {
+        return;
+    }
+    djiLink.map = true;
+    const serial = String(djiCall("platformGetRemoteControllerSN"));
+    const response = await fetch("/api/dji/pilot-token", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({serial}),
+    });
+    const access = await response.json();
+    if (!response.ok) {
+        throw new Error(typeof access.detail === "string" ? access.detail : `Fehler ${response.status}`);
+    }
+    djiMapUser = access.user_name;
+    // Von früher geladene Module trügen noch den alten Token.
+    djiUnloadMap();
+    djiCall("platformLoadComponent", "api", JSON.stringify({
+        host: window.location.origin,
+        token: access.token,
+    }));
+    const scheme = window.location.protocol === "https:" ? "wss" : "ws";
+    djiCall("platformLoadComponent", "ws", JSON.stringify({
+        host: `${scheme}://${window.location.host}/pilot/ws`,
+        token: access.token,
+        connectCallback: "openBosDjiSocket",
+    }));
+    // Falls die Rückmeldung ausbleibt, den Zustand selbst erfragen.
+    [3000, 10000, 20000].forEach(delay => window.setTimeout(() => {
+        if (djiMapLoaded) {
+            return;
+        }
+        try {
+            window.openBosDjiSocket(djiCall("wsGetConnectState"));
+        } catch (error) {
+            djiLog(error.message);
+        }
+    }, delay));
 }
 
 // Ohne dieses Modul meldet Pilot 2 keine Kameras und nimmt keine
@@ -162,6 +249,7 @@ async function djiOpenLink() {
     }
     const account = await djiCredentials(config);
     djiLink.live = false;
+    djiLink.map = false;
     if (djiLink.attempt) {
         try {
             window.djiBridge.platformUnloadComponent("thing");

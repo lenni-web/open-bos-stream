@@ -80,6 +80,35 @@ Das Bild kommt per RTMP an (Port 1935, unverschlüsselt); die Cloud-Verbindung
 Sende-Schlüssel selbst. Die Verbindungsseite `/dji` muss einmal verbunden
 worden sein.
 
+## Quadranten auf der Fernsteuerung
+
+> **Stand:** Noch nicht am Gerät geprüft.
+
+Nach dem Verbinden über `/dji` zeigt die Karte in Pilot 2 je laufendem Einsatz
+der eigenen bzw. beteiligten Wehr eine gesperrte Ebene mit Einsatzort und
+Quadranten; Übungen tragen „ÜBUNG“ im Namen. Änderungen kommen nach wenigen
+Sekunden an, mit dem Einsatzende verschwindet die Ebene.
+
+| Status | Farbe in Pilot 2 |
+|---|---|
+| offen | Blau |
+| zugewiesen | Gelb |
+| wird abgesucht | Orange (laut DJI-Doku `0xB620E0`) |
+| abgesucht | Grün |
+| Fund / Hinweis | Rot |
+
+In Pilot 2 gezeichnete Punkte, Linien und Flächen werden 30 Tage gespeichert
+und an Fernsteuerungen der eigenen Wehr weitergegeben. Auf der Einsatzkarte
+erscheinen sie noch nicht.
+
+Der Zugang der Karte gilt sieben Tage ab dem Öffnen von `/dji`. Er endet
+sofort, wenn die Fernsteuerung gesperrt oder entfernt, das Konto deaktiviert
+oder sein Passwort geändert wird.
+
+Prüfen am Gerät: Erscheinen die gesperrten Ebenen? Stimmen die Farben? Kommen
+Statusänderungen ohne Neuladen an? Fehler stehen im Verbindungsprotokoll auf
+`/dji` und in `sudo journalctl -u open-bos-stream -f`.
+
 ## Abschalten oder Konten verwerfen
 
 ```bash

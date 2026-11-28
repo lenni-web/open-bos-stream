@@ -552,6 +552,8 @@ class AuthService:
         user: dict,
         *,
         purpose: str = "session",
+        claims: dict | None = None,
+        seconds: int | None = None,
     ) -> str:
         if user["username"] == "__display__":
             stamp = "display"
@@ -568,9 +570,9 @@ class AuthService:
             "stamp": stamp,
             "use": purpose,
             "jti": secrets.token_urlsafe(12),
-            "exp": int(time.time()) + self.SESSION_SECONDS,
+            "exp": int(time.time()) + (seconds or self.SESSION_SECONDS),
         }
-        return self._sign(payload)
+        return self._sign((claims or {}) | payload)
 
     def _sign(self, payload: dict) -> str:
         raw = base64.urlsafe_b64encode(
@@ -679,6 +681,11 @@ class AuthService:
             return payload
         except (ValueError, KeyError, TypeError, json.JSONDecodeError):
             return None
+
+    def token_claim(self, token: str | None, name: str):
+        """Zusatzangabe eines Tokens; nur zusammen mit verify_token nutzen."""
+
+        return (self._verified_payload(token) or {}).get(name)
 
     def verify_token(
         self,

@@ -507,6 +507,28 @@ dji_devices = Table(
     Column("last_seen", String(32), nullable=False),
 )
 
+# In DJI Pilot 2 gezeichnete Elemente (geteilte Ebene der Fernsteuerungen).
+pilot_elements = Table(
+    "pilot_elements",
+    metadata,
+    Column("id", String(64), primary_key=True),
+    Column("serial", String(64), nullable=False),
+    # Sichtbarkeit: Wehr der Fernsteuerung, ohne Wehr nur das eigene Konto.
+    Column("user_id", Integer, nullable=False),
+    Column(
+        "organization_id",
+        Integer,
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    ),
+    Column("user_name", String(80), nullable=False, default=""),
+    Column("name", String(100), nullable=False, default=""),
+    # resource der Cloud API (type und content) als JSON.
+    Column("resource", Text, nullable=False),
+    Column("created_ms", Integer, nullable=False),
+    Column("updated_ms", Integer, nullable=False),
+)
+
 # Zeitraum, in dem eine Drohne einem Einsatz zugeordnet war.
 incident_drones = Table(
     "incident_drones",
