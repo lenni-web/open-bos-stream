@@ -372,11 +372,25 @@ async def release_drone(incident_id: int, serial: str, request: Request) -> dict
     return await _call(_incident_drones, user, incident_id)
 
 
+def incident_streams(incident: dict) -> list[dict]:
+    """Livebilder des laufenden Einsatzes für die Einsatzkarte."""
+
+    if incident["status"] != "running":
+        return []
+    active = set(drone_service().incidents.active_source_ids(incident["id"]))
+    return [
+        {"source_id": source.id, "name": source.name, "viewer_path": source.viewer_path}
+        for source in config.sources if source.enabled and source.id in active
+    ]
+
+
 @router.get("/api/incidents/{incident_id}/positions", dependencies=[VIEWER])
 async def incident_positions(incident_id: int, request: Request, after: int = 0) -> dict:
     service = drone_service()
     incident = await _call(service.incidents.require, _user(request), incident_id)
-    return await run_in_threadpool(lambda: service.positions(incident, after=max(0, after)))
+    return await run_in_threadpool(
+        lambda: service.positions(incident, after=max(0, after))
+        | {"streams": incident_streams(incident)})
 
 
 @router.put("/api/incidents/{incident_id}/location", dependencies=[VIEWER])

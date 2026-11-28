@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.27.1** (2026-11-28): Livebild der Drohnen direkt auf der
+  Einsatzkarte, mit HLS als Rückfall
 - **0.27.0** (2026-11-28): Livebild der DJI-Drohne verknüpfen, starten und
   stoppen, Autostart je Drohne, eigenes Broker-Konto je Fernsteuerung
 - **0.26.17** (2026-11-28): DJI-Drohnen erscheinen unter „Drohnen im
@@ -284,8 +286,9 @@ Schwerpunkt bleiben Drohnen und Drohneneinsätze. Geplante Reihenfolge:
    mit der Mavic-3T-Fernsteuerung bestätigt ✔
 9. **0.27** Livebild über die Cloud-Anbindung:
    - 0.27.0: DJI-Drohne und Livebild verknüpfen, von Open BOS aus starten
-     und stoppen, Aufnahme im Einsatz
-   - 0.27.1: automatisch starten, Linse (z. B. Wärmebild) und Qualität wählen
+     und stoppen, Autostart, Aufnahme im Einsatz ✔
+   - 0.27.1: Livebild auf der Einsatzkarte ✔
+   - 0.27.2: Linse (z. B. Wärmebild) und Qualität wählen
 10. **0.28** Lagebild auf der Fernsteuerung:
     - 0.28.0: Quadranten mit Status auf der Karte in Pilot 2
     - 0.28.1: andere Drohnen und freiwillig geteilte Standorte in Pilot 2

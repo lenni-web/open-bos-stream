@@ -18,6 +18,8 @@ const droneMap = {
     persons: [],
     markers: {},
     sharing: null,   // {incidentId, watch, timer, position}
+    streams: [],     // Livebilder des gewählten Einsatzes
+    video: null,     // {sourceId, player, element, timer}
     message: "",
 };
 
@@ -114,15 +116,29 @@ function droneMapInfoHTML() {
     if (!droneMap.incidentId) {
         return "";
     }
-    const rows = droneMap.drones.filter(drone => drone.active).map(drone => {
+    const shown = new Set();
+    const streamButton = sourceId => {
+        const stream = droneMap.streams.find(item => item.source_id === sourceId);
+        if (!stream) {
+            return "";
+        }
+        shown.add(sourceId);
+        return `<button class="bos-button bos-button-small" type="button" data-source="${escapeHTML(sourceId)}"
+            onclick="openMapVideo(this.dataset.source)">▶ Livebild</button>`;
+    };
+    let rows = droneMap.drones.filter(drone => drone.active).map(drone => {
         const state = drone.state || {};
         const text = state.online
             ? [state.mode, droneValues(state)].filter(Boolean).join(" · ") || "sendet"
             : "keine Daten";
         return `<li><button class="map-unit-link" type="button" data-serial="${escapeHTML(drone.serial)}"
             onclick="droneMapFocus(this.dataset.serial)"><strong>${escapeHTML(drone.name)}</strong>
-            <span>${escapeHTML(text)}</span></button></li>`;
+            <span>${escapeHTML(text)}</span></button>${streamButton(drone.source_id)}</li>`;
     }).join("");
+    // Livebilder ohne DJI-Daten (z. B. per RTMP von Hand gestartet).
+    rows += droneMap.streams.filter(item => !shown.has(item.source_id)).map(item =>
+        `<li><span class="map-unit-name"><strong>${escapeHTML(item.name)}</strong></span>${streamButton(item.source_id)}</li>`
+    ).join("");
     const running = incidentMap.data?.status === "running" && !incidentMap.guest;
     const sharing = droneMap.sharing?.incidentId === droneMap.incidentId;
     return `
@@ -137,9 +153,77 @@ function droneMapInfoHTML() {
 // Eigener Bereich im Bedienfeld der Einsatzkarte (nach jedem Neuaufbau).
 function droneMapRenderInfo() {
     const root = document.getElementById("map-drone-info");
-    if (root) {
-        root.innerHTML = droneMapInfoHTML();
+    if (!root) {
+        return;
     }
+    // Nur bei Änderungen neu aufbauen, damit Klicks nicht verloren gehen.
+    const html = droneMapInfoHTML();
+    if (root.dataset.html !== html) {
+        root.dataset.html = html;
+        root.innerHTML = html;
+    }
+}
+
+// ----------------------------------------------------------
+// Livebild als Fenster auf der Karte
+// ----------------------------------------------------------
+
+const MAP_VIDEO_FALLBACK_MS = 12000;
+
+function closeMapVideo() {
+    const video = droneMap.video;
+    if (!video) {
+        return;
+    }
+    droneMap.video = null;
+    window.clearTimeout(video.timer);
+    video.player.destroy();
+    video.element.remove();
+}
+
+function openMapVideo(sourceId) {
+    const stream = droneMap.streams.find(item => item.source_id === sourceId);
+    const container = document.getElementById("map-container");
+    if (!stream || !container) {
+        return;
+    }
+    closeMapVideo();
+    const element = document.createElement("div");
+    element.className = "map-video";
+    element.innerHTML = `
+        <div class="map-video-head">
+            <strong></strong>
+            <small role="status">Verbinde …</small>
+            <button class="bos-button bos-button-small" type="button" data-action="large">Größer</button>
+            <button class="bos-button bos-button-small" type="button" data-action="close" aria-label="Livebild schließen">✕</button>
+        </div>
+        <video autoplay muted playsinline controls></video>`;
+    element.querySelector("strong").textContent = stream.name;
+    element.querySelector('[data-action="close"]').onclick = closeMapVideo;
+    element.querySelector('[data-action="large"]').onclick = event => {
+        event.target.textContent = element.classList.toggle("is-large") ? "Kleiner" : "Größer";
+    };
+    // Klicks im Fenster nicht als Kartenklick behandeln.
+    ["click", "dblclick", "mousedown", "touchstart", "wheel"].forEach(type =>
+        element.addEventListener(type, event => event.stopPropagation()));
+    container.appendChild(element);
+    const player = new LivePlayer(element.querySelector("video"));
+    const status = element.querySelector('[role="status"]');
+    const video = droneMap.video = {sourceId, player, element, timer: null};
+    player.onStateChanged(({state}) => {
+        if (state === "playing") {
+            window.clearTimeout(video.timer);
+            status.textContent = player.mode === "hls" ? "Live (leicht verzögert)" : "Live";
+        }
+    });
+    player.play(stream.viewer_path, "webrtc");
+    // Manche Netze lassen WebRTC nicht durch: dann HLS über die Webadresse.
+    video.timer = window.setTimeout(() => {
+        if (droneMap.video === video && player.state !== "playing") {
+            status.textContent = "Verbinde über HLS …";
+            player.play(stream.viewer_path, "hls");
+        }
+    }, MAP_VIDEO_FALLBACK_MS);
 }
 
 function droneMapFocus(serial) {
@@ -157,6 +241,8 @@ function droneMapReset(incidentId) {
     droneMap.tracks = {};
     droneMap.drones = [];
     droneMap.persons = [];
+    droneMap.streams = [];
+    closeMapVideo();
     if (droneMap.sharing && droneMap.sharing.incidentId !== incidentId && incidentId) {
         stopLocationSharing();
     }
@@ -186,6 +272,10 @@ async function droneMapPoll() {
                     });
                     droneMap.drones = data.drones;
                     droneMap.persons = data.persons;
+                    droneMap.streams = data.streams ?? [];
+                    if (droneMap.video && !droneMap.streams.some(item => item.source_id === droneMap.video.sourceId)) {
+                        closeMapVideo();
+                    }
                     droneMapRender();
                 }
             } else if (!incidentMap.guest) {

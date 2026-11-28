@@ -622,3 +622,17 @@ html[data-color-scheme="dark"] .map-layer-legend small {
 .map-unit-link { display: flex; flex-direction: column; width: 100%; padding: 4px 0; border: 0;
     background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .map-unit-link span { font-size: 12px; opacity: 0.75; }
+.map-unit-list li { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+/* Links oben, damit das Bedienfeld der Einsatzkarte frei bleibt. */
+.map-video { position: absolute; top: 64px; left: 12px; z-index: 6; width: min(340px, calc(100% - 24px));
+    overflow: hidden; border-radius: 10px; background: #0b0f14; color: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); }
+.map-video.is-large { width: calc(100% - 24px); z-index: 20; }
+.map-video-head { display: flex; gap: 8px; align-items: center; padding: 6px 8px; }
+.map-video-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-video-head small { flex: 1; min-width: 0; font-size: 11px; opacity: 0.75; }
+.map-video-head .bos-button { color: inherit; }
+.map-video video { display: block; width: 100%; max-height: 60vh; aspect-ratio: 16 / 9; background: #000; }
+@media (max-width: 640px) {
+    .map-video { top: 56px; right: 8px; left: 8px; width: auto; }
+    .map-video.is-large { width: auto; }
+}

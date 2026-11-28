@@ -429,5 +429,23 @@ def test_api_gives_each_controller_its_own_account(api, monkeypatch) -> None:  #
     assert api.post("/api/dji/pilot-account", json={"serial": "5YSZ0000000001"}).status_code == 403
 
 
+def test_incident_map_lists_live_streams(api, monkeypatch) -> None:  # noqa: F811
+    from open_bos_stream.api import dji as dji_api
+
+    incident_id = api.login("b-team") or api.post("/api/incidents", json={
+        "lead_organization_id": api.ids["b"], "keyword": "Suche",
+    }).json()["incident"]["id"]
+    assert api.get(f"/api/incidents/{incident_id}/positions").json()["streams"] == []
+    from tests.test_organizations import source
+
+    video = source("b1", api.ids["b"])
+    monkeypatch.setattr(dji_api.config, "sources", [video])
+    dji_api.drone_service().incidents.add_source(
+        {"username": "t", "role": "admin", "platform_admin": True}, incident_id, video)
+    assert api.get(f"/api/incidents/{incident_id}/positions").json()["streams"] == [
+        {"source_id": "b1", "name": video.name, "viewer_path": video.viewer_path},
+    ]
+
+
 def session_of_kreis(service) -> dict:
     return {"username": "kreis", "role": "admin", "server_admin": True, "org_view": [], "org_admin": []}

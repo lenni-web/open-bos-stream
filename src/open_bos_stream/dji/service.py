@@ -798,6 +798,7 @@ class DroneService:
             if device is None:
                 continue
             drone["name"] = device["name"] or drone["name"]
+            drone["source_id"] = device["source_id"]
             with self._lock:
                 drone["state"] = self._state(serial, now)
                 if device["gateway_serial"]:

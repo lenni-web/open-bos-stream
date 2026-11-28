@@ -11,6 +11,17 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.27.1] - 2026-11-28
+
+Livebild direkt auf der Einsatzkarte.
+
+### Added
+
+- Einsatzkarte: Livebild der Drohnen direkt als Fenster auf der Karte öffnen;
+  kommt WebRTC nicht zustande, wird HLS verwendet.
+
+---
+
 ## [0.27.0] - 2026-11-28
 
 Livebild der DJI-Drohne über die Cloud-Anbindung (noch nicht mit der Drohne
