@@ -11,6 +11,19 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.27.6] - 2026-11-28
+
+Bildqualität und Linse des DJI-Livebilds. Das Update ändert die Datenbank:
+vorher sichern.
+
+### Added
+
+- Livebild einer DJI-Drohne: Bildqualität wählen (gilt auch für den nächsten
+  Start) und während des Livebilds die Linse umschalten, z. B. auf Wärmebild –
+  auf der Seite „Drohnen“ und im Videofenster der Einsatzkarte.
+
+---
+
 ## [0.27.5] - 2026-11-28
 
 Aufgeräumte Seite „Drohnen“.

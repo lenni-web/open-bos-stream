@@ -71,6 +71,9 @@ Die Datei enthält Zugangsdaten: nicht kopieren, nicht ins Repository.
 1. Unter „Drohnen“ bei der DJI-Drohne (mit Wehr) „Livebild“ einschalten.
 2. Bei Bedarf Empfangsprofil, „Im Einsatz aufnehmen“ und „Autostart“ wählen.
 3. Starten und stoppen an der Drohne, im Einsatz oder automatisch.
+4. „Bildqualität“ senkt bei schwachem Netz das Datenvolumen; während des
+   Livebilds lässt sich die Linse umschalten (Drohnen-Seite und Videofenster
+   der Einsatzkarte).
 
 Das Bild kommt per RTMP an (Port 1935, unverschlüsselt); die Cloud-Verbindung
 überträgt nur den Startbefehl. Open BOS verwaltet Empfangsadresse und

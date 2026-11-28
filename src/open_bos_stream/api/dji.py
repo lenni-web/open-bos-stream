@@ -271,9 +271,11 @@ def _receiver_view(device: dict) -> dict:
     """Livebild-Einstellungen der Drohne, ohne Adresse und Schlüssel."""
 
     source = receivers().get(device.get("source_id"))
+    quality = device.get("live_quality") or 0
     if source is None:
-        return {"enabled": False, "profile": "direct", "record": True}
-    return {"enabled": source.enabled, "profile": source.profile, "record": source.incident_recording}
+        return {"enabled": False, "profile": "direct", "record": True, "quality": quality}
+    return {"enabled": source.enabled, "profile": source.profile,
+            "record": source.incident_recording, "quality": quality}
 
 
 async def _devices(user: dict) -> dict:
@@ -328,6 +330,11 @@ class LiveSettings(BaseModel):
     profile: str | None = Field(default=None, max_length=40)
     record: bool | None = None
     autostart: bool | None = None
+    quality: int | None = Field(default=None, ge=0, le=4)
+
+
+class LensIn(BaseModel):
+    lens: str = Field(max_length=16)
 
 
 def _apply_live(user: dict, serial: str, changes: dict) -> None:
@@ -336,6 +343,7 @@ def _apply_live(user: dict, serial: str, changes: dict) -> None:
     if device is None or device["kind"] != "aircraft" or not service.can_see(user, device):
         raise LookupError("Drohne nicht gefunden.")
     autostart = changes.pop("autostart", None)
+    quality = changes.pop("quality", None)
     settings = {key: value for key, value in changes.items() if value is not None}
     if settings:
         if not service.can_manage(user, device):
@@ -368,6 +376,8 @@ def _apply_live(user: dict, serial: str, changes: dict) -> None:
         service.set_live(user, serial, source_id=source_id)
     if autostart is not None:
         service.set_live(user, serial, autostart=autostart)
+    if quality is not None:
+        service.set_quality(user, serial, quality)
 
 
 @router.put("/api/dji/devices/{serial}/live", dependencies=[VIEWER])
@@ -388,6 +398,13 @@ async def start_live(serial: str, request: Request) -> dict:
 async def stop_live(serial: str, request: Request) -> dict:
     user = _user(request)
     await _call(drone_service().stop_live, user, serial)
+    return await _devices(user)
+
+
+@router.post("/api/dji/devices/{serial}/live/lens", dependencies=[VIEWER])
+async def change_lens(serial: str, payload: LensIn, request: Request) -> dict:
+    user = _user(request)
+    await _call(drone_service().set_lens, user, serial, payload.lens)
     return await _devices(user)
 
 
@@ -466,14 +483,29 @@ async def release_drone(incident_id: int, serial: str, request: Request) -> dict
     return await _call(_incident_drones, user, incident_id)
 
 
-def incident_streams(incident: dict) -> list[dict]:
-    """Livebilder des laufenden Einsatzes für die Einsatzkarte."""
+def incident_streams(incident: dict, user: dict | None = None) -> list[dict]:
+    """Livebilder des laufenden Einsatzes für die Einsatzkarte.
+
+    Mit ``user`` kommt zu bedienbaren DJI-Drohnen die Steuerung von Linse und
+    Qualität dazu (nicht für Gastlinks).
+    """
 
     if incident["status"] != "running":
         return []
     active = set(drone_service().incidents.active_source_ids(incident["id"]))
+    controls = {}
+    if user is not None:
+        controls = {
+            item["source_id"]: {
+                "serial": item["serial"], "lenses": item["lenses"],
+                "lens": item["live"]["lens"], "quality": item["live_quality"],
+            }
+            for item in drone_service().devices(user)
+            if item["kind"] == "aircraft" and item["source_id"] and item["can_operate"]
+        }
     return [
         {"source_id": source.id, "name": source.name, "viewer_path": source.viewer_path}
+        | ({"dji": controls[source.id]} if source.id in controls else {})
         for source in config.sources if source.enabled and source.id in active
     ]
 
@@ -481,10 +513,11 @@ def incident_streams(incident: dict) -> list[dict]:
 @router.get("/api/incidents/{incident_id}/positions", dependencies=[VIEWER])
 async def incident_positions(incident_id: int, request: Request, after: int = 0) -> dict:
     service = drone_service()
-    incident = await _call(service.incidents.require, _user(request), incident_id)
+    user = _user(request)
+    incident = await _call(service.incidents.require, user, incident_id)
     return await run_in_threadpool(
         lambda: service.positions(incident, after=max(0, after))
-        | {"streams": incident_streams(incident)})
+        | {"streams": incident_streams(incident, user)})
 
 
 @router.put("/api/incidents/{incident_id}/location", dependencies=[VIEWER])

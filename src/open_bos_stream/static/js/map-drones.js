@@ -197,7 +197,8 @@ function openMapVideo(sourceId) {
             <button class="bos-button bos-button-small" type="button" data-action="large">Größer</button>
             <button class="bos-button bos-button-small" type="button" data-action="close" aria-label="Livebild schließen">✕</button>
         </div>
-        <video autoplay muted playsinline controls></video>`;
+        <video autoplay muted playsinline controls></video>
+        <div class="map-video-controls" hidden></div>`;
     element.querySelector("strong").textContent = stream.name;
     element.querySelector('[data-action="close"]').onclick = closeMapVideo;
     element.querySelector('[data-action="large"]').onclick = event => {
@@ -224,6 +225,56 @@ function openMapVideo(sourceId) {
             player.play(stream.viewer_path, "hls");
         }
     }, MAP_VIDEO_FALLBACK_MS);
+    renderMapVideoControls();
+}
+
+// Linse und Qualität einer bedienbaren DJI-Drohne unter dem Livebild.
+function renderMapVideoControls() {
+    const video = droneMap.video;
+    const root = video?.element.querySelector(".map-video-controls");
+    if (!root) {
+        return;
+    }
+    const dji = droneMap.streams.find(item => item.source_id === video.sourceId)?.dji;
+    root.hidden = !dji;
+    if (!dji) {
+        return;
+    }
+    const lenses = {normal: "Standard", wide: "Weitwinkel", zoom: "Zoom", thermal: "Wärmebild", ir: "Wärmebild"};
+    const qualities = ["Automatisch", "Flüssig", "Standard", "HD", "Ultra-HD"];
+    const html = `
+        ${dji.lenses.map(lens => `<button class="bos-button bos-button-small
+            ${dji.lens === lens ? "bos-button-green" : ""}" type="button" data-lens="${escapeHTML(lens)}">
+            ${escapeHTML(lenses[lens] ?? lens)}</button>`).join("")}
+        <select class="bos-input" aria-label="Bildqualität">
+            ${qualities.map((label, value) => `<option value="${value}"
+                ${value === dji.quality ? "selected" : ""}>${label}</option>`).join("")}
+        </select>
+        <small role="alert">${escapeHTML(video.message ?? "")}</small>`;
+    if (root.dataset.html === html || document.activeElement?.closest(".map-video-controls select")) {
+        return;
+    }
+    root.dataset.html = html;
+    root.innerHTML = html;
+    const base = `/api/dji/devices/${encodeURIComponent(dji.serial)}/live`;
+    root.querySelectorAll("[data-lens]").forEach(button => {
+        button.onclick = () => mapVideoCommand(`${base}/lens`, "POST", {lens: button.dataset.lens});
+    });
+    root.querySelector("select").onchange = event => {
+        event.target.blur();
+        mapVideoCommand(base, "PUT", {quality: Number(event.target.value)});
+    };
+}
+
+async function mapVideoCommand(url, method, body) {
+    const video = droneMap.video;
+    try {
+        await incidentMapFetch(url, {method, body});
+        video.message = "";
+    } catch (error) {
+        video.message = error.message;
+    }
+    renderMapVideoControls();
 }
 
 function droneMapFocus(serial) {
@@ -276,6 +327,7 @@ async function droneMapPoll() {
                     if (droneMap.video && !droneMap.streams.some(item => item.source_id === droneMap.video.sourceId)) {
                         closeMapVideo();
                     }
+                    renderMapVideoControls();
                     droneMapRender();
                 }
             } else if (!incidentMap.guest) {

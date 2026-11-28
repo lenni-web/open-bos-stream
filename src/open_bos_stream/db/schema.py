@@ -500,6 +500,8 @@ dji_devices = Table(
     # Verknüpftes Livebild (Drohne unter „Drohnen“) und automatischer Start.
     Column("source_id", String(64), nullable=True),
     Column("autostart", Boolean, nullable=False, default=False),
+    # video_quality der Cloud API: 0 = automatisch, 1 bis 4 = Stufen.
+    Column("live_quality", Integer, nullable=False, default=0),
     Column("first_seen", String(32), nullable=False),
     Column("last_seen", String(32), nullable=False),
 )

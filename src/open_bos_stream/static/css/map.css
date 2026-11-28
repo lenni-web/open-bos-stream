@@ -636,3 +636,9 @@ html[data-color-scheme="dark"] .map-layer-legend small {
     .map-video { top: 56px; right: 8px; left: 8px; width: auto; }
     .map-video.is-large { width: auto; }
 }
+.map-video-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; }
+.map-video-controls[hidden] { display: none; }
+.map-video-controls .bos-button { color: inherit; }
+.map-video-controls .bos-button-green { color: #fff; }
+.map-video-controls .bos-input { width: auto; min-height: 32px; padding: 2px 6px; background: #1b222b; color: #fff; }
+.map-video-controls small { flex-basis: 100%; color: #ff9aa2; }

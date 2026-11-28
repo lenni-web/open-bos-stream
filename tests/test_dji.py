@@ -469,7 +469,7 @@ def test_live_is_set_up_directly_on_the_drone(api, monkeypatch, tmp_path) -> Non
     assert api.put(url, json={"autostart": True}).status_code == 422
     drone = next(item for item in api.put(url, json={"enabled": True}).json()["devices"]
                  if item["serial"] == DRONE)
-    assert drone["receiver"] == {"enabled": True, "profile": "direct", "record": True}
+    assert drone["receiver"] == {"enabled": True, "profile": "direct", "record": True, "quality": 0}
     source = dji_api.config.sources[0]
     assert source.dji_serial == DRONE and source.name == "Florian 1" and source.publish_token
     assert source.organization_id == api.ids["b"]
@@ -527,6 +527,45 @@ def test_editor_save_keeps_managed_receivers() -> None:
     stored, submitted, kept = keep_receivers([own, managed], [own, forged])
     assert (stored, submitted, kept) == ([own], [own], [managed])
     assert receiver_id("1581F5FJC244S00ENC6T") == "dji-44s00enc6t"
+
+
+def test_lens_and_quality(setup) -> None:  # noqa: F811
+    service = DroneService(setup.incidents)
+    _, sent = linked(setup, service)
+    team = session(setup.auth, "b-team")
+    osd(service)
+    assert service.devices(team)[0]["lenses"] == ["wide", "zoom", "thermal"]
+
+    service.set_quality(team, DRONE, 1)  # ohne laufendes Livebild nur gemerkt
+    assert sent == []
+    service.start_live(team, DRONE)
+    assert sent[-1][1]["data"]["video_quality"] == 1
+    reply(service, sent[-1][1])
+
+    service.set_lens(team, DRONE, "thermal")
+    command = sent[-1][1]
+    assert command["method"] == "live_lens_change"
+    assert command["data"] == {"video_id": f"{DRONE}/67-0-0/normal-0", "video_type": "thermal"}
+    reply(service, command)
+    assert service.devices(team)[0]["live"] == {"status": "live", "message": "", "lens": "thermal"}
+
+    service.set_quality(team, DRONE, 3)
+    assert sent[-1][1]["method"] == "live_set_quality" and sent[-1][1]["data"]["video_quality"] == 3
+    reply(service, sent[-1][1], result=7)
+    state = service.devices(team)[0]["live"]
+    assert state["status"] == "live" and "Fehler 7" in state["message"]
+
+    with pytest.raises(IncidentError):
+        service.set_lens(team, DRONE, "unbekannt")
+    with pytest.raises(IncidentError):
+        service.set_quality(team, DRONE, 9)
+    with pytest.raises(IncidentAccessError):
+        service.set_lens(session(setup.auth, "b-zuschauer"), DRONE, "zoom")
+
+    service.live.note_capacity(RC, {"live_capacity": {"device_list": [{"sn": DRONE, "camera_list": [
+        {"camera_index": "67-0-0", "video_list": [
+            {"video_index": "normal-0", "switchable_video_types": ["wide", "ir"]}]}]}]}})
+    assert service.devices(team)[0]["lenses"] == ["wide", "ir"]
 
 
 def session_of_kreis(service) -> dict:

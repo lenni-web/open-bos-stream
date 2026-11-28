@@ -123,6 +123,9 @@ function renderDjiDevices() {
             : '<p class="incident-empty">Noch kein Gerät. Neue Geräte erscheinen nach dem ersten Verbinden.</p>'}`;
 }
 
+const DJI_QUALITIES = [[0, "Automatisch"], [1, "Flüssig (wenig Daten)"], [2, "Standard"], [3, "HD"], [4, "Ultra-HD"]];
+const DJI_LENSES = {normal: "Standard", wide: "Weitwinkel", zoom: "Zoom", thermal: "Wärmebild", ir: "Wärmebild"};
+
 const DJI_LIVE_TEXT = {starting: "wird gestartet …", live: "läuft", error: "Fehler", stopped: "aus"};
 
 function djiProfileLabel(value) {
@@ -168,6 +171,19 @@ function djiLiveHTML(item, profiles) {
                     <span><strong>Autostart</strong><small>Livebild startet von selbst, solange die Drohne
                         in einem Einsatz ist und sendet (Datenvolumen beachten).</small></span>
                 </label>` : ""}
+            ${receiver.enabled && mayStream ? `
+                <label class="dji-live-source">Bildqualität
+                    <select class="bos-input" onchange="setDjiLive(this, {quality: Number(this.value)})">
+                        ${DJI_QUALITIES.map(([value, label]) => `<option value="${value}"
+                            ${value === (receiver.quality ?? 0) ? "selected" : ""}>${label}</option>`).join("")}
+                    </select></label>` : ""}
+            ${state === "live" && item.can_operate && (item.lenses ?? []).length ? `
+                <div class="dji-device-form" role="group" aria-label="Linse">
+                    <small class="is-muted">Linse</small>
+                    ${item.lenses.map(lens => `<button class="bos-button bos-button-small
+                        ${item.live?.lens === lens ? "bos-button-green" : ""}" type="button"
+                        data-lens="${escapeHTML(lens)}" onclick="setDjiLens(this)">${escapeHTML(DJI_LENSES[lens] ?? lens)}</button>`).join("")}
+                </div>` : ""}
             ${receiver.enabled && item.can_operate ? `
                 <div class="dji-device-form">
                     <button class="bos-button bos-button-small" type="button"
@@ -196,6 +212,15 @@ function setDjiLive(element, body) {
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify(body),
     }), "Gespeichert.");
+}
+
+function setDjiLens(button) {
+    const url = `${djiDeviceUrl(button)}/live/lens`;
+    djiDeviceRequest(() => api.request(url, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({lens: button.dataset.lens}),
+    }), "Befehl gesendet.");
 }
 
 function switchDjiLive(button, start) {

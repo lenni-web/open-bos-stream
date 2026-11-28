@@ -35,7 +35,7 @@ from open_bos_stream.db.schema import (
     incident_sources,
     incidents,
 )
-from open_bos_stream.dji.live import RUNNING, LiveControl
+from open_bos_stream.dji.live import QUALITIES, RUNNING, LiveControl
 from open_bos_stream.dji.telemetry import extract, model_name, parse_topic
 from open_bos_stream.incidents.service import (
     IncidentAccessError,
@@ -460,6 +460,7 @@ class DroneService:
                     "can_manage": self.can_manage(user, device),
                     "can_operate": self.can_operate(user, device),
                     "live": self.live.view(device["serial"], now),
+                    "lenses": self.live.lenses(device) if device["kind"] == "aircraft" else [],
                 }
                 for device in self._all_devices() if self.can_see(user, device)
             ]
@@ -582,6 +583,32 @@ class DroneService:
             user.get("display_name") or user["username"], "DJI-Livebild geändert",
             f"{device['name'] or device['model']} ({serial})", device["organization_id"],
         )
+
+    def set_quality(self, user: dict, serial: str, quality: int) -> None:
+        """Qualität merken (gilt auch für den nächsten Start) und anwenden."""
+
+        device = self.device(serial)
+        if device is None or device["kind"] != "aircraft" or not self.can_see(user, device):
+            raise LookupError("Drohne nicht gefunden.")
+        if not (self.can_operate(user, device) or self.can_manage(user, device)):
+            raise IncidentAccessError("Die Qualität wählt das Drohnenteam der Wehr.")
+        if quality not in QUALITIES:
+            raise IncidentError("Unbekannte Qualitätsstufe.")
+        with self._lock:
+            with self._engine.begin() as connection:
+                connection.execute(
+                    update(dji_devices).where(dji_devices.c.serial == serial).values(live_quality=quality))
+            if self.live.view(serial, self.clock())["status"] in RUNNING:
+                if not self.publish(*self.live.change(device, "quality", quality, self.clock())):
+                    raise IncidentError("Der Nachrichtendienst ist nicht erreichbar.")
+
+    def set_lens(self, user: dict, serial: str, lens: str) -> None:
+        device = self._operable(user, serial)
+        if lens not in self.live.lenses(device):
+            raise IncidentError("Diese Linse bietet die Drohne nicht an.")
+        with self._lock:
+            if not self.publish(*self.live.change(device, "lens", lens, self.clock())):
+                raise IncidentError("Der Nachrichtendienst ist nicht erreichbar.")
 
     def start_live(self, user: dict, serial: str) -> None:
         device = self._operable(user, serial)

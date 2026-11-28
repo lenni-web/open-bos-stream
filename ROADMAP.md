@@ -57,6 +57,7 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.27.6** (2026-11-28): Bildqualität und Linse des DJI-Livebilds wählen
 - **0.27.5** (2026-11-28): Seite „Drohnen“ mit Speichern-Leiste im Block der
   Livebild-Drohnen
 - **0.27.4** (2026-11-28): Rollen mit Rechten je Modul, einstellbar durch
@@ -297,7 +298,7 @@ Schwerpunkt bleiben Drohnen und Drohneneinsätze. Geplante Reihenfolge:
      und stoppen, Autostart, Aufnahme im Einsatz ✔
    - 0.27.1: Livebild auf der Einsatzkarte ✔
    - 0.27.2: Livebild direkt an der DJI-Drohne ✔
-   - 0.27.x: Linse (z. B. Wärmebild) und Qualität wählen
+   - 0.27.6: Linse (z. B. Wärmebild) und Qualität wählen ✔
 10. **0.28** Lagebild auf der Fernsteuerung:
     - 0.28.0: Quadranten mit Status auf der Karte in Pilot 2
     - 0.28.1: andere Drohnen und freiwillig geteilte Standorte in Pilot 2
