@@ -29,6 +29,8 @@ class DjiConfig:
     public_scheme: str = "ssl"
     public_host: str = ""
     public_port: int = 8883
+    # Gesetzt, wenn Caddy MQTT über WebSocket weiterreicht (Port 443).
+    websocket_path: str = ""
     pilot_username: str = ""
     pilot_password: str = ""
     # Verbindung der Anwendung zum Broker auf demselben Server.
@@ -59,6 +61,18 @@ class DjiConfig:
         return self.workspace_id or str(
             uuid.uuid5(uuid.NAMESPACE_URL, f"open-bos:{self.app_id}")
         )
+
+
+def public_addresses(config, request_host: str) -> list[str]:
+    """Adressen zum Ausprobieren, die bevorzugte zuerst: MQTT über WebSocket
+    (falls eingerichtet), dann die direkte Verbindung."""
+
+    addresses = [config.public_address(request_host)]
+    path = getattr(config, "websocket_path", "")
+    if path:
+        host = config.public_host or request_host
+        addresses.insert(0, f"wss://{host}:443/{path.strip('/')}")
+    return addresses
 
 
 def config_path() -> Path:

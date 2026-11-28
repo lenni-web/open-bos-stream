@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from open_bos_stream.auth.guest_access import is_restricted
 from open_bos_stream.auth.roles import ADMIN, OPERATOR, PUBLIC, VIEWER
 from open_bos_stream.core.container import auth_service, config, server_event_log
-from open_bos_stream.dji.config import load_config
+from open_bos_stream.dji.config import load_config, public_addresses
 from open_bos_stream.dji.mqtt import BrokerClient
 from open_bos_stream.dji.service import DroneService
 from open_bos_stream.incidents.drone_history import drone_history
@@ -106,7 +106,7 @@ async def pilot_config(request: Request):
             "workspace_id": dji.workspace(),
             "workspace_name": user.get("display_name") or user["username"],
             "mqtt": {
-                "host": dji.public_address(request.url.hostname or ""),
+                "hosts": public_addresses(dji, request.url.hostname or ""),
                 "username": dji.pilot_username,
                 "password": dji.pilot_password,
             },

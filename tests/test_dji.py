@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import func, select
 
 from open_bos_stream.db.schema import drone_records
-from open_bos_stream.dji.config import load_config
+from open_bos_stream.dji.config import load_config, public_addresses
 from open_bos_stream.dji.service import DroneService, utc_now
 from open_bos_stream.dji.telemetry import extract, parse_topic
 from open_bos_stream.incidents.service import IncidentAccessError, IncidentError
@@ -215,8 +215,18 @@ def test_config_is_disabled_without_file(tmp_path) -> None:
                     "pilot_password: p\npublic_port: '8883'\n", encoding="utf-8")
     config = load_config(path)
     assert config.licensed and not config.enabled
+    assert public_addresses(config, "beispiel.de") == ["ssl://beispiel.de:8883"]
     assert config.public_address("beispiel.de") == "ssl://beispiel.de:8883"
     assert len(config.workspace()) == 36
+    path.write_text("websocket_path: /mqtt\npublic_host: beispiel.de\n", encoding="utf-8")
+    assert public_addresses(load_config(path), "x") == [
+        "wss://beispiel.de:443/mqtt", "ssl://beispiel.de:8883",
+    ]
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "scripts"
+    assert "handle /mqtt {\n\t\treverse_proxy 127.0.0.1:9001" in (root / "Caddyfile.server").read_text()
+    assert "listener 9001 127.0.0.1\nprotocol websockets" in (root / "configure-dji.sh").read_text()
 
 
 def test_api_pilot_page_config_and_incident_data(api, monkeypatch, tmp_path) -> None:  # noqa: F811

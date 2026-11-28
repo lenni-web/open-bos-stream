@@ -116,6 +116,8 @@ for key in ("app_id", "app_key", "license"):
     data.setdefault(key, "")
 data.setdefault("platform_name", "Open BOS Drohnen")
 data["public_host"] = data.get("public_host") or domain
+# MQTT über WebSocket hinter Caddy (wss://<domain>:443/mqtt).
+data["websocket_path"] = "/mqtt"
 data["server_username"] = "openbos"
 data["pilot_username"] = "pilot"
 if not data.get("server_password"):
@@ -174,6 +176,10 @@ message_size_limit 262144
 # Anwendung auf diesem Server
 listener 1883 127.0.0.1
 
+# WebSocket für Fernsteuerungen; Verschlüsselung übernimmt Caddy.
+listener 9001 127.0.0.1
+protocol websockets
+
 # DJI-Fernsteuerungen (nur verschlüsselt)
 listener 8883
 certfile ${CERT_DIR}/server.crt
@@ -186,10 +192,14 @@ sudo "${CERT_HELPER}"
 sudo systemctl enable --now open-bos-dji-certificate.path
 sudo systemctl enable mosquitto.service
 sudo systemctl restart mosquitto.service
+sudo systemctl is-active --quiet mosquitto.service ||
+    fail "Mosquitto startet nicht. Siehe /var/log/mosquitto/mosquitto.log"
 sudo systemctl restart "${SERVICE_NAME}"
 
 echo
-echo "MQTT-Broker eingerichtet (TCP 8883 verschlüsselt)."
+echo "MQTT-Broker eingerichtet (WebSocket über 443, TLS auf TCP 8883)."
+grep -q "127.0.0.1:9001" /etc/caddy/Caddyfile 2>/dev/null ||
+    echo "HINWEIS: Caddy kennt /mqtt noch nicht. Bitte update.sh ausführen."
 echo "Jetzt App-ID, App Key und Lizenz in ${DJI_CONFIG} eintragen:"
 echo "  sudo nano ${DJI_CONFIG}"
 echo "Danach in DJI Pilot 2 öffnen: https://${DOMAIN}/dji"

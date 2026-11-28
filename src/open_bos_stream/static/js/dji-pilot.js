@@ -36,28 +36,115 @@ function djiCall(name, ...args) {
     return result && typeof result === "object" && "data" in result ? result.data : result;
 }
 
-// Wird von Pilot nach dem Verbindungsaufbau aufgerufen.
-window.openBosDjiConnect = connected => {
-    if (connected === true || connected === "true") {
+// Pilot 2 nimmt je nach Version nicht jede Adressform an. Die Seite probiert
+// die vom Server genannten Adressen durch und merkt sich die funktionierende.
+const DJI_ADDRESS_KEY = "openBosDjiAddress";
+const DJI_CHECK_MS = [3000, 7000, 12000];
+
+const djiLink = {addresses: [], index: 0, attempt: 0, connected: false};
+
+function djiRemember(value) {
+    try {
+        if (value === undefined) {
+            return localStorage.getItem(DJI_ADDRESS_KEY);
+        }
+        localStorage.setItem(DJI_ADDRESS_KEY, value);
+    } catch (error) {
+        // Ohne Speicher beginnt die Seite wieder bei der ersten Adresse.
+    }
+    return null;
+}
+
+function djiConnected() {
+    if (!djiLink.connected) {
+        djiLink.connected = true;
+        djiRemember(djiLink.addresses[djiLink.index]);
         djiShow("Verbunden. Die Drohne meldet ihre Daten an den Server.");
-    } else {
-        djiShow("Verbindung zum Server unterbrochen oder abgelehnt.", true);
+        djiStatus.classList.remove("is-error");
+    }
+}
+
+// Wird von Pilot aufgerufen, auch schon vor dem Ende des Verbindungsaufbaus.
+window.openBosDjiConnect = value => {
+    djiLog(`Rückmeldung von Pilot: ${JSON.stringify(value)}`);
+    if (value === true || value === "true") {
+        djiConnected();
     }
 };
 
-async function djiConnect() {
-    djiRetry.hidden = true;
+// Den Zustand selbst erfragen, statt der ersten Rückmeldung zu glauben.
+function djiCheck(attempt, last) {
+    if (attempt !== djiLink.attempt || djiLink.connected) {
+        return;
+    }
+    let state = false;
+    try {
+        state = djiCall("thingGetConnectState");
+    } catch (error) {
+        djiLog(error.message);
+    }
+    djiLog(`Zustand laut Pilot: ${JSON.stringify(state)}`);
+    if (state === true || state === "true") {
+        djiConnected();
+    } else if (last) {
+        if (djiLink.index + 1 < djiLink.addresses.length) {
+            djiLink.index += 1;
+            djiOpenLink().catch(error => djiShow(error.message, true));
+        } else {
+            djiShow("Keine Verbindung zum Server. Bitte das Verbindungsprotokoll an die Administration geben.", true);
+        }
+    }
+}
+
+async function djiConfig() {
     const response = await fetch("/api/dji/pilot-config", {cache: "no-store", credentials: "same-origin"});
     if (response.status === 401) {
         djiForm.hidden = false;
         djiShow("Bitte mit dem eigenen Konto anmelden.");
-        return;
+        return null;
     }
     const config = await response.json();
     if (!response.ok) {
         throw new Error(config.detail || `Fehler ${response.status}`);
     }
     djiForm.hidden = true;
+    return config;
+}
+
+async function djiOpenLink() {
+    const config = await djiConfig();
+    if (!config) {
+        return;
+    }
+    if (djiLink.attempt) {
+        try {
+            window.djiBridge.platformUnloadComponent("thing");
+        } catch (error) {
+            djiLog(error.message);
+        }
+    }
+    const attempt = ++djiLink.attempt;
+    const host = djiLink.addresses[djiLink.index];
+    djiLink.connected = false;
+    djiStatus.classList.remove("is-error");
+    djiShow(`Verbindung zu ${host} wird aufgebaut …`);
+    djiCall("platformLoadComponent", "thing", JSON.stringify({
+        host,
+        username: config.mqtt.username,
+        password: config.mqtt.password,
+        connectCallback: "openBosDjiConnect",
+    }));
+    djiRetry.hidden = false;
+    DJI_CHECK_MS.forEach((delay, index) => window.setTimeout(
+        () => djiCheck(attempt, index === DJI_CHECK_MS.length - 1), delay));
+}
+
+async function djiConnect() {
+    djiRetry.hidden = true;
+    const config = await djiConfig();
+    if (!config) {
+        return;
+    }
     if (!window.djiBridge) {
         djiShow("Diese Seite bitte in DJI Pilot 2 unter „Cloud-Dienste“ öffnen.", true);
         return;
@@ -65,14 +152,9 @@ async function djiConnect() {
     djiCall("platformVerifyLicense", config.app_id, config.app_key, config.license);
     djiCall("platformSetWorkspaceId", config.workspace_id);
     djiCall("platformSetInformation", config.platform_name, config.workspace_name, "Open BOS Drohnen");
-    djiShow(`Verbindung zu ${config.mqtt.host} wird aufgebaut …`);
-    djiCall("platformLoadComponent", "thing", JSON.stringify({
-        host: config.mqtt.host,
-        username: config.mqtt.username,
-        password: config.mqtt.password,
-        connectCallback: "openBosDjiConnect",
-    }));
-    djiRetry.hidden = false;
+    djiLink.addresses = config.mqtt.hosts;
+    djiLink.index = Math.max(0, djiLink.addresses.indexOf(djiRemember()));
+    await djiOpenLink();
 }
 
 function djiStart() {
@@ -105,13 +187,6 @@ djiForm.addEventListener("submit", async event => {
 });
 
 djiRetry.addEventListener("click", () => {
-    if (window.djiBridge) {
-        try {
-            window.djiBridge.platformUnloadComponent("thing");
-        } catch (error) {
-            djiLog(error.message);
-        }
-    }
     djiStart();
 });
 

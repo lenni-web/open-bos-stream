@@ -57,12 +57,13 @@ Die Datei enthält Zugangsdaten: nicht kopieren, nicht ins Repository.
 
 ## Fehlersuche beim ersten Verbinden
 
-- Die Seite `/dji` zeigt unten ein Verbindungsprotokoll.
-- Broker: `sudo journalctl -u mosquitto -f`
+- Die Seite `/dji` zeigt unten ein Verbindungsprotokoll. Sie probiert zuerst
+  MQTT über WebSocket (`wss://<domain>:443/mqtt`), dann TLS auf Port 8883.
+- Broker: `sudo tail -f /var/log/mosquitto/mosquitto.log`
 - Anwendung: `sudo journalctl -u open-bos-stream -f`
-- Lehnt Pilot 2 die Adresse ab, in `dji.yaml` `public_scheme: tcp`
-  versuchen. Achtung: Der Port 8883 spricht TLS; eine unverschlüsselte
-  Verbindung wird nicht eingerichtet.
+- Kommt nichts beim Broker an: `sudo tcpdump -ni any tcp port 8883`
+- `public_scheme` nicht auf `tcp` stellen: Das Broker-Passwort ginge
+  unverschlüsselt über das Netz.
 
 ## Abschalten oder Zugang wechseln
 

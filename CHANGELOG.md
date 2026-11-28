@@ -11,6 +11,20 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.26.15] - 2026-11-28
+
+Verbindung der DJI-Fernsteuerung über Port 443.
+
+### Fixed
+
+- DJI Pilot 2: Verbindung auch über MQTT per WebSocket auf Port 443 (Pilot 2
+  baute mit `ssl://` keine Verbindung auf). Nach dem Update
+  `scripts/configure-dji.sh` erneut ausführen.
+- Anmeldeseite `/dji` prüft den Verbindungsstatus selbst nach und
+  protokolliert die Rückmeldungen von Pilot 2.
+
+---
+
 ## [0.26.14] - 2026-11-28
 
 Neue Regeln im Einsatz und für Aufnahmen; Beteiligung von Wehren mit Zeitraum.

@@ -35,6 +35,12 @@ __DOMAIN__ {
 		}
 	}
 
+	# DJI-Fernsteuerungen: MQTT über WebSocket, verschlüsselt auf Port 443.
+	# Der Broker prüft die Anmeldung; ohne Broker antwortet Caddy mit 502.
+	handle /mqtt {
+		reverse_proxy 127.0.0.1:9001
+	}
+
 	handle {
 		reverse_proxy 127.0.0.1:8000
 	}

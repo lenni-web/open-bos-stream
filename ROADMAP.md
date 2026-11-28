@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.26.15** (2026-11-28): DJI-Fernsteuerung verbindet sich auch über
+  WebSocket auf Port 443, genaueres Verbindungsprotokoll auf `/dji`
 - **0.26.14** (2026-11-28): Drohnenteams lösen Aufnahme und Snapshot selbst
   aus, beteiligte Wehren entfernt nur die führende Wehr, Beteiligung mit
   von–bis auch im Einsatzbericht
