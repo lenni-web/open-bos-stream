@@ -143,7 +143,11 @@ media_library = MediaLibrary(
     snapshots=snapshot_library,
 )
 
-playback_cache = RecordingPlaybackCache(recording_library.directory)
+playback_cache = RecordingPlaybackCache(
+    recording_library.directory,
+    # Vorab erzeugte Kopien nur, solange der Speicher nicht knapp wird.
+    has_capacity=lambda: media_storage_service.level() == "ok",
+)
 
 media_storage_service = MediaStorageService(
     config=config,
@@ -166,6 +170,7 @@ recording_service = RecordingService(
     relays=fullscreen_relay_manager,
     event_log=server_event_log,
     incident_sources=_incident_recording_sources,
+    on_recording_saved=playback_cache.schedule,
 )
 
 snapshot_service = SnapshotService(

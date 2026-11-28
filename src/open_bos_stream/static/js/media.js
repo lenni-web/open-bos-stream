@@ -293,11 +293,7 @@ function showVideo(title, src) {
         placeholder.style.display = "flex";
         placeholder.innerHTML = `
             <span class="empty-state-icon" aria-hidden="true">…</span>
-            <strong>Video wird vorbereitet</strong>
-            <span>
-                Die browserkompatible Wiedergabedatei wird geladen. Bei der
-                ersten Wiedergabe kann dies einen Moment dauern.
-            </span>
+            <strong>Video wird geladen</strong>
         `;
     }
 
@@ -366,6 +362,19 @@ function tryCompatibleMediaPlayback(video) {
         return;
     }
     video.dataset.compatibilityAttempted = "true";
+    video.style.display = "none";
+    const placeholder = document.getElementById("media-placeholder");
+    if (placeholder) {
+        placeholder.style.display = "flex";
+        placeholder.innerHTML = `
+            <span class="empty-state-icon" aria-hidden="true">…</span>
+            <strong>Video wird vorbereitet</strong>
+            <span>
+                Die browserkompatible Wiedergabedatei wird geladen. Kurz nach
+                langen Aufnahmen kann dies einen Moment dauern.
+            </span>
+        `;
+    }
     const filename = original.slice("/recording/play/".length);
     video.src = `/recording/play-compatible/${filename}`;
     video.load();
@@ -383,6 +392,13 @@ function bindMediaVideoErrors() {
     }
     video.dataset.errorBound = "true";
     video.addEventListener("error", () => tryCompatibleMediaPlayback(video));
+    // Manche Browser spielen bei H.265 nur den Ton und melden keinen Fehler.
+    video.addEventListener("loadedmetadata", () => {
+        const src = video.getAttribute("src") ?? "";
+        if (src.startsWith("/recording/play/") && video.videoWidth === 0) {
+            tryCompatibleMediaPlayback(video);
+        }
+    });
     video.addEventListener("canplay", () => {
         video.style.display = "block";
         const placeholder = document.getElementById("media-placeholder");

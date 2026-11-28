@@ -9,6 +9,18 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Changed
+
+- Die browserkompatible Wiedergabedatei einer Aufnahme (z. B. bei H.265)
+  wird jetzt automatisch nach Aufnahmeende im Hintergrund vorbereitet, nicht
+  erst beim ersten Abspielen. Aufnahmen, die Browser direkt abspielen können,
+  werden nicht umgewandelt.
+
+### Fixed
+
+- Spielt ein Browser bei einer Aufnahme nur den Ton ab, wechselt die
+  Mediathek auf die kompatible Wiedergabedatei.
+
 ---
 
 ## [0.27.3] - 2026-11-28

@@ -12,6 +12,7 @@ import subprocess
 import threading
 import time
 from pathlib import Path
+from typing import Callable
 
 from open_bos_stream.recording.command import RecordingCommandBuilder
 from open_bos_stream.recording.process import RecordingProcess
@@ -45,6 +46,8 @@ class RecordingManager:
         self._generation = 0
 
         self._last_outcome: RecordingOutcome | None = None
+
+        self.on_saved: Callable[[Path], object] | None = None
 
     @property
     def running(self) -> bool:
@@ -203,6 +206,13 @@ class RecordingManager:
             filename=str(final_file),
             finished_at=time.time(),
         )
+        if self.on_saved is not None:
+            try:
+                self.on_saved(final_file)
+            except Exception:
+                # Die Aufnahme ist gespeichert; Nacharbeiten dürfen den
+                # Abschluss nicht scheitern lassen.
+                logger.exception("Nachbearbeitung der Aufnahme fehlgeschlagen.")
 
     @staticmethod
     def _validate(file: Path) -> None:

@@ -749,14 +749,15 @@ Medienbalken weist dann auf die Vorschauqualität hin.
 Aufnahmen werden ohne erneute Videokodierung gespeichert. H.264 und H.265
 bleiben unverändert, H.265 wird zusätzlich als `hvc1` gekennzeichnet, damit
 Safari und iOS die Datei direkt abspielen können. Nur andere Videoformate
-werden nach H.264 und browserfremdes Audio nach AAC konvertiert. Kann der
-Mediathek-Player eine Aufnahme nicht direkt wiedergeben, etwa H.265 in
-manchen Browsern, stellt der Server beim Abspielen automatisch eine
-vollständig abgeschlossene, kompatible MP4-Datei bereit. Bei langen
-4K-Aufnahmen kann diese erste Aufbereitung einige Zeit dauern; der Download
-liefert immer das Original. Sie wird für
-weitere Wiedergaben zwischengespeichert und beim Löschen der Originalaufnahme
-ebenfalls entfernt; die Originaldatei selbst bleibt unverändert.
+werden nach H.264 und browserfremdes Audio nach AAC konvertiert.
+
+Können nicht alle Browser eine Aufnahme direkt abspielen, etwa H.265, erzeugt
+der Server direkt nach Aufnahmeende im Hintergrund eine kompatible MP4-Datei.
+Die Aufnahmen werden dabei nacheinander und mit niedrigerer Priorität
+verarbeitet; bei langen 4K-Aufnahmen dauert das einige Zeit. Wird der Speicher
+knapp oder ist die Kopie bereits bereinigt, entsteht sie erst beim Abspielen.
+Der Download liefert immer das Original, das unverändert bleibt. Beim Löschen
+der Aufnahme wird auch die Kopie entfernt.
 
 Während einer laufenden Aufnahme wird noch kein Mediathek-Eintrag veröffentlicht.
 Beim Stoppen beendet die Anwendung FFmpeg kontrolliert, prüft die temporäre Datei

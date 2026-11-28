@@ -23,6 +23,7 @@ from open_bos_stream.core.container import auth_service
 from open_bos_stream.core.container import fullscreen_relay_manager
 from open_bos_stream.core.container import recording_service
 from open_bos_stream.core.container import media_storage_service
+from open_bos_stream.core.container import playback_cache
 from open_bos_stream.core.container import dashboard_service
 from open_bos_stream.core.container import notification_service
 from open_bos_stream.core.container import push_service
@@ -244,6 +245,9 @@ async def lifespan(app: FastAPI):
 
     stop_broker()
     server_event_log.record("info", "🚒 Open BOS Drohnen wird beendet")
+
+    # Vor dem Aufnahmeende, damit beim Beenden keine Umwandlung mehr startet.
+    playback_cache.close()
 
     if recording_service.recording_active:
         try:

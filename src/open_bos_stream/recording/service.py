@@ -55,7 +55,11 @@ class RecordingService:
         manager_factory=RecordingManager,
         event_log=None,
         incident_sources=None,
+        on_recording_saved=None,
     ) -> None:
+        # Wird für jede gespeicherte Aufnahme aufgerufen, auch nach einem
+        # Streamabbruch; darf nicht blockieren.
+        self._on_recording_saved = on_recording_saved
         self._config = config
         self._recorder = Recorder()
         self._manager_factory = manager_factory
@@ -119,10 +123,9 @@ class RecordingService:
     def _channel(self, source_id: str) -> _Channel:
         channel = self._channels.get(source_id)
         if channel is None:
-            channel = _Channel(
-                source_id=source_id,
-                manager=self._manager_factory(),
-            )
+            manager = self._manager_factory()
+            manager.on_saved = self._on_recording_saved
+            channel = _Channel(source_id=source_id, manager=manager)
             self._channels[source_id] = channel
         return channel
 
