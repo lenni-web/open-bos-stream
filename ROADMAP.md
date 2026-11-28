@@ -57,6 +57,7 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.2** (2026-11-28): Livebild-Optionen der DJI-Geräte kompakter
 - **0.28.1** (2026-11-28): Einsatzpaket zum Herunterladen: alle Unterlagen
   eines beendeten Einsatzes als ZIP für die Ablage
 - **0.28.0** (2026-11-28): Einsatzort und Quadranten auf der Karte in Pilot 2

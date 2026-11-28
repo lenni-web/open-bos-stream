@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.2] - 2026-11-28
+
+Kompaktere DJI-Gerätekarte.
+
 ### Changed
 
 - Drohnen: Livebild-Optionen der DJI-Geräte kompakter – Häkchen
