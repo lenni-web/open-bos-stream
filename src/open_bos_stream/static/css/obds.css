@@ -207,8 +207,12 @@ body {
 .dji-guide li { margin-bottom: 4px; }
 .dji-guide-url { display: block; margin-top: 2px; overflow-wrap: anywhere; user-select: all; }
 .dji-live { margin-top: 6px; }
-.dji-live-source { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.dji-live-source .bos-input { flex: 1 1 180px; }
+.dji-live-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px; }
+.dji-live .switch-row { gap: 8px; margin: 0; padding: 7px 10px; }
+.dji-live-controls { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-end; margin-top: 6px; }
+.dji-live-source { display: flex; flex: 1 1 200px; flex-direction: column; gap: 2px; font-size: 0.75rem; }
+.dji-live-source .bos-input { width: 100%; }
+.dji-live-switch { display: flex; gap: 8px; align-items: center; }
 .dji-live .dji-device-form { align-items: center; }
 #system-backup-state.is-error { color: #c92835; font-weight: 700; }
 #system-backup-text { overflow-wrap: anywhere; }

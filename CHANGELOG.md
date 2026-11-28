@@ -9,6 +9,11 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Changed
+
+- Drohnen: Livebild-Optionen der DJI-Geräte kompakter – Häkchen
+  nebeneinander, Empfangsprofil, Bildqualität und Start in einer Zeile.
+
 ---
 
 ## [0.28.1] - 2026-11-28

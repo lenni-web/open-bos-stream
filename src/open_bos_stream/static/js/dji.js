@@ -144,53 +144,52 @@ function djiLiveHTML(item, profiles) {
     const state = item.live?.status ?? "stopped";
     const running = state === "live" || state === "starting";
     const choices = profiles.includes(receiver.profile) ? profiles : [...profiles, receiver.profile];
+    const option = (checked, field, title, hint) => `
+        <label class="switch-row">
+            <input type="checkbox" ${checked ? "checked" : ""}
+                onchange="setDjiLive(this, {${field}: this.checked})">
+            <span><strong>${title}</strong><small>${hint}</small></span>
+        </label>`;
+    const options = [
+        item.can_manage ? option(receiver.enabled, "enabled", "Livebild", "Empfang richtet sich selbst ein.") : "",
+        receiver.enabled && item.can_manage
+            ? option(receiver.record, "record", "Im Einsatz aufnehmen", "Sobald ein Bild ankommt.") : "",
+        receiver.enabled && mayStream
+            ? option(item.autostart, "autostart", "Autostart", "Im Einsatz, solange sie sendet (Datenvolumen!).") : "",
+    ].join("");
+    const controls = [
+        receiver.enabled && item.can_manage ? `
+            <label class="dji-live-source">Empfangsprofil
+                <select class="bos-input" onchange="setDjiProfile(this)">
+                    ${choices.map(value => `<option value="${escapeHTML(value)}"
+                        ${value === receiver.profile ? "selected" : ""}>${escapeHTML(djiProfileLabel(value))}</option>`).join("")}
+                </select></label>` : "",
+        receiver.enabled && mayStream ? `
+            <label class="dji-live-source">Bildqualität
+                <select class="bos-input" onchange="setDjiLive(this, {quality: Number(this.value)})">
+                    ${DJI_QUALITIES.map(([value, label]) => `<option value="${value}"
+                        ${value === (receiver.quality ?? 0) ? "selected" : ""}>${label}</option>`).join("")}
+                </select></label>` : "",
+        receiver.enabled && item.can_operate ? `
+            <div class="dji-live-switch">
+                <button class="bos-button bos-button-small" type="button"
+                    onclick="switchDjiLive(this, ${running ? "false" : "true"})">
+                    Livebild ${running ? "stoppen" : "starten"}</button>
+                <small class="is-muted">${DJI_LIVE_TEXT[state] ?? ""}${item.live?.message
+                    ? ` · ${escapeHTML(item.live.message)}` : ""}</small>
+            </div>` : "",
+    ].join("");
     return `
         <div class="dji-live">
-            ${item.can_manage ? `
-                <label class="switch-row">
-                    <input type="checkbox" ${receiver.enabled ? "checked" : ""}
-                        onchange="setDjiLive(this, {enabled: this.checked})">
-                    <span><strong>Livebild</strong><small>Open BOS richtet den Empfang selbst ein.</small></span>
-                </label>`
-                : `<small class="is-muted">Livebild: ${receiver.enabled ? "eingerichtet" : "nicht eingerichtet"}</small>`}
-            ${receiver.enabled && item.can_manage ? `
-                <label class="dji-live-source">Empfangsprofil
-                    <select class="bos-input" onchange="setDjiProfile(this)">
-                        ${choices.map(value => `<option value="${escapeHTML(value)}"
-                            ${value === receiver.profile ? "selected" : ""}>${escapeHTML(djiProfileLabel(value))}</option>`).join("")}
-                    </select></label>
-                <label class="switch-row">
-                    <input type="checkbox" ${receiver.record ? "checked" : ""}
-                        onchange="setDjiLive(this, {record: this.checked})">
-                    <span><strong>Im Einsatz aufnehmen</strong><small>Aufnahme startet, sobald im Einsatz ein Bild ankommt.</small></span>
-                </label>` : ""}
-            ${receiver.enabled && mayStream ? `
-                <label class="switch-row">
-                    <input type="checkbox" ${item.autostart ? "checked" : ""}
-                        onchange="setDjiLive(this, {autostart: this.checked})">
-                    <span><strong>Autostart</strong><small>Livebild startet von selbst, solange die Drohne
-                        in einem Einsatz ist und sendet (Datenvolumen beachten).</small></span>
-                </label>` : ""}
-            ${receiver.enabled && mayStream ? `
-                <label class="dji-live-source">Bildqualität
-                    <select class="bos-input" onchange="setDjiLive(this, {quality: Number(this.value)})">
-                        ${DJI_QUALITIES.map(([value, label]) => `<option value="${value}"
-                            ${value === (receiver.quality ?? 0) ? "selected" : ""}>${label}</option>`).join("")}
-                    </select></label>` : ""}
+            ${item.can_manage ? "" : `<small class="is-muted">Livebild: ${receiver.enabled ? "eingerichtet" : "nicht eingerichtet"}</small>`}
+            ${options ? `<div class="dji-live-options">${options}</div>` : ""}
+            ${controls ? `<div class="dji-live-controls">${controls}</div>` : ""}
             ${state === "live" && item.can_operate && (item.lenses ?? []).length ? `
                 <div class="dji-device-form" role="group" aria-label="Linse">
                     <small class="is-muted">Linse</small>
                     ${item.lenses.map(lens => `<button class="bos-button bos-button-small
                         ${item.live?.lens === lens ? "bos-button-green" : ""}" type="button"
                         data-lens="${escapeHTML(lens)}" onclick="setDjiLens(this)">${escapeHTML(DJI_LENSES[lens] ?? lens)}</button>`).join("")}
-                </div>` : ""}
-            ${receiver.enabled && item.can_operate ? `
-                <div class="dji-device-form">
-                    <button class="bos-button bos-button-small" type="button"
-                        onclick="switchDjiLive(this, ${running ? "false" : "true"})">
-                        Livebild ${running ? "stoppen" : "starten"}</button>
-                    <small class="is-muted">${DJI_LIVE_TEXT[state] ?? ""}${item.live?.message
-                        ? ` · ${escapeHTML(item.live.message)}` : ""}</small>
                 </div>` : ""}
         </div>`;
 }
