@@ -71,6 +71,10 @@ function showPage(page) {
 
     placeConfigActionbar(page);
 
+    if (page === "system" && typeof refreshBackupStatus === "function") {
+        refreshBackupStatus();
+    }
+
     if (typeof setDjiDevicesActive === "function") {
         setDjiDevicesActive(page === "drones");
     }

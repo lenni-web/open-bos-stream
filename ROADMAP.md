@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.27.7** (2026-11-28): Datensicherung und Wiederherstellung, täglich
+  und vor Updates, mit Anzeige auf der Systemseite
 - **0.27.6** (2026-11-28): Bildqualität und Linse des DJI-Livebilds wählen
 - **0.27.5** (2026-11-28): Seite „Drohnen“ mit Speichern-Leiste im Block der
   Livebild-Drohnen
@@ -247,7 +249,8 @@ funktional weiterentwickelt.
 
 ### Konfiguration
 
-- [ ] Vollständige Konfigurationssicherung (Export/Import inkl. Benutzer)
+- [x] Vollständige Sicherung und Wiederherstellung per Skript (inkl. Benutzer)
+- [ ] Verschlüsselte Kopie der Sicherung auf einen zweiten Rechner
 - [ ] Wiederherstellung über die Weboberfläche über den letzten funktionierenden Stand hinaus
 
 ### Monitoring

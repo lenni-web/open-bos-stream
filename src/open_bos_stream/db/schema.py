@@ -172,6 +172,7 @@ PUSH_EVENTS = {
     "output_failed": ("Streaming-Ausgang unerwartet beendet", "server"),
     "storage_low": ("Speicher wird knapp", "server"),
     "server_load": ("Server überlastet", "server"),
+    "backup_problem": ("Datensicherung fehlgeschlagen oder veraltet", "server"),
     "server_started": ("Server neu gestartet", "server"),
 }
 

@@ -105,3 +105,31 @@ document.getElementById("system-reboot")?.addEventListener(
     "click",
     requestSystemReboot
 );
+
+// Stand der Datensicherung (die Sicherung selbst läuft außerhalb der Anwendung).
+const BACKUP_STATES = {ok: "In Ordnung", stale: "Veraltet", failed: "Fehlgeschlagen", never: "Noch keine"};
+
+async function refreshBackupStatus() {
+    const state = document.getElementById("system-backup-state");
+    const text = document.getElementById("system-backup-text");
+    if (!state || !text) {
+        return;
+    }
+    try {
+        const data = await api.get("/system/backup");
+        state.textContent = BACKUP_STATES[data.state] ?? data.state;
+        state.classList.toggle("is-error", data.problem);
+        const when = data.last_success ? new Date(data.last_success).toLocaleString("de-DE") : null;
+        const size = data.size ? ` · ${(data.size / 1024 / 1024).toFixed(1)} MB` : "";
+        text.textContent = [
+            when ? `Zuletzt erfolgreich am ${when}${size}.` : "Es gibt noch keine Sicherung.",
+            data.target ? `Ziel: ${data.target}${data.with_media ? " (mit Aufnahmen)" : " (ohne Aufnahmen)"}.` : "",
+            data.message ? `Fehler: ${data.message}` : "",
+            data.state === "never" ? "Auf dem Server: ./scripts/backup.sh" : "",
+            when ? "Die Sicherung liegt auf diesem Server und schützt nicht vor dessen Ausfall." : "",
+        ].filter(Boolean).join(" ");
+    } catch (error) {
+        text.textContent = error.message;
+    }
+}
+

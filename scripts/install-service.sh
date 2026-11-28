@@ -234,6 +234,16 @@ sudo install -o root -g root -m 0755 \
 sudo install -o root -g root -m 0755 \
     "${SOURCE_REBOOT_HELPER}" \
     "${SYSTEM_HELPER_DIR}/reboot"
+# Datensicherung läuft als root aus einer root-eigenen Kopie.
+sudo install -o root -g root -m 0755 \
+    "${SCRIPT_DIR}/open-bos-backup.py" \
+    "${SYSTEM_HELPER_DIR}/backup"
+sudo install --mode=0644 \
+    "${SCRIPT_DIR}/open-bos-backup.service" \
+    /etc/systemd/system/open-bos-backup.service
+sudo install --mode=0644 \
+    "${SCRIPT_DIR}/open-bos-backup.timer" \
+    /etc/systemd/system/open-bos-backup.timer
 SUDOERS_TEMPORARY="$(mktemp)"
 sed "s/^streampi /${SERVICE_USER} /" \
     "${SUDOERS_SOURCE}" > "${SUDOERS_TEMPORARY}"
@@ -247,6 +257,7 @@ sudo visudo \
 
 sudo systemctl daemon-reload
 
+sudo systemctl enable --now open-bos-backup.timer
 sudo systemctl enable mediamtx.service
 
 # Der Display-Dienst wird bewusst niemals für den Boot aktiviert.

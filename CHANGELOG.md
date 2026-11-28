@@ -11,6 +11,20 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.27.7] - 2026-11-28
+
+Datensicherung und Wiederherstellung.
+
+### Added
+
+- Datensicherung: `scripts/backup.sh` und `scripts/restore.sh`, automatisch
+  täglich und vor jedem Update, mit begrenzter Aufbewahrung (siehe
+  `docs/datensicherung.md`).
+- Systemseite zeigt die letzte Sicherung; Benachrichtigung, wenn sie
+  fehlschlägt oder älter als zwei Tage ist.
+
+---
+
 ## [0.27.6] - 2026-11-28
 
 Bildqualität und Linse des DJI-Livebilds. Das Update ändert die Datenbank:

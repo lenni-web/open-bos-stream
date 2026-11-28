@@ -73,6 +73,7 @@ class NotificationMonitor:
     _sources: dict[str, _Tracked] = field(default_factory=dict)
     _mediamtx: _Tracked = field(default_factory=_Tracked)
     _load: _Tracked = field(default_factory=_Tracked)
+    _backup: _Tracked = field(default_factory=_Tracked)
     _storage_level: str = "ok"
     _storage_alerted: bool = False
     _recording_finished_at: dict[str, float | None] = field(
@@ -109,6 +110,7 @@ class NotificationMonitor:
         notices += self._check_recording(status, now)
         notices += self._check_outputs(status, now)
         notices += self._check_load(status, now)
+        notices += self._check_backup(status, now)
         return notices
 
     # ------------------------------------------------------------------
@@ -173,6 +175,30 @@ class NotificationMonitor:
                 event="server_load",
                 subject="Entwarnung: Serverauslastung wieder normal",
                 body="Die Auslastung des Servers ist wieder im normalen Bereich.",
+                recovery=True,
+            ),
+        )
+
+    def _check_backup(self, status: dict, now: float) -> list[Notice]:
+        backup = status.get("backup") or {}
+        detail = backup.get("message") or (
+            "Die letzte erfolgreiche Sicherung ist älter als zwei Tage."
+        )
+        return self._delayed_problem(
+            "backup",
+            self._backup,
+            bool(backup.get("problem")),
+            now,
+            60,
+            Notice(
+                event="backup_problem",
+                subject="Warnung: Datensicherung",
+                body=f"Die Datensicherung ist nicht in Ordnung. {detail}",
+            ),
+            Notice(
+                event="backup_problem",
+                subject="Entwarnung: Datensicherung wieder in Ordnung",
+                body="Die Datensicherung war wieder erfolgreich.",
                 recovery=True,
             ),
         )

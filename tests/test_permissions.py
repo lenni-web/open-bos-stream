@@ -479,6 +479,7 @@ GATES = {
     """,
     "server": """
         GET /dashboard/diagnostics; POST /config/test; GET /system/health; GET /system/info
+        GET /system/backup
         GET /system/stream-log; POST /stream/start; POST /stream/stop
         GET /api/weather/settings; PUT /api/weather/settings
     """,

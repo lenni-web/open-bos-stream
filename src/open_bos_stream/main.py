@@ -33,6 +33,7 @@ from open_bos_stream.core.container import config_apply_service
 from open_bos_stream.core.container import config as runtime_config
 from open_bos_stream.notifications.monitor import NotificationMonitor
 from open_bos_stream.core.status_events import StatusEventTracker
+from open_bos_stream.system.backup_status import backup_health
 from open_bos_stream.auth.middleware import AuthMiddleware
 from open_bos_stream.api.auth import router as auth_router
 from open_bos_stream.api.input import (
@@ -165,6 +166,7 @@ async def notification_loop() -> None:
     while True:
         try:
             status = await asyncio.to_thread(dashboard_service.status)
+            status = status | {"backup": await asyncio.to_thread(backup_health)}
             for notice in monitor.evaluate(status, time.monotonic()):
                 notification_service.enqueue(notice)
                 push_service.enqueue(notice)

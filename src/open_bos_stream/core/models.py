@@ -490,6 +490,7 @@ class NotificationEventsConfig(BaseModel):
     output_failed: bool = True
     server_load: bool = True
     server_started: bool = True
+    backup_problem: bool = True
 
 
 class NotificationConfig(BaseModel):

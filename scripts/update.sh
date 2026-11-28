@@ -5,6 +5,7 @@ set -euo pipefail
 source "$(cd "$(dirname "$0")" && pwd)/common.sh"
 
 SKIP_GIT=false
+SKIP_BACKUP=false
 PROFILE_OVERRIDE=""
 SERVER_ARGS=()
 MEDIAMTX_MODE="auto"
@@ -16,6 +17,7 @@ SERVICE_GROUP_OVERRIDE=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --skip-git) SKIP_GIT=true; shift ;;
+        --skip-backup) SKIP_BACKUP=true; shift ;;
         --profile)
             PROFILE_OVERRIDE="${2:-}"
             shift 2
@@ -53,7 +55,7 @@ while [ "$#" -gt 0 ]; do
             shift 2
             ;;
         *)
-            echo "Verwendung: $0 [--skip-git] [--profile local|server] [--service-user USER] [--service-group GRUPPE] [MediaMTX-Optionen] [Serveroptionen]" >&2
+            echo "Verwendung: $0 [--skip-git] [--skip-backup] [--profile local|server] [--service-user USER] [--service-group GRUPPE] [MediaMTX-Optionen] [Serveroptionen]" >&2
             exit 2
             ;;
     esac
@@ -133,6 +135,18 @@ if [ -n "${MEDIAMTX_ARCHIVE}" ]; then
     MEDIAMTX_ARGS+=(--archive "${MEDIAMTX_ARCHIVE}")
 fi
 "${SCRIPT_DIR}/install-mediamtx.sh" "${MEDIAMTX_ARGS[@]}"
+
+echo
+echo "Datensicherung vor der Aktualisierung ..."
+if [ "${SKIP_BACKUP}" = true ]; then
+    echo "Übersprungen (--skip-backup)."
+elif sudo test -f "${TARGET_DIR}/config/open-bos.db"; then
+    # Ohne Sicherung wird nicht aktualisiert: Updates ändern die Datenbank.
+    sudo python3 "${SCRIPT_DIR}/open-bos-backup.py" create --kind update ||
+        fail "Die Sicherung ist fehlgeschlagen; es wurde nichts verändert. Trotzdem aktualisieren: --skip-backup"
+else
+    echo "Noch keine Datenbank vorhanden."
+fi
 
 echo
 echo "[5/10] Deployment ..."

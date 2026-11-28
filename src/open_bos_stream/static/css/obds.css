@@ -210,3 +210,5 @@ body {
 .dji-live-source { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .dji-live-source .bos-input { flex: 1 1 180px; }
 .dji-live .dji-device-form { align-items: center; }
+#system-backup-state.is-error { color: #c92835; font-weight: 700; }
+#system-backup-text { overflow-wrap: anywhere; }

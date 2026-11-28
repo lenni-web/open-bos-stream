@@ -1,0 +1,9 @@
+[Unit]
+Description=Open BOS: Datensicherung
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+UMask=0077
+ExecStart=/usr/bin/python3 /usr/local/libexec/open-bos-stream/backup create --kind daily

@@ -13,6 +13,7 @@ from open_bos_stream.core.installation import (
     server_access_settings,
 )
 from open_bos_stream.auth.roles import SERVER_ADMIN, SUPERADMIN
+from open_bos_stream.system.backup_status import backup_health
 
 router = APIRouter(
     dependencies=[SERVER_ADMIN],
@@ -29,6 +30,11 @@ async def system_health():
 @router.get("/info")
 async def system_info():
     return await run_in_threadpool(_system_info_payload)
+
+
+@router.get("/backup")
+async def system_backup():
+    return await run_in_threadpool(backup_health)
 
 
 @router.get("/stream-log")
