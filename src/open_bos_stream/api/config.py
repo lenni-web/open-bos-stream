@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from open_bos_stream.core.config import ConfigLoader
 from open_bos_stream.core.config_apply import ConfigApplyError
+from open_bos_stream.dji.receiver import keep_receivers
 from open_bos_stream.core.models import (
     AppConfig,
     MediaCaptureConfig,
@@ -155,6 +156,8 @@ async def save_config(config: AppConfig, request: Request):
     # Wetter ebenfalls nur über den eigenen Endpunkt.
     config.weather = stored.weather
     config.hidden_source_profiles = stored.hidden_source_profiles
+    _, submitted, receivers = keep_receivers(stored.sources, config.sources)
+    config.sources = submitted + receivers
     result = await apply_config(config)
     _log_change("Konfiguration gespeichert und aktiviert", request)
     return result
@@ -166,14 +169,15 @@ async def save_sources(sources: list[SourceConfig], request: Request):
     # bestimmten Konfigurationsbereiche stammen unverändert vom Server.
     stored = loader.load()
     current = stored.model_dump()
+    editable, submitted, receivers = keep_receivers(stored.sources, sources)
     current["sources"] = [
         source.model_dump()
         for source in merge_sources(
             request.state.user,
-            stored.sources,
-            sources,
+            editable,
+            submitted,
             hidden_profiles=stored.hidden_source_profiles,
-        )
+        ) + receivers
     ]
     try:
         candidate = AppConfig.model_validate(current)

@@ -154,7 +154,9 @@ media_storage_service = MediaStorageService(
 
 def _incident_recording_sources() -> set[str]:
     auth_service.ready()
-    return auth_service.incidents.recording_source_ids()
+    # Drohnen mit abgeschalteter Einsatzaufnahme auslassen.
+    excluded = {item.id for item in config.sources if not item.incident_recording}
+    return auth_service.incidents.recording_source_ids() - excluded
 
 
 recording_service = RecordingService(

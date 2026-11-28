@@ -484,9 +484,8 @@ class DroneService:
             if not _sees_all(user) and organization_id not in set(user.get("org_admin") or []):
                 raise IncidentAccessError("Zuordnen geht nur zu selbst verwalteten Wehren.")
             values["organization_id"] = organization_id
-            if organization_id != device["organization_id"]:
-                # Livebild und Drohne müssen derselben Wehr gehören.
-                values.update(source_id=None, autostart=False)
+            if organization_id is None:
+                values["autostart"] = False
         if changes.get("blocked") is not None:
             values["blocked"] = bool(changes["blocked"])
         if not values:

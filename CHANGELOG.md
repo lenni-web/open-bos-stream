@@ -11,6 +11,18 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.27.2] - 2026-11-28
+
+Livebild direkt an der DJI-Drohne.
+
+### Changed
+
+- Livebild direkt an der DJI-Drohne einschalten, mit Empfangsprofil,
+  Einsatzaufnahme und Autostart; keine RTMP-Drohne mehr anlegen und
+  verknüpfen. Bestehende Verknüpfungen werden übernommen.
+
+---
+
 ## [0.27.1] - 2026-11-28
 
 Livebild direkt auf der Einsatzkarte.

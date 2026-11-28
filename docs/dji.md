@@ -68,13 +68,14 @@ Die Datei enthält Zugangsdaten: nicht kopieren, nicht ins Repository.
 
 ## Livebild
 
-1. Unter „Drohnen“ eine Drohne mit RTMP-Empfang derselben Wehr anlegen.
-2. Bei der DJI-Drohne unter „Livebild“ auswählen.
-3. Starten und stoppen an der DJI-Drohne oder im Einsatz; „Autostart“ startet
-   von selbst, solange die Drohne in einem Einsatz ist und sendet.
+1. Unter „Drohnen“ bei der DJI-Drohne (mit Wehr) „Livebild“ einschalten.
+2. Bei Bedarf Empfangsprofil, „Im Einsatz aufnehmen“ und „Autostart“ wählen.
+3. Starten und stoppen an der Drohne, im Einsatz oder automatisch.
 
-Die Verbindungsseite `/dji` muss dafür einmal verbunden worden sein. RTMP von
-der Fernsteuerung zum Server ist unverschlüsselt (Port 1935).
+Das Bild kommt per RTMP an (Port 1935, unverschlüsselt); die Cloud-Verbindung
+überträgt nur den Startbefehl. Open BOS verwaltet Empfangsadresse und
+Sende-Schlüssel selbst. Die Verbindungsseite `/dji` muss einmal verbunden
+worden sein.
 
 ## Abschalten oder Konten verwerfen
 

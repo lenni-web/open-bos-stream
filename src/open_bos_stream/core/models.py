@@ -109,6 +109,10 @@ class SourceConfig(BaseModel):
     # Wehr, der die Quelle gehört (Organisation in der Datenbank). Ohne
     # Zuordnung ist die Quelle für alle angemeldeten Konten sichtbar.
     organization_id: int | None = None
+    # Von Open BOS verwaltete Empfangsstelle einer DJI-Drohne.
+    dji_serial: str | None = Field(default=None, max_length=64)
+    # Drohnen laufender Einsätze automatisch aufnehmen.
+    incident_recording: bool = True
     # Empfangsprotokoll für Quellen, die an den Server senden (type "rtmp"):
     # RTMP für Drohnen-Apps, SRT für geringe Latenz über Mobilfunk.
     ingest_protocol: Literal["rtmp", "srt"] = "rtmp"

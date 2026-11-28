@@ -447,5 +447,87 @@ def test_incident_map_lists_live_streams(api, monkeypatch) -> None:  # noqa: F81
     ]
 
 
+def test_live_is_set_up_directly_on_the_drone(api, monkeypatch, tmp_path) -> None:  # noqa: F811
+    from open_bos_stream.api import dji as dji_api
+
+    saved: list = []
+
+    class Apply:
+        def update_source(self, source_id, source) -> None:
+            others = [item for item in dji_api.config.sources if item.id != source_id]
+            monkeypatch.setattr(dji_api.config, "sources", others + ([source] if source else []))
+            saved.append((source_id, source))
+
+    monkeypatch.setattr(dji_api.config, "sources", [])
+    monkeypatch.setattr(dji_api, "config_apply_service", Apply())
+    api.login("kreis")
+    service = dji_api.drone_service()
+    topology(service)
+    api.patch(f"/api/dji/devices/{DRONE}", json={"name": "Florian 1", "organization_id": api.ids["b"]})
+    url = f"/api/dji/devices/{DRONE}/live"
+
+    assert api.put(url, json={"autostart": True}).status_code == 422
+    drone = next(item for item in api.put(url, json={"enabled": True}).json()["devices"]
+                 if item["serial"] == DRONE)
+    assert drone["receiver"] == {"enabled": True, "profile": "direct", "record": True}
+    source = dji_api.config.sources[0]
+    assert source.dji_serial == DRONE and source.name == "Florian 1" and source.publish_token
+    assert source.organization_id == api.ids["b"]
+    assert source.publish_token not in api.get("/api/dji/devices").text
+    assert api.get("/api/drones/sources").json()["sources"] == []
+
+    api.put(url, json={"record": False, "autostart": True})
+    assert dji_api.config.sources[0].incident_recording is False
+    api.patch(f"/api/dji/devices/{DRONE}", json={"name": "Florian 2"})
+    assert dji_api.config.sources[0].name == "Florian 2"
+    drone = next(item for item in api.put(url, json={"enabled": False}).json()["devices"]
+                 if item["serial"] == DRONE)
+    assert drone["receiver"]["enabled"] is False and drone["autostart"] is False
+    assert dji_api.config.sources[0].id == source.id  # Aufnahmen bleiben zugeordnet
+
+    api.login("b-team")
+    assert api.put(url, json={"enabled": True}).status_code == 403
+    api.login("kreis")
+    api.delete(f"/api/dji/devices/{DRONE}")
+    assert dji_api.config.sources == []
+
+
+def test_existing_link_is_adopted(setup, monkeypatch) -> None:  # noqa: F811
+    from open_bos_stream.api import dji as dji_api
+    from open_bos_stream.dji.receiver import Receivers
+
+    service = DroneService(setup.incidents)
+    video, _ = linked(setup, service)
+    stored = {"sources": [video]}
+
+    class Apply:
+        def update_source(self, source_id, source) -> None:
+            stored["sources"] = [source]
+
+    class Config:
+        @property
+        def sources(self):
+            return stored["sources"]
+
+    monkeypatch.setattr(dji_api, "drone_service", lambda: service)
+    monkeypatch.setattr(dji_api, "receivers", lambda: Receivers(Apply(), Config()))
+    dji_api.adopt_linked_sources()
+    adopted = stored["sources"][0]
+    assert adopted.id == "v1" and adopted.dji_serial == DRONE
+    assert adopted.name == video.name and adopted.publish_token == video.publish_token
+
+
+def test_editor_save_keeps_managed_receivers() -> None:
+    from open_bos_stream.dji.receiver import keep_receivers, receiver_id
+    from tests.test_organizations import source
+
+    own = source("a1", 1)
+    managed = source("dji-x", 1).model_copy(update={"dji_serial": "UAV1"})
+    forged = source("neu", 1).model_copy(update={"dji_serial": "UAV2"})
+    stored, submitted, kept = keep_receivers([own, managed], [own, forged])
+    assert (stored, submitted, kept) == ([own], [own], [managed])
+    assert receiver_id("1581F5FJC244S00ENC6T") == "dji-44s00enc6t"
+
+
 def session_of_kreis(service) -> dict:
     return {"username": "kreis", "role": "admin", "server_admin": True, "org_view": [], "org_admin": []}

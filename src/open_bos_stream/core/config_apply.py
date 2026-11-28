@@ -166,6 +166,36 @@ class ConfigApplyService:
 
             raise ConfigApplyError(str(exc)) from exc
 
+    def update_source(self, source_id: str, source) -> None:
+        """Eine Drohne hinzufügen, ändern oder (``None``) entfernen.
+
+        Direkter RTMP-Empfang braucht keinen Neustart, andere Livebilder
+        laufen weiter. Nur Profile mit eigener Verarbeitung starten den
+        Streamer neu.
+        """
+
+        with self._lock:
+            candidate = self._runtime.model_copy(deep=True)
+            previous = next((item for item in candidate.sources if item.id == source_id), None)
+            sources = [item for item in candidate.sources if item.id != source_id]
+            if source is not None:
+                position = next(
+                    (index for index, item in enumerate(candidate.sources) if item.id == source_id),
+                    len(sources),
+                )
+                sources.insert(position, source)
+            data = candidate.model_dump()
+            data["sources"] = [item.model_dump() for item in sources]
+            candidate = type(candidate).model_validate(data)
+            if any(item is not None and item.enabled and item.requires_process
+                   for item in (previous, source)):
+                self._apply(candidate)
+                return
+            self.test(candidate)
+            self._loader.save(candidate)
+            self._replace_runtime(candidate)
+            self._loader.save_last_known_good(candidate)
+
     def update_media_capture(
         self,
         media_capture: MediaCaptureConfig,

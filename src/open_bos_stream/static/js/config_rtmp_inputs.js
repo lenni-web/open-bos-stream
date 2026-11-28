@@ -599,11 +599,15 @@ function renderSources() {
     }
 
     const sources = currentConfig.sources ?? [];
-    container.innerHTML = sources.length
+    container.innerHTML = sources.some(source => !source.dji_serial)
         ? ""
         : `<p class="empty-state">Noch keine Drohne konfiguriert.</p>`;
 
     sources.forEach((source, index) => {
+        // Empfangsstellen der DJI-Drohnen verwaltet Open BOS selbst.
+        if (source.dji_serial) {
+            return;
+        }
         const card = document.createElement("details");
         card.className = "rtmp-input-config source-config";
         card.dataset.index = String(index);
@@ -860,7 +864,8 @@ function saveSources() {
         return;
     }
 
-    currentConfig.sources = Array.from(
+    const managed = (currentConfig.sources ?? []).filter(source => source.dji_serial);
+    const edited = Array.from(
         document.querySelectorAll("#source-settings .source-config")
     ).map(card => {
         const value = (field, fallback = null) =>
@@ -896,6 +901,8 @@ function saveSources() {
                 : (currentConfig.sources?.[Number(card.dataset.index)]?.organization_id ?? null),
         };
     });
+    // Verwaltete Einträge stehen hinten und bleiben unverändert.
+    currentConfig.sources = [...edited, ...managed];
 }
 
 function addSource() {

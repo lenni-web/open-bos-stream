@@ -176,7 +176,8 @@ def _detail(user: dict, incident_id: int) -> dict:
         detail["available_sources"] = [
             {"id": item.id, "name": item.name, "drone_type": item.drone_type}
             for item in config.sources
-            if item.enabled and item.id not in assigned and can_operate_source(user, item)
+            if item.enabled and not item.dji_serial and item.id not in assigned
+            and can_operate_source(user, item)
         ]
         detail["checklist_templates"] = [
             {"id": item["id"], "title": item["title"], "item_count": item["item_count"]}
