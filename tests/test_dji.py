@@ -254,11 +254,18 @@ def test_api_pilot_page_config_and_incident_data(api, monkeypatch, tmp_path) -> 
     osd(service)
 
     assert api.get(f"/api/incidents/{incident_id}/drones").json()["drones"][0]["serial"] == DRONE
+    detail = api.get(f"/api/incidents/{incident_id}").json()
+    assert [(item["serial"], item["model"], item["active"]) for item in detail["dji_drones"]] == [
+        (DRONE, "DJI Mavic 3T", True),
+    ]
+    listed = api.get("/api/incidents").json()["incidents"]
+    assert next(item for item in listed if item["id"] == incident_id)["source_count"] == 1
     assert api.get(f"/api/incidents/{incident_id}/positions").json()["drones"][0]["track"]
     assert api.put(f"/api/incidents/{incident_id}/location",
                    json={"latitude": 53.4, "longitude": 9.4}).status_code == 200
     assert DRONE in api.get(f"/api/incidents/{incident_id}/telemetry.csv").text
-    assert "Aufgezeichnete Drohnendaten" in api.get(f"/api/incidents/{incident_id}/report").text
+    report = api.get(f"/api/incidents/{incident_id}/report").text
+    assert "Aufgezeichnete Drohnendaten" in report and "(DJI Cloud)" in report
     assert api.get("/api/dji/live").json()["drones"][0]["serial"] == DRONE
     # Einsatz-Gastlink: Drohnen ja, Personen und Pilotenstandort nein.
     link = api.post(f"/api/incidents/{incident_id}/guest-links", json={"label": "ELW", "hours": 1}).json()

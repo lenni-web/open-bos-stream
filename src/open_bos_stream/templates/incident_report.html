@@ -214,7 +214,7 @@
     {% endif %}
 
     <h2>Eingesetzte Drohnen</h2>
-    {% if detail.sources %}
+    {% if detail.sources or detail.dji_drones %}
     <table>
         <tr><th>Drohne</th><th>Typ</th><th>von</th><th>bis</th></tr>
         {% for source in detail.sources %}
@@ -223,6 +223,14 @@
             <td>{{ source.drone_type or "–" }}</td>
             <td>{{ local(source.added_at) }}</td>
             <td>{{ local(source.removed_at) if source.removed_at else "im Einsatz" }}</td>
+        </tr>
+        {% endfor %}
+        {% for drone in detail.dji_drones %}
+        <tr>
+            <td>{{ drone.name }}</td>
+            <td>{{ drone.model or "–" }} <span class="muted">(DJI Cloud)</span></td>
+            <td>{{ local(drone.added_at) }}</td>
+            <td>{{ local(drone.removed_at) if drone.removed_at else "im Einsatz" }}</td>
         </tr>
         {% endfor %}
     </table>

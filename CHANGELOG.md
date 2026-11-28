@@ -11,6 +11,18 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.26.17] - 2026-11-28
+
+DJI-Drohnen im Einsatz sichtbar.
+
+### Fixed
+
+- Einsatz: DJI-Drohnen der Cloud-Anbindung stehen jetzt unter „Drohnen im
+  Einsatz“ (zuordnen, herausnehmen), zählen in der Einsatzliste mit und
+  erscheinen im Bericht unter „Eingesetzte Drohnen“.
+
+---
+
 ## [0.26.16] - 2026-11-28
 
 Geduldigerer Verbindungsaufbau der DJI-Fernsteuerung.

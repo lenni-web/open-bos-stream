@@ -507,6 +507,18 @@ class DroneService:
             ).all()
         return [dict(row._mapping) | {"active": row.removed_at is None} for row in rows]
 
+    def deployed(self, incident_id: int) -> list[dict]:
+        """Zugeordnete DJI-Drohnen mit Modell, für Einsatzseite und Bericht."""
+
+        result = []
+        for entry in self.assignments(incident_id):
+            device = self.device(entry["serial"])
+            result.append(entry | {
+                "name": (device or {}).get("name") or entry["name"],
+                "model": (device or {}).get("model", ""),
+            })
+        return result
+
     def positions(self, incident: dict, *, after: int = 0) -> dict:
         """Drohnen des Einsatzes mit Live-Werten und Flugspur ab ``after``."""
 

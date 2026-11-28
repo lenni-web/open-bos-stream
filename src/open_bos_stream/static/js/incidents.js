@@ -487,37 +487,58 @@ function renderIncidentAlarm(detail) {
         </section>`;
 }
 
+// Livebild-Drohnen (Quellen) und DJI-Drohnen der Cloud-Anbindung in einer Liste.
 function renderIncidentSources(detail) {
     const can = detail.can;
+    const cloud = incidentState.drones?.id === detail.incident.id ? incidentState.drones.data : null;
+    const cloudState = new Map((cloud?.drones || []).filter(item => item.active).map(item => [item.serial, item]));
+    const dji = detail.dji_drones || [];
     const active = detail.sources.filter(item => item.active);
-    const earlier = detail.sources.filter(item => !item.active);
+    const activeDji = dji.filter(item => item.active);
+    const earlier = [...detail.sources, ...dji].filter(item => !item.active);
     const available = detail.available_sources || [];
+    const availableDji = cloud?.available || [];
+    const since = item => `seit ${escapeHTML(incidentTime(item.added_at, false))} Uhr`;
     return `
         <section class="bos-card incident-section">
             <div class="org-block-header">
                 <h3>Drohnen im Einsatz</h3>
                 ${active.length ? `<button class="bos-button bos-button-small" type="button" onclick="showPage('streams')">Livebilder</button>` : ""}
             </div>
-            ${active.length ? `<ul class="org-memberships">
+            ${active.length || activeDji.length ? `<ul class="org-memberships">
                 ${active.map(item => `
                     <li>
                         <span><strong>${escapeHTML(item.name)}</strong>
-                            <small class="is-muted">seit ${escapeHTML(incidentTime(item.added_at, false))} Uhr</small></span>
+                            <small class="is-muted">Livebild · ${since(item)}</small></span>
                         ${item.can_remove ? `<button class="bos-button bos-button-small" type="button"
                             onclick="removeIncidentSource('${escapeHTML(item.source_id)}')">Aus Einsatz nehmen</button>` : ""}
+                    </li>`).join("")}
+                ${activeDji.map(item => `
+                    <li>
+                        <span><strong>${escapeHTML(item.name)}</strong>
+                            <small class="is-muted">DJI Cloud${item.model ? ` · ${escapeHTML(item.model)}` : ""} · ${since(item)}
+                                · ${cloudState.get(item.serial)?.state?.online ? "sendet" : "derzeit keine Daten"}</small></span>
+                        ${cloudState.get(item.serial)?.can_release ? `<button class="bos-button bos-button-small" type="button"
+                            data-serial="${escapeHTML(item.serial)}"
+                            onclick="setIncidentDrone(this.dataset.serial, false)">Aus Einsatz nehmen</button>` : ""}
                     </li>`).join("")}
             </ul>` : '<p class="incident-empty">Keine Drohne zugeordnet.</p>'}
             ${earlier.length ? `<p class="incident-hint">Vorher im Einsatz: ${earlier.map(item =>
                 `${escapeHTML(item.name)} (${escapeHTML(incidentTime(item.added_at, false))}–${escapeHTML(incidentTime(item.removed_at, false))})`).join(", ")}</p>` : ""}
-            ${can.edit && detail.incident.status === "running" && available.length ? `
+            ${can.edit && detail.incident.status === "running" && (available.length || availableDji.length) ? `
                 <div class="org-inline-add">
-                    <select id="incident-add-source" class="bos-input">
-                        ${incidentOptions(available, null)}
+                    <select id="incident-add-source" class="bos-input" aria-label="Drohne">
+                        ${available.map(item => `<option value="source:${escapeHTML(item.id)}">
+                            ${escapeHTML(item.name)} (Livebild)</option>`).join("")}
+                        ${availableDji.map(item => `<option value="dji:${escapeHTML(item.serial)}">
+                            ${escapeHTML(item.name)} (DJI Cloud${item.online ? ", sendet" : ""})</option>`).join("")}
                     </select>
                     <button class="bos-button bos-button-small" type="button" onclick="addIncidentSource()">Zuordnen</button>
                 </div>` : ""}
             ${active.length ? `<p class="incident-hint">Alle beteiligten Wehren sehen die Livebilder dieser
                 Drohnen, solange der Einsatz läuft.</p>` : ""}
+            ${activeDji.length ? `<p class="incident-hint">Die Daten der DJI-Drohnen werden mit dem Einsatz
+                aufgezeichnet.</p>` : ""}
         </section>`;
 }
 
@@ -948,9 +969,12 @@ async function deleteIncident() {
 }
 
 async function addIncidentSource() {
-    const sourceId = document.getElementById("incident-add-source")?.value;
-    if (sourceId) {
-        await incidentAction(() => api.post(incidentUrl("/sources"), {source_id: sourceId}));
+    const value = document.getElementById("incident-add-source")?.value ?? "";
+    const [kind, id] = [value.slice(0, value.indexOf(":")), value.slice(value.indexOf(":") + 1)];
+    if (kind === "dji") {
+        await setIncidentDrone(id, true);
+    } else if (id) {
+        await incidentAction(() => api.post(incidentUrl("/sources"), {source_id: id}));
     }
 }
 

@@ -95,7 +95,8 @@ def _summary(incident: dict) -> dict:
         )
     } | {
         "lead_name": service._org_name(incident["lead_organization_id"]),
-        "source_count": len(service.active_source_ids(incident["id"])),
+        "source_count": len(service.active_source_ids(incident["id"]))
+        + sum(1 for item in drone_service().assignments(incident["id"]) if item["active"]),
     }
 
 
@@ -163,6 +164,7 @@ def _detail(user: dict, incident_id: int) -> dict:
         ],
         "media": _incident_media(incident),
         "telemetry": drone_service().summary(incident_id),
+        "dji_drones": drone_service().deployed(incident_id),
         "can": {
             "edit": can_edit,
             "administer": service.can_administer(user, incident),

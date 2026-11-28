@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.26.17** (2026-11-28): DJI-Drohnen erscheinen unter „Drohnen im
+  Einsatz“ und im Bericht; Verbindungstest mit der Mavic 3T bestanden
 - **0.26.16** (2026-11-28): DJI-Anmeldeseite wartet länger auf die
   Verbindung und wechselt die Adresse nicht mehr
 - **0.26.15** (2026-11-28): DJI-Fernsteuerung verbindet sich auch über
@@ -276,8 +278,8 @@ Schwerpunkt bleiben Drohnen und Drohneneinsätze. Geplante Reihenfolge:
 7. **0.25** Checklisten-Modul: Vorlagen des Landkreises, eigene Listen der
    Wehren, Checklisten im Einsatz mit Pflichtpositionen, Dokumente ✔
 8. **0.26** DJI Cloud API (Pilot 2, Enterprise-Drohnen): Anbindung,
-   Live-Telemetrie auf der Karte, Aufzeichnung je Einsatz ✔; offen:
-   Verbindungstest mit echter Hardware (Mavic 3T)
+   Live-Telemetrie auf der Karte, Aufzeichnung je Einsatz ✔; Verbindung
+   mit der Mavic-3T-Fernsteuerung bestätigt ✔
 9. **0.27** Lagebild auf der Fernsteuerung:
    - 0.27.0: Quadranten mit Status auf der Karte in Pilot 2
    - 0.27.1: andere Drohnen und freiwillig geteilte Standorte in Pilot 2

@@ -4,8 +4,8 @@ Live-Daten liefern Enterprise-Drohnen, die mit **DJI Pilot 2** geflogen
 werden, zum Beispiel die Mavic 3E/3T mit der RC Pro Enterprise.
 Consumer-Drohnen (DJI Fly) senden weiterhin nur ihr Livebild per RTMP.
 
-> **Stand:** Die Anbindung ist nach der DJI-Dokumentation gebaut und mit
-> nachgestellten Nachrichten getestet, aber noch nicht mit echter Hardware.
+> **Stand:** Die Verbindung wurde mit der Fernsteuerung einer Mavic 3T und
+> Pilot 2 bestätigt.
 
 ## Voraussetzungen
 
