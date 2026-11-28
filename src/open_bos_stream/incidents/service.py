@@ -17,6 +17,15 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import delete, insert, select, update
 
+from open_bos_stream.auth.permissions import (
+    MANAGE,
+    OPERATE,
+    VIEW,
+    allowed_orgs,
+    has_server,
+    may,
+    may_any,
+)
 from open_bos_stream.db.schema import (
     INCIDENT_ROLES,
     INCIDENT_STATUS,
@@ -79,14 +88,6 @@ def parse_time(value) -> datetime:
     if moment.tzinfo is None:
         moment = moment.astimezone()
     return moment.astimezone().replace(microsecond=0)
-
-
-def _unrestricted(user: dict) -> bool:
-    """Superadmin bzw. vereinfachte Konten ohne Organisationsdaten."""
-
-    if user.get("role") == "guest":
-        return False
-    return bool(user.get("platform_admin")) or "org_view" not in user
 
 
 def _weather_history(stored: str | None) -> list[dict]:
@@ -206,36 +207,25 @@ class IncidentService:
 
     @staticmethod
     def can_view(user: dict | None, incident: dict) -> bool:
-        if not user or user.get("role") == "guest":
-            return False
-        if _unrestricted(user):
-            return True
-        return bool(set(incident["organization_ids"]) & set(user.get("org_view") or []))
+        return may_any(user, "incidents", VIEW, incident["organization_ids"])
 
     @staticmethod
     def can_edit(user: dict | None, incident: dict) -> bool:
-        """Drohnenteam der führenden oder einer beteiligten Wehr.
+        """Bedienen in der führenden oder einer beteiligten Wehr.
 
-        Abgeschlossene Einsätze bearbeiten nur Admins der führenden Wehr.
+        Abgeschlossene Einsätze bearbeitet nur, wer die führende Wehr in
+        diesem Modul verwaltet.
         """
 
-        if not user or user.get("role") == "guest":
-            return False
-        if _unrestricted(user) or user.get("server_admin"):
-            return True
         if incident["status"] == "closed":
-            return incident["lead_organization_id"] in set(user.get("org_admin") or [])
-        return bool(set(incident["organization_ids"]) & set(user.get("org_operate") or []))
+            return may(user, "incidents", MANAGE, incident["lead_organization_id"])
+        return may_any(user, "incidents", OPERATE, incident["organization_ids"])
 
     @staticmethod
     def can_administer(user: dict | None, incident: dict) -> bool:
-        """Abschließen, wieder öffnen, löschen: Admins der führenden Wehr."""
+        """Abschließen, wieder öffnen, löschen: Verwalten in der führenden Wehr."""
 
-        if not user or user.get("role") == "guest":
-            return False
-        if _unrestricted(user) or user.get("server_admin"):
-            return True
-        return incident["lead_organization_id"] in set(user.get("org_admin") or [])
+        return may(user, "incidents", MANAGE, incident["lead_organization_id"])
 
     def can_remove_unit(self, user: dict | None, incident: dict, organization_id: int | None) -> bool:
         """Drohne einer Wehr (organization_id) aus dem Einsatz nehmen.
@@ -246,10 +236,9 @@ class IncidentService:
 
         if not self.can_edit(user, incident):
             return False
-        if _unrestricted(user) or user.get("server_admin"):
+        if has_server(user) or may(user, "incidents", OPERATE, incident["lead_organization_id"]):
             return True
-        operate = set(user.get("org_operate") or [])
-        return incident["lead_organization_id"] in operate or organization_id in operate
+        return organization_id is not None and may(user, "drones", OPERATE, organization_id)
 
     def visible(self, user: dict, *, status: str | None = None) -> list[dict]:
         return [item for item in self.list(status=status) if self.can_view(user, item)]
@@ -272,7 +261,9 @@ class IncidentService:
     def running_source_ids(self, scope: dict) -> list[str]:
         """Drohnen laufender Einsätze, die dieses Konto sehen darf."""
 
-        view = set(scope.get("org_view") or [])
+        view = allowed_orgs(scope, "live", VIEW)
+        if view is None:
+            view = {org["id"] for org in self.org.organizations()}
         if not view:
             return []
         with self._engine.connect() as connection:
@@ -378,7 +369,7 @@ class IncidentService:
         exercise: bool = False,
         **fields,
     ) -> dict:
-        if not _unrestricted(user) and lead_organization_id not in set(user.get("org_operate") or []):
+        if not may(user, "incidents", OPERATE, lead_organization_id):
             raise IncidentAccessError(
                 "Einsätze legt das Drohnenteam der führenden Wehr an."
             )

@@ -19,7 +19,8 @@ from open_bos_stream.auth.media_access import (
     require_media_access,
     visible_media,
 )
-from open_bos_stream.auth.roles import OPERATOR
+from open_bos_stream.auth.permissions import VIEW
+from open_bos_stream.auth.roles import CAPTURE, need
 
 # Drohnenteams lösen Snapshots aus und sehen das Archiv für die Drohnen
 # ihrer Wehr (auth/media_access.py).
@@ -33,7 +34,7 @@ class ProtectionRequest(BaseModel):
     protected: bool
 
 
-@router.post("/sources/{source_id}", dependencies=[OPERATOR])
+@router.post("/sources/{source_id}", dependencies=[CAPTURE])
 async def create(source_id: str, request: Request):
     """Neuen Snapshot einer Drohne erstellen."""
 
@@ -62,14 +63,14 @@ async def create(source_id: str, request: Request):
     }
 
 
-@router.get("/files", dependencies=[OPERATOR])
+@router.get("/files", dependencies=[need(("media", VIEW))])
 async def files(request: Request):
     """Snapshots der Drohnen, die dieses Konto verwalten darf."""
 
     return visible_media(request.state.user, snapshot_library.list(), config)
 
 
-@router.get("/download/{filename}", dependencies=[OPERATOR])
+@router.get("/download/{filename}", dependencies=[need(("media", VIEW))])
 async def download(filename: str, request: Request):
     require_media_access(request.state.user, filename, config)
     """Snapshot herunterladen."""
@@ -89,7 +90,7 @@ async def download(filename: str, request: Request):
     )
 
 
-@router.get("/view/{filename}", dependencies=[OPERATOR])
+@router.get("/view/{filename}", dependencies=[need(("media", VIEW))])
 async def view(filename: str, request: Request):
     require_media_access(request.state.user, filename, config)
     """Snapshot anzeigen."""
@@ -108,7 +109,7 @@ async def view(filename: str, request: Request):
     )
 
 
-@router.delete("/{filename}", dependencies=[OPERATOR])
+@router.delete("/{filename}", dependencies=[need(("media", VIEW))])
 async def delete(filename: str, request: Request):
     """Snapshot löschen."""
 
@@ -127,11 +128,11 @@ async def delete(filename: str, request: Request):
     }
 
 
-@router.put("/{filename}/protected", dependencies=[OPERATOR])
+@router.put("/{filename}/protected", dependencies=[need(("media", VIEW))])
 async def set_protected(filename: str, request: ProtectionRequest, http: Request):
     """Snapshot vor automatischer Bereinigung schützen oder freigeben."""
 
-    require_media_access(http.state.user, filename, config)
+    require_media_access(http.state.user, filename, config, level="operate")
 
     if not snapshot_library.set_protected(filename, request.protected):
         raise HTTPException(

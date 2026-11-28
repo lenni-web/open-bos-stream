@@ -59,6 +59,10 @@ function renderAccount() {
         <li><strong>${escapeHTML(entry.name)}</strong>
             ${entry.roles.map(item => `<span class="role-badge" data-role="${escapeHTML(item.role)}">${
                 escapeHTML(item.role_label)}</span>`).join("")}</li>`).join("");
+    // Was die Rollen tatsächlich erlauben („Warum sehe ich das nicht?“).
+    const rights = (user.rights ?? []).map(entry => `
+        <li><strong>${escapeHTML(entry.organization_name)}</strong>
+            <span>${escapeHTML(entry.rights.join(" · ") || "keine Rechte")}</span></li>`).join("");
     const qualifications = user.qualifications.map(item => `
         <li class="${item.valid ? "" : "is-expired"}">
             <strong>${escapeHTML(item.label)}</strong>
@@ -110,6 +114,12 @@ function renderAccount() {
                 ? `<ul class="account-list account-roles">${roles}${memberships}</ul>`
                 : '<p class="push-hint">Noch keiner Organisation zugeordnet.</p>'}
             <p class="push-hint">Rollen vergibt der Admin Ihrer Wehr bzw. des Landkreises.</p>
+            ${rights && !user.platform_admin ? `
+            <details class="account-rights">
+                <summary>Was darf ich wo?</summary>
+                <ul class="account-list">${rights}</ul>
+                <p class="service-inline-status">Rechte gelten auch für alle Untereinheiten.</p>
+            </details>` : ""}
         </section>
 
         <section class="account-section">

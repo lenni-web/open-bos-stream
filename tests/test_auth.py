@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 
 from open_bos_stream.auth.middleware import AuthMiddleware
 from open_bos_stream.auth.middleware import PUBLIC_PREFIXES
-from open_bos_stream.auth.roles import ADMIN, SUPERADMIN, route_roles
+from open_bos_stream.auth.permissions import MANAGE, TEMPLATES
+from open_bos_stream.auth.roles import SUPERADMIN, need, route_roles
 from open_bos_stream.auth.service import ROLE_LEVEL
 from open_bos_stream.auth.service import AuthError, AuthService
 from open_bos_stream.auth.rate_limit import LoginRateLimiter
@@ -35,7 +36,7 @@ def system_admin_client() -> TestClient:
     app = FastAPI()
     app.add_middleware(AuthMiddleware, service=EndpointRoleService())
 
-    @app.get("/system/stream-log", dependencies=[ADMIN])
+    @app.get("/system/stream-log", dependencies=[need(("drones", MANAGE))])
     async def stream_log():
         return {"content": "test"}
 
@@ -203,10 +204,25 @@ def test_duplicate_user_and_short_password_are_rejected(
         auth.create_user("neu", "kurz", "viewer")
 
 
+def _lowest_role(requirement: str) -> str:
+    """Niedrigste mitgelieferte Rolle, die eine Angabe erfüllt."""
+
+    if requirement == "public" or requirement in ROLE_LEVEL:
+        return requirement
+    wanted = [item.partition(":") for item in requirement.split("|")]
+    return next(
+        role for role in ("viewer", "operator", "admin")
+        if any(
+            TEMPLATES[role]["permissions"].get(name, 0) >= int(level or 1)
+            for name, _, level in wanted
+        )
+    )
+
+
 def _required_role(route) -> str:
     """Strengste deklarierte Rolle einer Route."""
 
-    roles = route_roles(route)
+    roles = [_lowest_role(item) for item in route_roles(route)]
     if roles == ["public"]:
         return "public"
     return max(

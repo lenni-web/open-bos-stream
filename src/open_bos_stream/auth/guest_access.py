@@ -10,11 +10,17 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from open_bos_stream.auth.permissions import (
+    MANAGE,
+    VIEW,
+    anywhere,
+    capture_orgs,
+    has_server,
+    is_guest,
+    is_superadmin,
+    may,
+)
 from open_bos_stream.core.models import AppConfig, SourceConfig
-
-
-def is_guest(user: dict | None) -> bool:
-    return bool(user) and user.get("role") == "guest"
 
 
 def guest_sources(user: dict, config: AppConfig) -> list[SourceConfig]:
@@ -44,42 +50,57 @@ def guest_paths(user: dict, config: AppConfig) -> set[str]:
 def is_restricted(user: dict | None) -> bool:
     """Gilt für diesen Zugang eine Einschränkung auf Organisationen?"""
 
-    if not user:
+    if not user or is_guest(user):
         return True
-    if is_guest(user):
-        return True
-    return "org_view" in user and not user.get("platform_admin")
+    return "rights" in user and not is_superadmin(user)
 
 
 def can_see_source(user: dict | None, source: SourceConfig) -> bool:
+    """Livebild ansehen."""
+
+    if not user:
+        return False
     if is_guest(user):
         return source.id in set(user.get("source_ids") or [])
-    if not is_restricted(user):
-        return True
     return (
-        source.organization_id is None
-        or source.organization_id in set(user.get("org_view") or [])
+        may(user, "live", VIEW, source.organization_id)
+        # Drohnen ohne Wehr sehen alle, die überhaupt Livebilder sehen.
+        or (source.organization_id is None and anywhere(user, "live", VIEW))
         # Drohnen anderer Wehren, solange ein gemeinsamer Einsatz läuft.
         or source.id in set(user.get("incident_source_ids") or [])
     )
 
 
-def can_operate_source(user: dict | None, source: SourceConfig) -> bool:
-    if is_guest(user) or not user:
+def can_use_source(user: dict | None, source: SourceConfig, module: str, level: int) -> bool:
+    """Etwas an einer Drohne tun (Modul und Stufe in ihrer Wehr).
+
+    Drohnen ohne Wehr sind Sache des Servers: nur mit Server-Einstellungen.
+    """
+
+    if not user or is_guest(user):
         return False
-    if not is_restricted(user) or user.get("server_admin"):
-        return True
-    # Quellen ohne Wehr sind für alle sichtbar, bedienen (Aufnahmen,
-    # Gastlinks, Einsätze) dürfen sie aber nur Kreis-Admins und Superadmins.
-    return source.organization_id in set(user.get("org_operate") or [])
+    return has_server(user) or may(user, module, level, source.organization_id)
+
+
+def can_capture_source(user: dict | None, source: SourceConfig) -> bool:
+    """Aufnahme und Snapshot von Hand auslösen."""
+
+    if not user or is_guest(user):
+        return False
+    allowed = capture_orgs(user)
+    return allowed is None or has_server(user) or source.organization_id in allowed
 
 
 def can_admin_source(user: dict | None, source: SourceConfig) -> bool:
-    if is_guest(user) or not user:
-        return False
-    if not is_restricted(user) or user.get("server_admin"):
-        return True
-    return source.organization_id in set(user.get("org_admin") or [])
+    """Drohne einrichten, ändern, prüfen."""
+
+    return can_use_source(user, source, "drones", MANAGE)
+
+
+def can_list_source(user: dict | None, source: SourceConfig) -> bool:
+    """Drohne in Konfiguration und Listen zeigen."""
+
+    return can_see_source(user, source) or can_use_source(user, source, "drones", VIEW)
 
 
 def visible_sources(user: dict | None, config: AppConfig) -> list[SourceConfig]:

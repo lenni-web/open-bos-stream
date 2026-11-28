@@ -25,7 +25,8 @@ from open_bos_stream.auth.media_access import (
     require_media_access,
     visible_media,
 )
-from open_bos_stream.auth.roles import OPERATOR
+from open_bos_stream.auth.permissions import VIEW
+from open_bos_stream.auth.roles import CAPTURE, need
 
 # Drohnenteams steuern die Aufnahme und sehen das Archiv für die Drohnen
 # ihrer Wehr (auth/media_access.py).
@@ -67,23 +68,23 @@ async def _control(action, source_id: str, request: Request) -> dict:
     return {"success": True, "status": _status(source_id)}
 
 
-@router.post("/sources/{source_id}/start", dependencies=[OPERATOR])
+@router.post("/sources/{source_id}/start", dependencies=[CAPTURE])
 async def start(source_id: str, request: Request):
     return await _control(recording_service.start, source_id, request)
 
 
-@router.post("/sources/{source_id}/stop", dependencies=[OPERATOR])
+@router.post("/sources/{source_id}/stop", dependencies=[CAPTURE])
 async def stop(source_id: str, request: Request):
     return await _control(recording_service.stop, source_id, request)
 
 
-@router.get("/files", dependencies=[OPERATOR])
+@router.get("/files", dependencies=[need(("media", VIEW))])
 async def files(request: Request):
 
     return visible_media(request.state.user, recording_library.list(), config)
 
 
-@router.get("/download/{filename}", dependencies=[OPERATOR])
+@router.get("/download/{filename}", dependencies=[need(("media", VIEW))])
 async def download(filename: str, request: Request):
     require_media_access(request.state.user, filename, config)
 
@@ -102,7 +103,7 @@ async def download(filename: str, request: Request):
     )
 
 
-@router.get("/play/{filename}", dependencies=[OPERATOR])
+@router.get("/play/{filename}", dependencies=[need(("media", VIEW))])
 async def play(filename: str, request: Request):
     require_media_access(request.state.user, filename, config)
 
@@ -120,7 +121,7 @@ async def play(filename: str, request: Request):
     )
 
 
-@router.get("/play-compatible/{filename}", dependencies=[OPERATOR])
+@router.get("/play-compatible/{filename}", dependencies=[need(("media", VIEW))])
 async def play_compatible(filename: str, request: Request):
     require_media_access(request.state.user, filename, config)
     """Liefert eine vollständig abgeschlossene, browserkompatible MP4-Datei."""
@@ -152,7 +153,7 @@ async def play_compatible(filename: str, request: Request):
     )
 
 
-@router.delete("/{filename}", dependencies=[OPERATOR])
+@router.delete("/{filename}", dependencies=[need(("media", VIEW))])
 async def delete(filename: str, request: Request):
     require_media_access(request.state.user, filename, config, level="admin")
     file = recording_library.get_file(filename)
@@ -173,11 +174,11 @@ async def delete(filename: str, request: Request):
     }
 
 
-@router.put("/{filename}/protected", dependencies=[OPERATOR])
+@router.put("/{filename}/protected", dependencies=[need(("media", VIEW))])
 async def set_protected(filename: str, request: ProtectionRequest, http: Request):
     """Aufnahme vor automatischer Bereinigung schützen oder freigeben."""
 
-    require_media_access(http.state.user, filename, config)
+    require_media_access(http.state.user, filename, config, level="operate")
 
     if not recording_library.set_protected(filename, request.protected):
         raise HTTPException(

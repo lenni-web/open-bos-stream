@@ -3,8 +3,17 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from open_bos_stream.version import VERSION
-from open_bos_stream.auth.service import ROLE_LEVEL
-from open_bos_stream.db.schema import MEMBERSHIP_ROLES
+from open_bos_stream.auth.permissions import (
+    MANAGE,
+    MODULES,
+    OPERATE,
+    VIEW,
+    anywhere,
+    capture_orgs,
+    has_server,
+    is_superadmin,
+    public_user,
+)
 from open_bos_stream.core.container import auth_service
 from open_bos_stream.core.installation import installation_profile
 from open_bos_stream.auth.roles import PUBLIC, VIEWER
@@ -17,16 +26,22 @@ templates = Jinja2Templates(
 
 
 def permissions(user: dict) -> dict:
-    """Was die Oberfläche einblendet (die Schnittstellen prüfen selbst)."""
+    """Was die Oberfläche einblendet (die Schnittstellen prüfen selbst).
 
-    level = ROLE_LEVEL.get(user.get("role"), 0)
-    superadmin = user.get("role") == "superadmin"
+    Je Modul die höchste Stufe, die irgendwo gilt.
+    """
+
+    levels = {
+        module: next(
+            (level for level in (MANAGE, OPERATE, VIEW) if anywhere(user, module, level)), 0
+        )
+        for module in MODULES
+    }
     return {
-        "operate": level >= ROLE_LEVEL["operator"],
-        "admin": level >= ROLE_LEVEL["admin"],
-        "server_admin": superadmin or bool(user.get("server_admin"))
-        or ("org_view" not in user and level >= ROLE_LEVEL["admin"]),
-        "superadmin": superadmin,
+        **levels,
+        "capture": capture_orgs(user) != set(),
+        "server_admin": has_server(user),
+        "superadmin": is_superadmin(user),
     }
 
 
@@ -47,6 +62,7 @@ def role_entries(user: dict) -> list[dict]:
         item["id"]: item["short_name"] or item["name"]
         for item in org.organizations()
     }
+    labels = org.role_names()
     entries: dict[int, dict] = {}
     for item in org.memberships(user["user_id"]):
         entry = entries.setdefault(item["organization_id"], {
@@ -55,7 +71,7 @@ def role_entries(user: dict) -> list[dict]:
         })
         entry["roles"].append({
             "role": item["role"],
-            "label": MEMBERSHIP_ROLES.get(item["role"], item["role"]),
+            "label": labels.get(item["role"], item["role"]),
         })
     return list(entries.values())
 
@@ -71,6 +87,7 @@ async def dashboard(request: Request):
             "host": request.url.hostname,
             "version": VERSION,
             "user": request.state.user,
+            "client_user": public_user(request.state.user),
             "can": permissions(request.state.user),
             "role_entries": role_entries(request.state.user),
             "installation_profile": installation_profile(),

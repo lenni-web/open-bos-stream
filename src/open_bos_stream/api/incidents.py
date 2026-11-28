@@ -14,7 +14,8 @@ from starlette.concurrency import run_in_threadpool
 
 from open_bos_stream.api.dji import drone_service
 from open_bos_stream.api.weather import default_location, weather_service
-from open_bos_stream.auth.guest_access import can_operate_source
+from open_bos_stream.auth.guest_access import can_use_source
+from open_bos_stream.auth.permissions import OPERATE, VIEW, allowed_orgs, may_any
 from open_bos_stream.auth.guest_links import MAX_HOURS, GuestLinkError
 from open_bos_stream.auth.roles import VIEWER
 from open_bos_stream.core.container import (
@@ -168,6 +169,9 @@ def _detail(user: dict, incident_id: int) -> dict:
         "can": {
             "edit": can_edit,
             "administer": service.can_administer(user, incident),
+            "guest_links": can_edit and may_any(
+                user, "guestlinks", OPERATE, incident["organization_ids"]
+            ),
         },
     }
     if can_edit:
@@ -177,7 +181,7 @@ def _detail(user: dict, incident_id: int) -> dict:
             {"id": item.id, "name": item.name, "drone_type": item.drone_type}
             for item in config.sources
             if item.enabled and not item.dji_serial and item.id not in assigned
-            and can_operate_source(user, item)
+            and can_use_source(user, item, "drones", OPERATE)
         ]
         detail["checklist_templates"] = [
             {"id": item["id"], "title": item["title"], "item_count": item["item_count"]}
@@ -187,7 +191,7 @@ def _detail(user: dict, incident_id: int) -> dict:
         detail["guest_links"] = [
             link.public() for link in guest_link_store.list()
             if link.incident_id == incident_id
-        ]
+        ] if detail["can"]["guest_links"] else []
     return detail
 
 
@@ -295,21 +299,20 @@ async def list_incidents(request: Request) -> dict:
     user = _user(request)
     service = _service()
     items = await run_in_threadpool(service.visible, user)
-    lead_ids = set(user.get("org_operate") or [])
-    unrestricted = user.get("platform_admin") or "org_view" not in user
+    lead_ids = allowed_orgs(user, "incidents", OPERATE)
     organizations = await run_in_threadpool(service.all_organizations)
     return {
         "incidents": [_summary(item) for item in items],
         "lead_options": [
             item for item in organizations
-            if unrestricted or item["id"] in lead_ids
+            if lead_ids is None or item["id"] in lead_ids
         ],
         "roles": INCIDENT_ROLES,
         "statuses": INCIDENT_STATUS,
         "sources": [
             {"id": item.id, "name": item.name}
             for item in config.sources
-            if item.enabled and can_operate_source(user, item)
+            if item.enabled and can_use_source(user, item, "drones", OPERATE)
         ],
     }
 
@@ -322,7 +325,7 @@ async def create_incident(payload: IncidentCreate, request: Request, background:
     incident = await _call(service.create, user, **data)
     for source_id in payload.source_ids:
         source = _source(source_id)
-        if source is not None and source.enabled and can_operate_source(user, source):
+        if source is not None and source.enabled and can_use_source(user, source, "drones", OPERATE):
             incident = await _call(service.add_source, user, incident["id"], source)
     background.add_task(capture_weather, incident, "System")
     await run_in_threadpool(_announce, incident)
@@ -461,7 +464,7 @@ async def add_source(incident_id: int, payload: SourceIn, request: Request) -> d
     source = _source(payload.source_id)
     if source is None or not source.enabled:
         raise HTTPException(status_code=422, detail="Unbekannte oder deaktivierte Drohne.")
-    if not can_operate_source(user, source):
+    if not can_use_source(user, source, "drones", OPERATE):
         raise HTTPException(
             status_code=403,
             detail="Drohnen einer anderen Wehr ordnet deren Drohnenteam zu.",
@@ -653,10 +656,16 @@ class IncidentGuestLinkIn(BaseModel):
     hours: float = Field(gt=0, le=MAX_HOURS)
 
 
+def _require_guest_links(user: dict, incident: dict) -> None:
+    if not may_any(user, "guestlinks", OPERATE, incident["organization_ids"]):
+        raise HTTPException(status_code=403, detail="Dafür fehlt das Recht Gastlinks (Bedienen).")
+
+
 @router.post("/{incident_id}/guest-links")
 async def create_incident_link(incident_id: int, payload: IncidentGuestLinkIn, request: Request) -> dict:
     user = _user(request)
     incident = await _call(_service().require, user, incident_id, edit=True)
+    _require_guest_links(user, incident)
     if incident["status"] != "running":
         raise HTTPException(status_code=422, detail="Gastlinks gibt es nur für laufende Einsätze.")
     link, token = await _call(
@@ -689,7 +698,8 @@ async def create_incident_link(incident_id: int, payload: IncidentGuestLinkIn, r
 @router.delete("/{incident_id}/guest-links/{link_id}")
 async def revoke_incident_link(incident_id: int, link_id: str, request: Request) -> dict:
     user = _user(request)
-    await _call(_service().require, user, incident_id, edit=True)
+    incident = await _call(_service().require, user, incident_id, edit=True)
+    _require_guest_links(user, incident)
     link = next(
         (item for item in guest_link_store.list() if item.id == link_id and item.incident_id == incident_id),
         None,

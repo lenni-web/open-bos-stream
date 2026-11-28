@@ -12,14 +12,14 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from open_bos_stream.auth.guest_access import (
-    can_operate_source,
+    can_use_source,
     guest_sources,
     is_guest,
-    is_restricted,
 )
 from open_bos_stream.auth.guest_links import MAX_HOURS, GuestLinkError
 from open_bos_stream.auth.middleware import secure_cookies
-from open_bos_stream.auth.roles import GUEST, OPERATOR, PUBLIC
+from open_bos_stream.auth.permissions import OPERATE, has_server, may
+from open_bos_stream.auth.roles import GUEST, PUBLIC, need
 from open_bos_stream.core.container import (
     auth_service,
     config,
@@ -89,17 +89,14 @@ def _describe(link) -> dict:
 
 
 def _may_manage(user: dict, link) -> bool:
-    """Drohnenteam und Admins der Organisation des Links."""
+    """Wer Gastlinks in der Wehr des Links anlegen darf, verwaltet sie auch."""
 
-    if not is_restricted(user) or user.get("server_admin"):
-        return True
-    return (
-        link.organization_id in set(user.get("org_operate") or [])
-        or (link.organization_id is None and link.created_by == user.get("username"))
-    )
+    if link.organization_id is None:
+        return has_server(user) or link.created_by == user.get("username")
+    return has_server(user) or may(user, "guestlinks", OPERATE, link.organization_id)
 
 
-@router.get("/guest-links", dependencies=[OPERATOR])
+@router.get("/guest-links", dependencies=[need(("guestlinks", OPERATE))])
 async def list_guest_links(request: Request) -> dict:
     links = await run_in_threadpool(guest_link_store.list)
     user = request.state.user
@@ -114,7 +111,7 @@ async def list_guest_links(request: Request) -> dict:
     }
 
 
-@router.post("/guest-links", dependencies=[OPERATOR])
+@router.post("/guest-links", dependencies=[need(("guestlinks", OPERATE))])
 async def create_guest_link(payload: GuestLinkCreate, request: Request) -> dict:
     enabled = {source.id: source for source in config.sources if source.enabled}
     unknown = [item for item in payload.source_ids if item not in enabled]
@@ -125,7 +122,7 @@ async def create_guest_link(payload: GuestLinkCreate, request: Request) -> dict:
         )
     user = request.state.user
     chosen = [enabled[item] for item in payload.source_ids]
-    if not all(can_operate_source(user, source) for source in chosen):
+    if not all(can_use_source(user, source, "guestlinks", OPERATE) for source in chosen):
         raise HTTPException(
             status_code=403,
             detail="Gastlinks nur für Drohnen der eigenen Organisation.",
@@ -170,7 +167,7 @@ async def create_guest_link(payload: GuestLinkCreate, request: Request) -> dict:
     }
 
 
-@router.delete("/guest-links/{link_id}", dependencies=[OPERATOR])
+@router.delete("/guest-links/{link_id}", dependencies=[need(("guestlinks", OPERATE))])
 async def revoke_guest_link(link_id: str, request: Request) -> dict:
     existing = next(
         (link for link in guest_link_store.list() if link.id == link_id),

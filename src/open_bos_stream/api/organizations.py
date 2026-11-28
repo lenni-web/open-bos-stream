@@ -2,11 +2,12 @@
 
 Rechte:
 * Organisationen sehen alle Angemeldeten (Namen für Auswahllisten).
-* Anlegen, Ändern, Löschen: Admin der übergeordneten Organisation
-  (Kreis-Admin für alles im Landkreis), die oberste nur der Superadmin.
-* Konten: Admins verwalten Konten, deren Mitgliedschaften vollständig in
-  ihrem Bereich liegen. Rollen vergeben sie nur in ihrem Bereich.
-* Superadmin-Konten verwaltet nur ein Superadmin.
+* Anlegen, Ändern, Löschen: Recht „Organisation verwalten“ in der
+  übergeordneten Organisation, die oberste nur der Superadmin.
+* Konten: Mit „Benutzer verwalten“ für Konten, deren Mitgliedschaften
+  vollständig im eigenen Bereich liegen. Rollen nur im eigenen Bereich.
+* Niemand vergibt, entzieht oder verwaltet mehr Rechte, als er selbst hat.
+* Rollen legt nur ein Superadmin an; Superadmin-Konten verwaltet nur er.
 """
 
 from __future__ import annotations
@@ -17,7 +18,18 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from open_bos_stream.auth.middleware import secure_cookies
-from open_bos_stream.auth.roles import ADMIN, VIEWER
+from open_bos_stream.auth.permissions import (
+    FLAGS,
+    LEVEL_NAMES,
+    MANAGE,
+    MODULES,
+    allowed_orgs,
+    capture_orgs,
+    has_server,
+    is_superadmin,
+    may,
+)
+from open_bos_stream.auth.roles import SUPERADMIN, VIEWER, need
 from open_bos_stream.auth.service import AuthError
 from open_bos_stream.core.container import (
     auth_service,
@@ -27,12 +39,11 @@ from open_bos_stream.core.container import (
 )
 from open_bos_stream.core.models import EMAIL_ADDRESS_PATTERN
 from open_bos_stream.db.schema import (
-    MEMBERSHIP_ROLES,
     ORGANIZATION_KINDS,
     ORGANIZATION_PARENT_KINDS,
     QUALIFICATION_KINDS,
 )
-from open_bos_stream.org.service import OrgError
+from open_bos_stream.org.service import OrgError, role_grants
 
 
 router = APIRouter(prefix="/api/org", tags=["organisation"])
@@ -86,6 +97,18 @@ class MembershipUpdate(BaseModel):
     roles: list[str] | None = Field(default=None, max_length=8)
 
 
+class RoleCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    organization_kind: str | None = Field(default=None, max_length=40)
+    permissions: dict[str, int] = Field(default_factory=dict)
+
+
+class RoleUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=60)
+    organization_kind: str | None = Field(default=None, max_length=40)
+    permissions: dict[str, int] | None = None
+
+
 class QualificationCreate(BaseModel):
     kind: str
     reference: str = Field(default="", max_length=80)
@@ -109,47 +132,83 @@ def _actor(request: Request) -> str:
     return _user(request).get("username", "")
 
 
-def _admin_scope(request: Request) -> set[int]:
-    return set(_user(request).get("org_admin") or [])
-
-
 def _is_platform_admin(request: Request) -> bool:
-    user = _user(request)
-    return bool(user.get("platform_admin")) or user.get("role") == "superadmin"
+    return is_superadmin(_user(request))
 
 
-def _require_org_admin(request: Request, organization_id: int | None) -> None:
+def _require_manage(request: Request, module: str, organization_id: int | None) -> None:
     if _is_platform_admin(request):
         return
-    if organization_id is None or organization_id not in _admin_scope(request):
+    if organization_id is None or not may(_user(request), module, MANAGE, organization_id):
         raise HTTPException(
             status_code=403,
-            detail="Dafür fehlt die Rolle Wehr-Admin in dieser Organisation.",
+            detail=f"Dafür fehlt das Recht „{MODULES[module]['label']} verwalten“ "
+            "in dieser Organisation.",
         )
 
 
-def _can_manage_account(request: Request, target: dict) -> bool:
+def _missing_rights(request: Request, role_key: str, organization_id: int) -> list[str]:
+    """Rechte der Rolle an dieser Stelle, die dem Handelnden selbst fehlen."""
+
+    user = _user(request)
     if _is_platform_admin(request):
-        return True
-    if target["platform_admin"]:
-        return False
-    scope = _admin_scope(request)
-    own = [item["organization_id"] for item in _org().memberships(target["id"])]
-    return bool(own) and all(item in scope for item in own)
+        return []
+    org = _org()
+    role = org.role(role_key)
+    if role is None:
+        return []
+    grants = role_grants(role, at_root=organization_id in org.root_ids())
+    missing = [
+        f"{MODULES[module]['label']} ({LEVEL_NAMES[level]})"
+        for module, level in grants.items()
+        if module in MODULES and not may(user, module, level, organization_id)
+    ]
+    captured = capture_orgs(user)
+    if grants.get("capture") and captured is not None and organization_id not in captured:
+        missing.append(FLAGS["capture"]["label"])
+    if grants.get("server") and not has_server(user):
+        missing.append(FLAGS["server"]["label"])
+    return missing
+
+
+def _require_grantable(request: Request, role_keys, organization_id: int) -> None:
+    for key in role_keys:
+        missing = _missing_rights(request, key, organization_id)
+        if missing:
+            name = _org().role_names().get(key, key)
+            raise HTTPException(
+                status_code=403,
+                detail=f"Die Rolle {name} enthält Rechte, die Ihnen hier fehlen: "
+                f"{', '.join(missing)}.",
+            )
+
+
+def _manage_refusal(request: Request, target: dict) -> str:
+    """Leer, wenn das Konto verwaltet werden darf, sonst die Begründung."""
+
+    if _is_platform_admin(request):
+        return ""
+    own = _org().memberships(target["id"])
+    scope = allowed_orgs(_user(request), "users", MANAGE) or set()
+    if target["platform_admin"] or not own or any(
+        item["organization_id"] not in scope for item in own
+    ):
+        return (
+            "Dieses Konto gehört auch zu Organisationen außerhalb Ihres "
+            "Bereichs und wird dort verwaltet."
+        )
+    if any(_missing_rights(request, item["role"], item["organization_id"]) for item in own):
+        return "Dieses Konto hat Rechte, die Ihnen fehlen, und wird von höherer Stelle verwaltet."
+    return ""
 
 
 def _require_account(request: Request, user_id: int) -> dict:
     target = _org().user_by_id(user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Konto nicht gefunden.")
-    if not _can_manage_account(request, target):
-        raise HTTPException(
-            status_code=403,
-            detail=(
-                "Dieses Konto gehört auch zu Organisationen außerhalb Ihres "
-                "Bereichs und wird dort verwaltet."
-            ),
-        )
+    refusal = _manage_refusal(request, target)
+    if refusal:
+        raise HTTPException(status_code=403, detail=refusal)
     return target
 
 
@@ -159,8 +218,7 @@ def _org_error(exc: Exception) -> HTTPException:
 
 def _public_user(request: Request, user: dict) -> dict:
     org = _org()
-    scope = _admin_scope(request)
-    platform = _is_platform_admin(request)
+    refusal = _manage_refusal(request, user)
     return {
         "id": user["id"],
         "username": user["username"],
@@ -172,12 +230,14 @@ def _public_user(request: Request, user: dict) -> dict:
         "active": bool(user["active"]),
         "platform_admin": bool(user["platform_admin"]),
         "last_login_at": user["last_login_at"],
-        "manageable": _can_manage_account(request, user),
+        "manageable": not refusal,
+        "manage_hint": refusal,
         "memberships": [
             {
                 "organization_id": item["organization_id"],
                 "role": item["role"],
-                "editable": platform or item["organization_id"] in scope,
+                "editable": may(_user(request), "users", MANAGE, item["organization_id"])
+                and not _missing_rights(request, item["role"], item["organization_id"]),
             }
             for item in org.memberships(user["id"])
         ],
@@ -191,18 +251,90 @@ def _public_user(request: Request, user: dict) -> dict:
 
 @router.get("/meta", dependencies=[VIEWER])
 def meta() -> dict:
+    roles = _org().roles()
     return {
         "organization_kinds": ORGANIZATION_KINDS,
         "parent_kinds": ORGANIZATION_PARENT_KINDS,
-        "roles": MEMBERSHIP_ROLES,
+        "roles": {role["key"]: role["name"] for role in roles},
+        "role_kinds": {role["key"]: role["organization_kind"] for role in roles},
+        # Reihenfolge für Listen: höhere Zahl zuerst.
+        "role_ranks": {role["key"]: role["position"] for role in roles},
         "qualification_kinds": QUALIFICATION_KINDS,
     }
+
+
+# ---------------------------------------------------------
+# Rollen
+# ---------------------------------------------------------
+
+def _role_data() -> dict:
+    org = _org()
+    usage = org.role_usage()
+    return {
+        "roles": [role | {"accounts": usage.get(role["key"], 0)} for role in org.roles()],
+        "modules": [
+            {
+                "key": key,
+                "label": module["label"],
+                "levels": [
+                    {"level": level, "label": LEVEL_NAMES[level], "hint": hint}
+                    for level, hint in module["levels"].items()
+                ],
+            }
+            for key, module in MODULES.items()
+        ],
+        "flags": [{"key": key, **flag} for key, flag in FLAGS.items()],
+        "organization_kinds": ORGANIZATION_KINDS,
+    }
+
+
+@router.get("/roles", dependencies=[SUPERADMIN])
+def list_roles() -> dict:
+    return _role_data()
+
+
+@router.post("/roles", dependencies=[SUPERADMIN])
+def create_role(payload: RoleCreate, request: Request) -> dict:
+    try:
+        created = _org().create_role(
+            name=payload.name,
+            organization_kind=payload.organization_kind,
+            permissions=payload.permissions,
+            actor=_actor(request),
+        )
+    except OrgError as exc:
+        raise _org_error(exc) from exc
+    server_event_log.record("info", f"🔑 Rolle angelegt: {created['name']}", actor=_actor(request))
+    return {"success": True, "role": created, **_role_data()}
+
+
+@router.patch("/roles/{role_key}", dependencies=[SUPERADMIN])
+def update_role(role_key: str, payload: RoleUpdate, request: Request) -> dict:
+    try:
+        updated = _org().update_role(
+            role_key, actor=_actor(request), **payload.model_dump(exclude_unset=True)
+        )
+    except OrgError as exc:
+        raise _org_error(exc) from exc
+    server_event_log.record("warning", f"🔑 Rolle geändert: {updated['name']}", actor=_actor(request))
+    return {"success": True, "role": updated, **_role_data()}
+
+
+@router.delete("/roles/{role_key}", dependencies=[SUPERADMIN])
+def delete_role(role_key: str, request: Request) -> dict:
+    name = _org().role_names().get(role_key, role_key)
+    try:
+        _org().delete_role(role_key, actor=_actor(request))
+    except OrgError as exc:
+        raise _org_error(exc) from exc
+    server_event_log.record("info", f"🔑 Rolle gelöscht: {name}", actor=_actor(request))
+    return {"success": True, **_role_data()}
 
 
 @router.get("/organizations", dependencies=[VIEWER])
 def list_organizations(request: Request) -> dict:
     org = _org()
-    scope = _admin_scope(request)
+    user = _user(request)
     platform = _is_platform_admin(request)
     # Konten zählen, nicht Rollen.
     members: dict[int, set[int]] = {}
@@ -216,23 +348,30 @@ def list_organizations(request: Request) -> dict:
                 "drone_type": source.drone_type,
                 "enabled": source.enabled,
             })
-    view = set(_user(request).get("org_view") or [])
+    keys = [role["key"] for role in org.roles()]
+
+    def manages(module: str, organization_id: int | None) -> bool:
+        return platform or (organization_id is not None and may(user, module, MANAGE, organization_id))
+
     return {
         "organizations": [
             {
                 **item,
                 "kind_label": ORGANIZATION_KINDS.get(item["kind"], item["kind"]),
-                "can_admin": platform or item["id"] in scope,
-                "can_manage_children": platform or item["id"] in scope,
-                "can_edit": platform or (
-                    item["parent_id"] is not None and item["parent_id"] in scope
-                ),
+                "can_admin": manages("organization", item["id"]),
+                "can_manage_children": manages("organization", item["id"]),
+                "can_edit": manages("organization", item["parent_id"]),
+                "can_manage_users": manages("users", item["id"]),
+                # Rollen, die dieses Konto hier vergeben darf.
+                "grantable_roles": [
+                    key for key in keys if not _missing_rights(request, key, item["id"])
+                ] if manages("users", item["id"]) else [],
                 "member_count": len(members.get(item["id"], ())),
                 "source_count": len(sources.get(item["id"], ())),
                 # Namen und Typen nur, wo das Konto die Drohnen auch sieht.
                 "drones": (
                     sources.get(item["id"], [])
-                    if platform or item["id"] in view else []
+                    if may(user, "drones", 1, item["id"]) else []
                 ),
             }
             for item in org.organizations()
@@ -240,7 +379,7 @@ def list_organizations(request: Request) -> dict:
     }
 
 
-@router.post("/organizations", dependencies=[ADMIN])
+@router.post("/organizations", dependencies=[need(("organization", MANAGE))])
 def create_organization(payload: OrganizationCreate, request: Request) -> dict:
     if payload.parent_id is None:
         if not _is_platform_admin(request):
@@ -249,7 +388,7 @@ def create_organization(payload: OrganizationCreate, request: Request) -> dict:
                 detail="Eine oberste Organisation legt nur ein Superadmin an.",
             )
     else:
-        _require_org_admin(request, payload.parent_id)
+        _require_manage(request, "organization", payload.parent_id)
     try:
         created = _org().create_organization(
             name=payload.name,
@@ -272,7 +411,7 @@ def create_organization(payload: OrganizationCreate, request: Request) -> dict:
     return {"success": True, "organization": created}
 
 
-@router.patch("/organizations/{organization_id}", dependencies=[ADMIN])
+@router.patch("/organizations/{organization_id}", dependencies=[need(("organization", MANAGE))])
 def update_organization(
     organization_id: int,
     payload: OrganizationUpdate,
@@ -287,11 +426,11 @@ def update_organization(
     # ändern; Art, Einordnung und Archivierung nur die Ebene darüber.
     structural = {"kind", "parent_id", "archived"} & set(changes)
     if structural:
-        _require_org_admin(request, current["parent_id"])
+        _require_manage(request, "organization", current["parent_id"])
         if "parent_id" in changes:
-            _require_org_admin(request, changes["parent_id"])
+            _require_manage(request, "organization", changes["parent_id"])
     else:
-        _require_org_admin(request, organization_id)
+        _require_manage(request, "organization", organization_id)
     try:
         updated = org.update_organization(
             organization_id,
@@ -303,13 +442,13 @@ def update_organization(
     return {"success": True, "organization": updated}
 
 
-@router.delete("/organizations/{organization_id}", dependencies=[ADMIN])
+@router.delete("/organizations/{organization_id}", dependencies=[need(("organization", MANAGE))])
 def delete_organization(organization_id: int, request: Request) -> dict:
     org = _org()
     current = org.organization(organization_id)
     if current is None:
         raise HTTPException(status_code=404, detail="Organisation nicht gefunden.")
-    _require_org_admin(request, current["parent_id"])
+    _require_manage(request, "organization", current["parent_id"])
     if any(source.organization_id == organization_id for source in runtime_config.sources):
         raise HTTPException(
             status_code=409,
@@ -332,11 +471,11 @@ def delete_organization(organization_id: int, request: Request) -> dict:
 # Konten
 # ---------------------------------------------------------
 
-@router.get("/users", dependencies=[ADMIN])
+@router.get("/users", dependencies=[need(("users", MANAGE))])
 def list_users(request: Request) -> dict:
     org = _org()
     platform = _is_platform_admin(request)
-    scope = _admin_scope(request)
+    scope = allowed_orgs(_user(request), "users", MANAGE) or set()
     visible = []
     for user in org.users():
         own = {item["organization_id"] for item in org.memberships(user["id"])}
@@ -345,11 +484,12 @@ def list_users(request: Request) -> dict:
     return {"users": visible}
 
 
-@router.post("/users", dependencies=[ADMIN])
+@router.post("/users", dependencies=[need(("users", MANAGE))])
 def create_user(payload: UserCreate, request: Request) -> dict:
-    _require_org_admin(request, payload.organization_id)
-    if payload.role not in MEMBERSHIP_ROLES:
+    _require_manage(request, "users", payload.organization_id)
+    if _org().role(payload.role) is None:
         raise HTTPException(status_code=422, detail="Unbekannte Rolle.")
+    _require_grantable(request, [payload.role], payload.organization_id)
     try:
         created = auth_service.create_user(
             payload.username,
@@ -377,7 +517,7 @@ def create_user(payload: UserCreate, request: Request) -> dict:
     }
 
 
-@router.patch("/users/{user_id}", dependencies=[ADMIN])
+@router.patch("/users/{user_id}", dependencies=[need(("users", MANAGE))])
 def update_user(user_id: int, payload: UserUpdate, request: Request) -> dict:
     target = _require_account(request, user_id)
     changes = payload.model_dump(exclude_unset=True)
@@ -401,7 +541,7 @@ def update_user(user_id: int, payload: UserUpdate, request: Request) -> dict:
     return {"success": True, "user": _public_user(request, _org().user_by_id(user_id))}
 
 
-@router.delete("/users/{user_id}", dependencies=[ADMIN])
+@router.delete("/users/{user_id}", dependencies=[need(("users", MANAGE))])
 def delete_user(user_id: int, request: Request) -> dict:
     target = _require_account(request, user_id)
     if target["id"] == _user(request).get("user_id"):
@@ -414,14 +554,14 @@ def delete_user(user_id: int, request: Request) -> dict:
     return {"success": True}
 
 
-@router.put("/users/{user_id}/memberships/{organization_id}", dependencies=[ADMIN])
+@router.put("/users/{user_id}/memberships/{organization_id}", dependencies=[need(("users", MANAGE))])
 def set_membership(
     user_id: int,
     organization_id: int,
     payload: MembershipUpdate,
     request: Request,
 ) -> dict:
-    _require_org_admin(request, organization_id)
+    _require_manage(request, "users", organization_id)
     org = _org()
     target = org.user_by_id(user_id)
     if target is None:
@@ -430,21 +570,31 @@ def set_membership(
         raise HTTPException(status_code=403, detail="Superadmin-Konten verwaltet nur ein Superadmin.")
     try:
         roles = payload.roles if payload.roles is not None else [payload.role or ""]
+        current = {
+            item["role"] for item in org.memberships(user_id)
+            if item["organization_id"] == organization_id
+        }
+        # Vergeben wie entziehen: nur Rollen, deren Rechte man selbst hat.
+        _require_grantable(request, current ^ set(roles), organization_id)
         org.set_roles(user_id, organization_id, roles, actor=_actor(request))
     except OrgError as exc:
         raise _org_error(exc) from exc
     return {"success": True, "user": _public_user(request, org.user_by_id(user_id))}
 
 
-@router.delete("/users/{user_id}/memberships/{organization_id}", dependencies=[ADMIN])
+@router.delete("/users/{user_id}/memberships/{organization_id}", dependencies=[need(("users", MANAGE))])
 def remove_membership(user_id: int, organization_id: int, request: Request) -> dict:
-    _require_org_admin(request, organization_id)
+    _require_manage(request, "users", organization_id)
     org = _org()
     target = org.user_by_id(user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Konto nicht gefunden.")
     if target["platform_admin"] and not _is_platform_admin(request):
         raise HTTPException(status_code=403, detail="Superadmin-Konten verwaltet nur ein Superadmin.")
+    _require_grantable(request, [
+        item["role"] for item in org.memberships(user_id)
+        if item["organization_id"] == organization_id
+    ], organization_id)
     org.remove_membership(user_id, organization_id, actor=_actor(request))
     return {"success": True, "user": _public_user(request, org.user_by_id(user_id))}
 
@@ -505,11 +655,36 @@ class OwnAccountUpdate(BaseModel):
     new_password: str | None = Field(default=None, min_length=10, max_length=1024)
 
 
+def _own_rights(org, stored: dict) -> list[dict]:
+    """Je Organisation mit eigener Rolle, was dort gilt (samt Ererbtem)."""
+
+    scope = org.scope(stored)
+    names = {item["id"]: item["short_name"] or item["name"] for item in org.organizations()}
+    result = []
+    for organization_id in dict.fromkeys(
+        item["organization_id"] for item in org.memberships(stored["id"])
+    ):
+        granted = []
+        for module, data in MODULES.items():
+            level = next(
+                (level for level in (3, 2, 1) if organization_id in scope.orgs(module, level)), 0
+            )
+            if level:
+                granted.append(f"{data['label']}: {LEVEL_NAMES[level]}")
+        if organization_id in scope.capture:
+            granted.append(FLAGS["capture"]["label"])
+        if scope.server_admin and organization_id in org.root_ids():
+            granted.append(FLAGS["server"]["label"])
+        result.append({"organization_name": names.get(organization_id, "?"), "rights": granted})
+    return result
+
+
 def _own_account(org, stored: dict) -> dict:
     names = {
         item["id"]: item["short_name"] or item["name"]
         for item in org.organizations()
     }
+    labels = org.role_names()
     return {
         "id": stored["id"],
         "username": stored["username"],
@@ -524,11 +699,12 @@ def _own_account(org, stored: dict) -> dict:
         "memberships": [
             item | {
                 "organization_name": names.get(item["organization_id"], "?"),
-                "role_label": MEMBERSHIP_ROLES.get(item["role"], item["role"]),
+                "role_label": labels.get(item["role"], item["role"]),
             }
             for item in org.memberships(stored["id"])
         ],
         "qualifications": org.qualifications(stored["id"]),
+        "rights": _own_rights(org, stored),
     }
 
 
@@ -606,7 +782,12 @@ def update_me(payload: OwnAccountUpdate, request: Request, response: Response) -
     }
 
 
-@router.get("/audit", dependencies=[ADMIN])
+@router.get("/audit", dependencies=[need(("organization", MANAGE), ("users", MANAGE))])
 def audit(request: Request) -> dict:
-    scope = None if _is_platform_admin(request) or _user(request).get("server_admin") else _admin_scope(request)
+    user = _user(request)
+    scope = None
+    if not has_server(user):
+        scope = (allowed_orgs(user, "organization", MANAGE) or set()) | (
+            allowed_orgs(user, "users", MANAGE) or set()
+        )
     return {"entries": _org().audit_entries(scope)}

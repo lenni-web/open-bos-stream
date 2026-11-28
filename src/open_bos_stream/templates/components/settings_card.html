@@ -306,6 +306,27 @@
         {% endif %}
 
         {% if can.superadmin %}
+        <section class="bos-card settings-section settings-section-roles">
+            <div class="settings-section-header">
+                <span class="settings-icon" aria-hidden="true">{{ icon("users", 20) }}</span>
+                <div>
+                    <span class="section-kicker">Zugriff</span>
+                    <h2>Rollen</h2>
+                    <p>Was Konten dürfen: je Modul eine Stufe. Vergeben werden Rollen unter „Benutzer“.</p>
+                </div>
+            </div>
+
+            <p id="role-status" class="service-inline-status" role="status"></p>
+            <div id="role-management">
+                <p class="service-inline-status">Wird geladen …</p>
+            </div>
+
+            <p class="info-note">
+                Rechte gelten in der Organisation, in der die Rolle vergeben ist, und in
+                allen Untereinheiten. Gast und Superadmin sind fest.
+            </p>
+        </section>
+
         <section class="bos-card settings-section settings-section-source-profiles">
             <div class="settings-section-header">
                 <span class="settings-icon" aria-hidden="true">{{ icon("drone", 20) }}</span>
@@ -422,7 +443,7 @@
         </section>
         {% endif %}
 
-        {% if can.operate %}
+        {% if can.guestlinks %}
         <section class="bos-card settings-section settings-section-guest-links">
             <div class="settings-section-header">
                 <span class="settings-icon" aria-hidden="true">{{ icon("globe", 20) }}</span>

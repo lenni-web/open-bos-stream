@@ -24,13 +24,13 @@ from open_bos_stream.core.container import (
 )
 from open_bos_stream.auth.guest_access import (
     can_admin_source,
-    can_see_source,
-    is_restricted,
+    can_list_source,
 )
-from open_bos_stream.auth.roles import ADMIN, SUPERADMIN, SERVER_ADMIN
+from open_bos_stream.auth.permissions import MANAGE, has_server
+from open_bos_stream.auth.roles import SUPERADMIN, SERVER_ADMIN, need
 
 router = APIRouter(
-    dependencies=[ADMIN],
+    dependencies=[need(("drones", MANAGE))],
     prefix="/config",
     tags=["Configuration"],
 )
@@ -118,7 +118,7 @@ def visible_config_sources(user: dict, sources: list[SourceConfig]) -> list[Sour
     return [
         source if can_admin_source(user, source) else redacted_source(source)
         for source in sources
-        if can_see_source(user, source)
+        if can_list_source(user, source)
     ]
 
 
@@ -135,7 +135,7 @@ async def get_config(request: Request):
             enabled=config.notifications.enabled,
         )
     user = request.state.user
-    if is_restricted(user) and not user.get("server_admin"):
+    if not has_server(user):
         # Wehr-Admins sehen nur Quellen ihrer Organisationen (und solche
         # ohne Zuordnung); bearbeiten dürfen sie nur ihre eigenen.
         # Fremde Quellen (z. B. Drohnen anderer Wehren im gemeinsamen
@@ -242,14 +242,14 @@ def merge_sources(
     Drohnen ihrer Organisationen; alle übrigen bleiben unverändert.
     """
 
-    if not is_restricted(user) or user.get("server_admin"):
+    if has_server(user):
         return list(incoming)
     stored_by_id = {source.id: source for source in stored}
     incoming_by_id = {}
     for source in incoming:
         existing = stored_by_id.get(source.id)
         if existing is not None and not can_admin_source(user, existing):
-            if can_see_source(user, existing):
+            if can_list_source(user, existing):
                 # Nur sichtbar, nicht verwaltbar: Serverstand behalten.
                 continue
             raise HTTPException(

@@ -27,10 +27,11 @@ from open_bos_stream.stream.encoder.models import (
 from open_bos_stream.stream.inputs import (
     registry,
 )
-from open_bos_stream.auth.roles import ADMIN
+from open_bos_stream.auth.permissions import MANAGE
+from open_bos_stream.auth.roles import need
 
 router = APIRouter(
-    dependencies=[ADMIN],
+    dependencies=[need(("drones", MANAGE))],
 
     prefix="/encoder",
 

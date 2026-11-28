@@ -10,8 +10,15 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from open_bos_stream.auth.guest_access import is_restricted
-from open_bos_stream.auth.roles import ADMIN, OPERATOR, PUBLIC, VIEWER
+from open_bos_stream.auth.permissions import (
+    MANAGE,
+    OPERATE,
+    VIEW,
+    allowed_orgs,
+    is_guest,
+    may,
+)
+from open_bos_stream.auth.roles import PUBLIC, VIEWER, need
 from open_bos_stream.core.container import (
     auth_service,
     config,
@@ -111,7 +118,7 @@ async def _call(function, *args, **kwargs):
 
 def _user(request: Request) -> dict:
     user = request.state.user
-    if user.get("role") == "guest":
+    if is_guest(user):
         raise HTTPException(status_code=403, detail="Nur für angemeldete Konten.")
     return user
 
@@ -130,7 +137,7 @@ async def pilot_page(request: Request):
     )
 
 
-@router.get("/api/dji/pilot-config", dependencies=[OPERATOR])
+@router.get("/api/dji/pilot-config", dependencies=[need(("drones", OPERATE))])
 async def pilot_config(request: Request):
     user = _user(request)
     dji = load_config()
@@ -167,7 +174,7 @@ class AccountRequest(BaseModel):
     serial: str = Field(max_length=32)
 
 
-@router.post("/api/dji/pilot-account", dependencies=[OPERATOR])
+@router.post("/api/dji/pilot-account", dependencies=[need(("drones", OPERATE))])
 async def pilot_account(payload: AccountRequest, request: Request):
     """Broker-Konto dieser Fernsteuerung; jede Anmeldung erneuert das Passwort."""
 
@@ -201,10 +208,12 @@ async def _drop_account(serial: str) -> None:
 
 
 def _visible_sources(user: dict) -> list:
-    own = set(user.get("org_view") or [])
+    """Drohnen der Wehren, deren Drohnen dieses Konto ansehen darf."""
+
+    allowed = allowed_orgs(user, "drones", VIEW)
     return [
         source for source in config.sources
-        if not is_restricted(user) or source.organization_id in own
+        if allowed is None or source.organization_id in allowed
     ]
 
 
@@ -271,8 +280,7 @@ async def _devices(user: dict) -> dict:
     service = drone_service()
     dji = load_config()
     organizations = await run_in_threadpool(service.incidents.all_organizations)
-    managed = set(user.get("org_admin") or [])
-    unrestricted = user.get("platform_admin") or user.get("server_admin") or "org_view" not in user
+    managed = allowed_orgs(user, "drones", MANAGE)
     return {
         "devices": [
             item | {"receiver": _receiver_view(item)}
@@ -280,7 +288,7 @@ async def _devices(user: dict) -> dict:
         ],
         "organizations": [
             {"id": item["id"], "name": item["short_name"] or item["name"]}
-            for item in organizations if unrestricted or item["id"] in managed
+            for item in organizations if managed is None or item["id"] in managed
         ],
         "organization_names": {item["id"]: item["short_name"] or item["name"] for item in organizations},
         "profiles": [item for item in SOURCE_PROFILE_IDS if item not in config.hidden_source_profiles],
@@ -294,7 +302,7 @@ async def list_devices(request: Request) -> dict:
     return await _devices(_user(request))
 
 
-@router.patch("/api/dji/devices/{serial}", dependencies=[ADMIN])
+@router.patch("/api/dji/devices/{serial}", dependencies=[need(("drones", MANAGE))])
 async def update_device(serial: str, payload: DeviceUpdate, request: Request) -> dict:
     user = _user(request)
     await _call(drone_service().update_device, user, serial, **payload.model_dump(exclude_unset=True))
@@ -304,7 +312,7 @@ async def update_device(serial: str, payload: DeviceUpdate, request: Request) ->
     return await _devices(user)
 
 
-@router.delete("/api/dji/devices/{serial}", dependencies=[ADMIN])
+@router.delete("/api/dji/devices/{serial}", dependencies=[need(("drones", MANAGE))])
 async def delete_device(serial: str, request: Request) -> dict:
     user = _user(request)
     device = await run_in_threadpool(drone_service().device, serial)
@@ -424,13 +432,11 @@ def _incident_drones(user: dict, incident_id: int) -> dict:
     available = []
     if can_edit and incident["status"] == "running":
         active = {entry["serial"] for entry in assignments if entry["active"]}
-        operate = set(user.get("org_operate") or [])
-        everything = user.get("platform_admin") or user.get("server_admin") or "org_view" not in user
         available = [
             {"serial": item["serial"], "name": item["name"] or item["model"], "online": item["state"]["online"]}
             for item in live.values()
             if item["kind"] == "aircraft" and not item["blocked"] and item["organization_id"]
-            and item["serial"] not in active and (everything or item["organization_id"] in operate)
+            and item["serial"] not in active and may(user, "drones", OPERATE, item["organization_id"])
         ]
     return {
         "drones": assignments,

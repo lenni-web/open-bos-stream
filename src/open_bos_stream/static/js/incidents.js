@@ -796,7 +796,7 @@ function renderIncidentMedia(detail) {
 }
 
 function renderIncidentGuestLinks(detail) {
-    if (!detail.can.edit) {
+    if (!detail.can.guest_links) {
         return "";
     }
     const links = detail.guest_links || [];

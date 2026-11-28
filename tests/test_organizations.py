@@ -10,9 +10,10 @@ from fastapi import HTTPException
 from open_bos_stream.auth.guest_access import (
     allowed_media_paths,
     can_admin_source,
-    can_operate_source,
+    can_use_source,
     can_see_source,
 )
+from open_bos_stream.auth.permissions import MANAGE, OPERATE, VIEW, allowed_orgs
 from open_bos_stream.auth.service import AuthError, AuthService
 from open_bos_stream.core.models import SourceConfig
 from open_bos_stream.db.database import Database
@@ -114,8 +115,8 @@ def test_legacy_users_are_imported_and_file_kept(tmp_path: Path) -> None:
     assert leitung["role"] == "superadmin" and leitung["server_admin"]
     # Bisherige Admins verwalten die Start-Wehr, nicht den ganzen Server.
     assert verwalter["role"] == "admin" and not verwalter["server_admin"]
-    assert verwalter["org_admin"] == [2]
-    assert zuschauer["role"] == "viewer" and zuschauer["org_view"] == [2]
+    assert allowed_orgs(verwalter, "users", MANAGE) == {2}
+    assert zuschauer["role"] == "viewer" and allowed_orgs(zuschauer, "incidents", VIEW) == {2}
     assert not users_file.exists()
     assert (tmp_path / "users.yaml.importiert").exists()
 
@@ -132,12 +133,13 @@ def test_roles_are_inherited_down_the_tree(auth: AuthService) -> None:
     sg = session(auth, "sg-admin")
     team = session(auth, "b-team")
 
-    assert set(kreis["org_admin"]) == {1, 2, ids["sg"], ids["a"], ids["b"]}
+    assert allowed_orgs(kreis, "users", MANAGE) == {1, 2, ids["sg"], ids["a"], ids["b"]}
     assert kreis["server_admin"] is True
-    assert set(sg["org_admin"]) == {ids["sg"], ids["a"]}
+    assert allowed_orgs(sg, "users", MANAGE) == {ids["sg"], ids["a"]}
     assert sg["server_admin"] is False
     assert team["role"] == "operator"
-    assert team["org_operate"] == [ids["b"]] and team["org_admin"] == []
+    assert allowed_orgs(team, "incidents", OPERATE) == {ids["b"]}
+    assert allowed_orgs(team, "users", MANAGE) == set()
 
 
 def test_sources_are_separated_by_organisation(auth: AuthService) -> None:
@@ -153,8 +155,8 @@ def test_sources_are_separated_by_organisation(auth: AuthService) -> None:
     assert can_see_source(sg, drone_a) and not can_see_source(sg, drone_b)
     assert can_admin_source(sg, drone_a) and not can_admin_source(sg, shared)
     assert can_see_source(viewer_b, drone_b) and can_see_source(viewer_b, shared)
-    assert not can_operate_source(viewer_b, drone_b)
-    assert can_operate_source(team_b, drone_b)
+    assert not can_use_source(viewer_b, drone_b, "drones", OPERATE)
+    assert can_use_source(team_b, drone_b, "drones", OPERATE)
 
 
 def test_media_paths_follow_visible_sources(auth: AuthService) -> None:
@@ -529,7 +531,7 @@ def test_ortsbrandmeister_has_admin_rights_in_own_ortswehr(auth) -> None:
     user = org.user_by_username("a-obm")
 
     scope = org.scope(user)
-    assert scope.admin == {ids["a"]}
+    assert scope.orgs("users", MANAGE) == {ids["a"]}
     assert not scope.server_admin
     assert org.effective_role(user) == "admin"
 
@@ -664,12 +666,12 @@ def test_several_roles_in_one_organisation(auth: AuthService) -> None:
     org.set_roles(user["id"], ids["b"], ["operator", "ortsbrandmeister"])
     assert roles_in(org, user["id"], ids["b"]) == ["ortsbrandmeister", "operator"]
     assert org.effective_role(user) == "admin"
-    assert org.scope(user).admin == {ids["b"]}
+    assert org.scope(user).orgs("users", MANAGE) == {ids["b"]}
 
     # Ohne den Titel bleiben nur die Rechte des Drohnenteams.
     org.set_roles(user["id"], ids["b"], ["operator"])
     assert org.effective_role(user) == "operator"
-    assert not org.scope(user).admin
+    assert not org.scope(user).orgs("users", MANAGE)
 
     # Ungültige Auswahl ändert nichts.
     for wrong in ([], ["operator", "chef"]):

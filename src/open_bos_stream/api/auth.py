@@ -16,6 +16,7 @@ from open_bos_stream.auth.guest_access import (
     is_guest,
     media_uri_allowed,
 )
+from open_bos_stream.auth.permissions import public_user
 from open_bos_stream.auth.roles import GUEST, PUBLIC
 
 
@@ -37,7 +38,7 @@ class SetupRequest(Credentials):
 async def status(request: Request):
     return {
         "configured": auth_service.configured,
-        "user": getattr(request.state, "user", None),
+        "user": public_user(getattr(request.state, "user", None)),
     }
 
 
@@ -54,7 +55,7 @@ async def setup(payload: SetupRequest, request: Request, response: Response):
     except AuthError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     _set_session(request, response, auth_service.create_token(user))
-    return {"success": True, "user": user}
+    return {"success": True, "user": public_user(user)}
 
 
 @router.post("/login", dependencies=[PUBLIC])
@@ -103,7 +104,7 @@ async def login(payload: Credentials, request: Request, response: Response):
         )
     login_rate_limiter.record_success(login_name, client_ip)
     _set_session(request, response, auth_service.create_token(user))
-    return {"success": True, "user": user}
+    return {"success": True, "user": public_user(user)}
 
 
 @router.get("/media-access", status_code=204, dependencies=[GUEST])

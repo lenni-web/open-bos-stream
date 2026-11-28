@@ -346,7 +346,7 @@ def test_media_player_has_compatibility_fallback() -> None:
 
     assert "tryCompatibleMediaPlayback" in media
     assert "/recording/play-compatible/" in media
-    assert '@router.get("/play-compatible/{filename}", dependencies=[OPERATOR])' in recording
+    assert '@router.get("/play-compatible/{filename}", dependencies=[need(("media", VIEW))])' in recording
     assert "RecordingPlaybackCache" in container
     assert "run_in_threadpool(playback_cache.prepare" in recording
 
@@ -483,8 +483,8 @@ def test_media_page_is_visible_to_drone_teams() -> None:
     ).read_text(encoding="utf-8")
 
     page = index.index('id="page-media"')
-    assert index.rindex("{% if can.operate %}", 0, page) > index.rindex("{% endif %}", 0, page)
-    assert '"label": "Aufnahmen", "icon": "media", "primary": false, "visible": can.operate' in sidebar
+    assert index.rindex("{% if can.media %}", 0, page) > index.rindex("{% endif %}", 0, page)
+    assert '"label": "Aufnahmen", "icon": "media", "primary": false, "visible": can.media' in sidebar
     assert 'id="nav-media"' in render_sidebar("superadmin")
     assert 'id="nav-media"' in render_sidebar("admin")
     assert 'id="nav-media"' not in render_sidebar("viewer")
@@ -546,7 +546,7 @@ def test_superadmin_media_source_controls_are_present() -> None:
     assert "Snapshot und Aufnahme" in settings
     # Drohnenteams sehen den Speicherhinweis; die Knöpfe richten sich je Drohne
     # nach den Rechten aus dem Status.
-    assert "{% if can is defined and can.operate %}" in panel
+    assert "{% if can is defined and can.guestlinks %}" in panel
     assert 'id="media-capture-bar"' not in panel
     assert 'id="media-storage-hint"' in panel
     assert "function renderMediaCaptureConfig()" in config
@@ -573,7 +573,7 @@ def test_media_library_loads_for_drone_teams() -> None:
     ).read_text(encoding="utf-8")
 
     # Das Aufnahmen-Archiv lädt jedes Drohnenteam (gefiltert nach Wehr).
-    operate_block = app.split("if (window.currentPermissions?.operate) {", 1)[1].split("}", 1)[0]
+    operate_block = app.split("if (can.media) {", 1)[1].split("}", 1)[0]
     assert "refreshMediaLibrary();" in operate_block
 
 
@@ -766,7 +766,7 @@ def test_organisation_cards_list_assigned_accounts() -> None:
     styles = (ROOT / "static" / "css" / "shell.css").read_text(encoding="utf-8")
     # Mitglieder je Organisation, aufklappbar und nur für deren Admins.
     assert "organizationMembers(org.id)" in script
-    assert "org.can_admin ? organizationMembers" in script
+    assert "org.can_manage_users ? organizationMembers" in script
     assert 'aria-controls="org-members-${org.id}"' in script
     assert "openMemberAccount(${user.id})" in script
     for selector in (".org-card", ".org-members[hidden]", ".org-member", ".org-avatar"):
@@ -926,6 +926,6 @@ def test_drones_page_holds_sources_and_dji_devices() -> None:
     assert 'id="nav-drones"' in render_sidebar("admin")
     # Alle Konten sehen die Seite; verwaltet wird nur mit Admin-Rechten.
     assert 'id="nav-drones"' in render_sidebar("viewer")
-    assert drones.index("{% if can.admin %}") < drones.index('id="source-settings"') < drones.index("    {% else %}\n")
+    assert drones.index("{% if can.drones >= 3 %}") < drones.index('id="source-settings"') < drones.index("    {% else %}\n")
     order = render_sidebar("superadmin")
     assert order.index('id="nav-media"') < order.index('id="nav-drones"') < order.index('id="nav-weather"')

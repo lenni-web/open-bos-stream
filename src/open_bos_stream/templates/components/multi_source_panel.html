@@ -2,7 +2,7 @@
     id="multi-source-panel"
     class="bos-card multi-source-panel"
     hidden>
-    {% if can is defined and can.operate %}
+    {% if can is defined and can.media %}
     <p id="media-storage-hint" class="media-storage-hint" role="status" hidden></p>
     {% endif %}
     <div class="multi-source-header">
@@ -11,7 +11,7 @@
             <h2>Livebilder</h2>
         </div>
         <div class="multi-source-header-actions">
-            {% if can is defined and can.operate %}
+            {% if can is defined and can.guestlinks %}
             <button
                 class="bos-button bos-button-small"
                 type="button"

@@ -132,7 +132,8 @@ function createProtectionButton(file) {
             data-media-action="protect"
             data-media-name="${escapeHTML(file.name)}"
             data-media-type="${escapeHTML(file.type)}"
-            data-media-protect="${file.protected ? "false" : "true"}">
+            data-media-protect="${file.protected ? "false" : "true"}"
+            ${file.can_protect === false ? "disabled" : ""}>
             ${file.protected ? "🔒" : "🔓"}
         </button>
     `;

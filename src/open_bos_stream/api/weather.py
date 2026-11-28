@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from open_bos_stream.auth.roles import ADMIN, GUEST, SERVER_ADMIN
+from open_bos_stream.auth.roles import GUEST, SERVER_ADMIN
 from open_bos_stream.core.container import (
     auth_service,
     config as runtime_config,

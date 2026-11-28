@@ -6,7 +6,6 @@
 
 const USER_SOON_DAYS = 90;
 const USER_SORT_KEY = "openBosUserSort";
-const USER_ROLE_RANK = {ortsbrandmeister: 4, admin: 3, operator: 2, viewer: 1};
 const USER_SORTS = {
     name: "Name",
     role: "Rolle",
@@ -84,11 +83,15 @@ const USER_STATUS = {
     inactive: {label: "Gesperrt", test: user => !user.active},
 };
 
+function roleRank(role) {
+    return orgState.meta?.role_ranks?.[role] ?? 0;
+}
+
 function highestRole(user) {
     if (user.platform_admin) {
-        return 5;
+        return Number.MAX_SAFE_INTEGER;
     }
-    return Math.max(0, ...user.memberships.map(item => USER_ROLE_RANK[item.role] ?? 0));
+    return Math.max(0, ...user.memberships.map(item => roleRank(item.role)));
 }
 
 // Je Organisation die Rollen (Reihenfolge wie vom Server: höchste zuerst).
@@ -240,9 +243,9 @@ function renderUserAccountCard(user) {
             <section class="users-card">
                 <h4>Konto</h4>
                 ${usernameField(user)}
-                <p class="users-hint">Dieses Konto gehört auch zu Organisationen außerhalb
-                    Ihres Bereichs. Kontodaten ändert die zuständige Ebene; Rollen in Ihrem
-                    Bereich können Sie hier vergeben.</p>
+                <p class="users-hint">${escapeHTML(user.manage_hint)} Rollen in Ihrem
+                    Bereich können Sie weiterhin vergeben, soweit sie nicht über Ihre
+                    eigenen Rechte hinausgehen.</p>
             </section>`;
     }
     const platform = Boolean(window.currentPermissions?.superadmin);
@@ -284,18 +287,19 @@ function renderUserAccountCard(user) {
         </section>`;
 }
 
-// Ankreuzfelder; „Ortsbrandmeister“ gibt es nur in Ortsfeuerwehren.
+// Ankreuzfelder: wählbar sind die Rollen, die man hier vergeben darf; schon
+// vergebene bleiben sichtbar.
 function roleChoices(organizationId, selected, legend, attributes = "") {
-    const kind = orgState.organizations.find(item => item.id === organizationId)?.kind;
+    const allowed = grantableRoles(organizationId);
     return `
         <fieldset class="users-roles">
             <legend>${escapeHTML(legend)}</legend>
             ${Object.entries(orgState.meta?.roles ?? {})
-                .filter(([value]) => value !== "ortsbrandmeister" || kind === "ortsfeuerwehr"
-                    || selected.includes(value))
+                .filter(([value]) => allowed.includes(value) || selected.includes(value))
                 .map(([value, label]) => `
                     <label><input type="checkbox" value="${value}" ${attributes}
-                        ${selected.includes(value) ? "checked" : ""}>${escapeHTML(label)}</label>`)
+                        ${selected.includes(value) ? "checked" : ""}
+                        ${allowed.includes(value) ? "" : "disabled"}>${escapeHTML(label)}</label>`)
                 .join("")}
         </fieldset>`;
 }
@@ -312,7 +316,7 @@ function renderUserRoleCard(user) {
         <section class="users-card">
             <h4>Rollen</h4>
             <p class="users-hint">In einer Organisation sind mehrere Rollen möglich, zum Beispiel
-                Ortsbrandmeister und Drohnenteam. Es gelten die Rechte der höchsten Rolle.</p>
+                Ortsbrandmeister und Drohnenteam. Ihre Rechte addieren sich.</p>
             <ul class="users-entries">
                 ${groupedMemberships(user).map(group => group.editable ? `
                     <li class="users-membership-edit">
@@ -456,11 +460,13 @@ function renderNewUserForm() {
                 </label>
                 <label class="form-field">
                     <span>Organisation</span>
-                    <select class="bos-input" name="organization_id">${orgOptions(admins)}</select>
+                    <select class="bos-input" name="organization_id"
+                        onchange="this.form.elements.role.innerHTML = roleOptions(Number(this.value))">${
+                        orgOptions(admins)}</select>
                 </label>
                 <label class="form-field">
                     <span>Rolle</span>
-                    <select class="bos-input" name="role">${roleOptions("viewer")}</select>
+                    <select class="bos-input" name="role">${roleOptions(admins[0].org.id)}</select>
                 </label>
             </div>
             <div class="org-form-actions">
@@ -468,10 +474,8 @@ function renderNewUserForm() {
                 <button class="bos-button bos-button-small" type="button" onclick="toggleNewUser()">Abbrechen</button>
             </div>
             <p class="users-hint">
-                Zuschauer sehen Livebilder, Karte und Wetter ihrer Organisation. Drohnenteams
-                erstellen zusätzlich Gastlinks. Wehr-Admins verwalten Drohnen und Konten.
-                Der Ortsbrandmeister (nur in Ortsfeuerwehren) hat dieselben Rechte.
-                Rollen gelten auch für alle Untereinheiten.
+                Rollen gelten auch für alle Untereinheiten. Wählbar sind nur Rollen, deren
+                Rechte Sie in der Organisation selbst haben.
             </p>
         </form>`;
 }
@@ -483,7 +487,7 @@ function renderUserManagement() {
     }
     const option = (value, label, selected) => `
         <option value="${value}" ${value === selected ? "selected" : ""}>${escapeHTML(label)}</option>`;
-    const organizations = orgTree().filter(({org}) => org.can_admin);
+    const organizations = orgTree().filter(({org}) => org.can_manage_users);
     const roles = {...orgState.meta?.roles};
     if (window.currentPermissions?.superadmin) {
         roles.superadmin = "Superadmin";

@@ -22,11 +22,14 @@ window.addEventListener("load", async () => {
 
     await refreshDashboard();
 
-    if (window.currentPermissions?.admin) {
+    const can = window.currentPermissions ?? {};
+    if (can.drones >= 3) {
         await refreshConfig();
+    }
+    if (can.organization >= 3 || can.users) {
         await loadOrganizationManagement();
     }
-    if (window.currentPermissions?.operate) {
+    if (can.media) {
         refreshMediaLibrary();
     }
     if (window.currentUser?.role === "superadmin") {

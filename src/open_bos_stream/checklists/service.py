@@ -19,6 +19,16 @@ import threading
 
 from sqlalchemy import delete, func, insert, select, update
 
+from open_bos_stream.auth.permissions import (
+    MANAGE,
+    OPERATE,
+    VIEW,
+    allowed_orgs,
+    anywhere,
+    is_guest,
+    may,
+    may_any,
+)
 from open_bos_stream.db.schema import (
     CHECKLIST_STATUS,
     checklist_items,
@@ -46,12 +56,6 @@ class ChecklistAccessError(IncidentAccessError):
 
 def _actor(user: dict) -> str:
     return user.get("display_name") or user["username"]
-
-
-def _unrestricted(user: dict) -> bool:
-    if user.get("role") == "guest":
-        return False
-    return bool(user.get("platform_admin")) or "org_view" not in user
 
 
 def _text(value, limit: int, field: str, *, required: bool = False) -> str:
@@ -104,46 +108,41 @@ class ChecklistService:
     # -----------------------------------------------------
 
     def can_manage_templates(self, user: dict | None) -> bool:
-        """Drohnenteam oder Admin auf Landkreisebene (oberste Organisation)."""
+        """Vorlagen auf Landkreisebene (oberste Organisation) pflegen."""
 
-        if not user or user.get("role") == "guest":
-            return False
-        if _unrestricted(user):
-            return True
-        return bool(set(user.get("org_operate") or []) & self.org.root_ids())
+        return may_any(user, "library", OPERATE, self.org.root_ids())
 
     def can_view_template(self, user: dict | None, template: dict) -> bool:
-        if not user or user.get("role") == "guest":
-            return False
         owner = template["organization_id"]
-        return (
-            _unrestricted(user)
-            or owner in self.org.root_ids()
-            or owner in set(user.get("org_view") or [])
-            or self.can_manage_template(user, owner)
-        )
+        if owner in self.org.root_ids():
+            # Landkreis-Vorlagen sehen alle, die Vorlagen überhaupt sehen.
+            return anywhere(user, "library", VIEW)
+        return may(user, "library", VIEW, owner) or may(user, "library", OPERATE, owner)
 
     def can_manage_template(self, user: dict | None, organization_id: int) -> bool:
-        """Landkreis-Vorlagen: Landkreisebene; Wehr-Vorlagen: Team/Admin der Wehr."""
+        """Landkreis-Vorlagen: Landkreisebene; Wehr-Vorlagen: Recht in der Wehr."""
 
-        if not user or user.get("role") == "guest":
-            return False
         if organization_id in self.org.root_ids():
             return self.can_manage_templates(user)
-        if _unrestricted(user):
-            return True
-        return organization_id in set(user.get("org_operate") or []) | set(user.get("org_admin") or [])
+        return may(user, "library", OPERATE, organization_id)
+
+    def _orgs_for(self, user: dict, module: str) -> list[int]:
+        allowed = allowed_orgs(user, module, OPERATE)
+        if allowed is None:
+            return [item["id"] for item in self.org.organizations(include_archived=False)]
+        return sorted(allowed)
 
     def template_owners(self, user: dict) -> list[int]:
         """Organisationen, für die dieses Konto Vorlagen anlegen darf (Landkreis zuerst)."""
 
         roots = self.org.root_ids()
         result = [self.template_owner(user)] if self.can_manage_templates(user) else []
-        return result + [item for item in self.lead_options(user) if item not in roots]
+        return result + [item for item in self._orgs_for(user, "library") if item not in roots]
 
     def template_owner(self, user: dict) -> int:
         roots = sorted(self.org.root_ids())
-        own = [item for item in roots if item in set(user.get("org_operate") or [])]
+        allowed = allowed_orgs(user, "library", OPERATE)
+        own = [item for item in roots if allowed is None or item in allowed]
         if own:
             return own[0]
         if roots:
@@ -153,15 +152,13 @@ class ChecklistService:
     def lead_options(self, user: dict) -> list[int]:
         """Wehren, für die dieses Konto eigene Listen anlegen darf."""
 
-        if _unrestricted(user):
-            return [item["id"] for item in self.org.organizations(include_archived=False)]
-        return sorted(set(user.get("org_operate") or []))
+        return self._orgs_for(user, "checklists")
 
     def access(self, user: dict | None, checklist: dict) -> dict:
         """{"view", "edit", "admin"} für eine Liste."""
 
         none = {"view": False, "edit": False, "admin": False}
-        if not user or user.get("role") == "guest":
+        if not user or is_guest(user):
             return none
         if checklist.get("incident_id"):
             incident = self.incidents.get(checklist["incident_id"])
@@ -172,15 +169,13 @@ class ChecklistService:
                 "edit": self.incidents.can_edit(user, incident),
                 "admin": self.incidents.can_administer(user, incident),
             }
-        if _unrestricted(user):
-            return {"view": True, "edit": True, "admin": True}
         organization = checklist["organization_id"]
-        view = organization in set(user.get("org_view") or [])
-        operate = organization in set(user.get("org_operate") or [])
-        admin = organization in set(user.get("org_admin") or []) or bool(user.get("server_admin"))
-        if not view and not admin:
+        admin = may(user, "checklists", MANAGE, organization)
+        if not admin and not may(user, "checklists", VIEW, organization):
             return none
-        edit = admin if checklist["status"] == "completed" else (operate or admin)
+        edit = admin if checklist["status"] == "completed" else (
+            admin or may(user, "checklists", OPERATE, organization)
+        )
         return {"view": True, "edit": edit, "admin": admin}
 
     # -----------------------------------------------------

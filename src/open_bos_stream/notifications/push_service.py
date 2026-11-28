@@ -17,6 +17,7 @@ from pathlib import Path
 import requests
 from sqlalchemy import delete, select, update
 
+from open_bos_stream.auth.permissions import has_server
 from open_bos_stream.auth.guest_access import can_see_source
 from open_bos_stream.core.installation import server_access_settings
 from open_bos_stream.db.schema import PUSH_EVENTS, push_subscriptions
@@ -35,10 +36,7 @@ class PushError(ValueError):
 
 
 def may_receive_server_events(user: dict) -> bool:
-    return user.get("role") == "superadmin" or bool(user.get("server_admin")) or (
-        # Ältere, vereinfachte Konten ohne Organisationsdaten.
-        "org_view" not in user and user.get("role") in ("admin", "superadmin")
-    )
+    return has_server(user)
 
 
 def available_events(user: dict) -> dict[str, str]:

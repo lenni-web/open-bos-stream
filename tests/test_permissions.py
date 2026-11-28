@@ -481,6 +481,8 @@ GATES = {
         GET /api/weather/settings; PUT /api/weather/settings
     """,
     "super": """
+        GET /api/org/roles; POST /api/org/roles
+        PATCH /api/org/roles/{role_key}; DELETE /api/org/roles/{role_key}
         PUT /config/; PUT /config/media-capture; PUT /config/source-profiles
         PUT /config/storage; POST /config/restore; POST /system/reboot
         GET /config/notifications; PUT /config/notifications; POST /config/notifications/test

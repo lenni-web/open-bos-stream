@@ -47,20 +47,6 @@ ORGANIZATION_PARENT_KINDS = {
     "kreiseinheit": ("landkreis",),
 }
 
-# Rollen in einer Organisation (aufsteigend).
-MEMBERSHIP_ROLES = {
-    "viewer": "Zuschauer",
-    "operator": "Drohnenteam",
-    "admin": "Wehr-Admin",
-    "ortsbrandmeister": "Ortsbrandmeister",
-}
-
-# Rollen mit eigenem Titel, die die Rechte einer anderen Rolle haben.
-ROLE_RIGHTS = {"ortsbrandmeister": "admin"}
-
-# Rollen, die es nur in bestimmten Arten von Organisationen gibt.
-ROLE_ORGANIZATION_KINDS = {"ortsbrandmeister": "ortsfeuerwehr"}
-
 # Fernpilotennachweise nach EU-Drohnenverordnung.
 QUALIFICATION_KINDS = {
     "a1a3": "EU-Kompetenznachweis A1/A3",
@@ -125,6 +111,27 @@ memberships = Table(
     Column("role", String(16), nullable=False),
     # Seit 0.26.3 sind mehrere Rollen je Organisation möglich.
     UniqueConstraint("user_id", "organization_id", "role", name="uq_membership_role"),
+)
+
+# Rollen und ihre Rechte; Module und Stufen stehen in auth/permissions.py.
+roles = Table(
+    "roles",
+    metadata,
+    Column("key", String(16), primary_key=True),
+    Column("name", String(60), nullable=False, unique=True),
+    # Rolle nur in Organisationen dieser Art (z. B. Ortsbrandmeister).
+    Column("organization_kind", String(40), nullable=True),
+    Column("builtin", Boolean, nullable=False, default=False),
+    # Reihenfolge in Listen (höher steht weiter vorne).
+    Column("position", Integer, nullable=False),
+)
+
+role_permissions = Table(
+    "role_permissions",
+    metadata,
+    Column("role_key", String(16), ForeignKey("roles.key", ondelete="CASCADE"), primary_key=True),
+    Column("permission", String(32), primary_key=True),
+    Column("level", Integer, nullable=False),
 )
 
 qualifications = Table(

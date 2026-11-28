@@ -96,8 +96,9 @@ function orgTree() {
     return result;
 }
 
+// Organisationen, in denen dieses Konto Benutzer verwaltet.
 function adminOrganizations() {
-    return orgTree().filter(({org}) => org.can_admin && !org.archived);
+    return orgTree().filter(({org}) => org.can_manage_users && !org.archived);
 }
 
 function orgOptions(items, selected = null) {
@@ -108,9 +109,19 @@ function orgOptions(items, selected = null) {
     `).join("");
 }
 
-function roleOptions(selected = "viewer") {
-    return Object.entries(orgState.meta?.roles ?? {}).map(([value, label]) => `
-        <option value="${value}" ${value === selected ? "selected" : ""}>${escapeHTML(label)}</option>
+// Rollen, die dieses Konto in der Organisation vergeben darf.
+function grantableRoles(organizationId) {
+    const organization = orgState.organizations.find(item => item.id === organizationId);
+    return (organization?.grantable_roles ?? []).filter(key => {
+        const kind = orgState.meta?.role_kinds?.[key];
+        return !kind || kind === organization.kind;
+    });
+}
+
+function roleOptions(organizationId, selected = "viewer") {
+    return grantableRoles(organizationId).map(value => `
+        <option value="${value}" ${value === selected ? "selected" : ""}>${
+            escapeHTML(orgState.meta?.roles?.[value] ?? value)}</option>
     `).join("");
 }
 
@@ -164,7 +175,7 @@ function organizationMembers(id) {
 }
 
 function memberRank(member) {
-    return Math.max(0, ...member.roles.map(role => USER_ROLE_RANK[role] ?? 0));
+    return Math.max(0, ...member.roles.map(roleRank));
 }
 
 function userInitials(user) {
@@ -211,7 +222,7 @@ function memberSearchText(user) {
 // Mitglieder sehen nur die Admins der Organisation vollständig; sonst
 // bleibt es bei der Anzahl.
 function renderMemberToggle(org, members) {
-    if (!org.can_admin || !members.length) {
+    if (!org.can_manage_users || !members.length) {
         return `<span class="org-members-count">${plural(org.member_count, "Mitglied", "Mitglieder")}</span>`;
     }
     const open = orgState.openMembers.has(org.id);
@@ -243,7 +254,7 @@ function renderOrganizationRow(org) {
     const parent = orgState.organizations.find(item => item.id === org.parent_id);
     // Ältere Einordnungen, die nicht zur Art passen, sichtbar machen.
     const misplaced = parent && !fitsUnder(org.kind, parent);
-    const members = org.can_admin ? organizationMembers(org.id) : [];
+    const members = org.can_manage_users ? organizationMembers(org.id) : [];
     return `
         <div class="org-card${org.archived ? " is-archived" : ""}" data-level="${escapeHTML(orgKindGroup(org.kind))}"
             data-search="${escapeHTML(`${org.name} ${org.short_name ?? ""}`.toLocaleLowerCase("de"))}">
@@ -692,7 +703,7 @@ async function loadOrganizationManagement() {
         const [meta, organizations, users] = await Promise.all([
             orgState.meta ? Promise.resolve(orgState.meta) : api.get("/api/org/meta"),
             api.get("/api/org/organizations"),
-            api.get("/api/org/users"),
+            window.currentPermissions?.users ? api.get("/api/org/users") : Promise.resolve({users: []}),
         ]);
         orgState.meta = meta;
         orgState.organizations = organizations.organizations;

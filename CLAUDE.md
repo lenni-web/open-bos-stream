@@ -6,8 +6,12 @@ Changelog und Commits: **Deutsch**.
 
 ## Stack
 
-- FastAPI (`src/open_bos_stream/main.py`), Rollen-Dependencies in `auth/`
-  (GUEST, VIEWER, OPERATOR, ADMIN, SERVER_ADMIN, SUPERADMIN, PUBLIC)
+- FastAPI (`src/open_bos_stream/main.py`), jede Route mit Dependency aus
+  `auth/roles.py` (PUBLIC, GUEST, VIEWER, SUPERADMIN, SERVER_ADMIN, CAPTURE,
+  `need((Modul, Stufe))`)
+- Rechte: Module, Stufen und Häkchen in `auth/permissions.py`, Rollen in der
+  Datenbank. Objekte immer mit `may(user, modul, stufe, organisation)` prüfen,
+  nie über Rollennamen; neue Routen in `tests/test_permissions.py` eintragen
 - SQLite + SQLAlchemy Core, Migrationen mit Alembic unter
   `db/migrations/versions/` (fortlaufend `000N_name.py`)
 - Jinja-Templates (`templates/`, Bausteine in `templates/components/`),

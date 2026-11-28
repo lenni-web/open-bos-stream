@@ -9,6 +9,15 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Added
+
+- Rollen sind einstellbar: Superadmins legen unter „Einstellungen“ Rollen mit
+  einer Stufe je Modul (Ansehen, Bedienen, Verwalten) und den Häkchen
+  „Aufnahme und Snapshot auslösen“ und „Server-Einstellungen“ an. Die vier
+  bisherigen Rollen bleiben mit gleichen Rechten erhalten und lassen sich
+  ändern.
+- „Mein Konto“ zeigt, welche Rechte in welcher Organisation gelten.
+
 ### Changed
 
 - Die browserkompatible Wiedergabedatei einer Aufnahme (z. B. bei H.265)
@@ -20,6 +29,11 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 - Spielt ein Browser bei einer Aufnahme nur den Ton ab, wechselt die
   Mediathek auf die kompatible Wiedergabedatei.
+
+### Security
+
+- Niemand vergibt oder entzieht Rollen, deren Rechte er selbst nicht hat;
+  Konten mit mehr Rechten lassen sich nicht ändern oder löschen.
 
 ---
 

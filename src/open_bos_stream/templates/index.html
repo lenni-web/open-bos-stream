@@ -138,7 +138,7 @@
 
             </div>
 
-            {% if can.operate %}
+            {% if can.media %}
             <div
                 id="page-media"
                 class="page">
@@ -209,7 +209,7 @@
             </div>
 
 
-            {% if can.admin %}
+            {% if can.organization >= 3 %}
             <div
                 id="page-organization"
                 class="page">
@@ -217,7 +217,9 @@
                 {% include "components/organization_page.html" %}
 
             </div>
+            {% endif %}
 
+            {% if can.users %}
             <div
                 id="page-users"
                 class="page">
@@ -227,7 +229,7 @@
             </div>
             {% endif %}
 
-            {% if can.operate %}
+            {% if can.guestlinks or can.server_admin or can.superadmin %}
             <div
                 id="page-settings"
                 class="page">
@@ -259,7 +261,7 @@
 {% include "components/account_dialog.html" %}
 {% endif %}
 
-{% if can.operate %}
+{% if can.guestlinks %}
 
 <dialog id="guest-link-dialog" class="guest-link-dialog" aria-labelledby="guest-link-title">
     <form id="guest-link-form" method="dialog">
@@ -315,7 +317,7 @@
 {% endif %}
 
 <script>
-window.currentUser = {{ user | tojson }};
+window.currentUser = {{ client_user | tojson }};
 window.currentPermissions = {{ can | tojson }};
 window.installationProfile = {{ installation_profile | tojson }};
 window.openBosMediaToken = {{ media_token | tojson }};
@@ -349,7 +351,7 @@ window.openBosMediaToken = {{ media_token | tojson }};
 
 <script src="/static/js/web_access.js?v={{ version }}"></script>
 
-{% if can.operate %}
+{% if can.media %}
 <!-- Aufnahmen-Archiv: Drohnenteams sehen die Dateien ihrer Wehr. -->
 <script src="/static/js/media.js?v={{ version }}"></script>
 <script src="/static/js/library.js?v={{ version }}"></script>
@@ -366,7 +368,7 @@ window.openBosMediaToken = {{ media_token | tojson }};
 {% endif %}
 
 <script src="/static/js/navigation.js?v={{ version }}"></script>
-{% if can.operate %}
+{% if can.guestlinks %}
 <script src="/static/vendor/qrcode.js?v={{ version }}"></script>
 <script src="/static/js/guest_links.js?v={{ version }}"></script>
 {% endif %}
@@ -437,6 +439,9 @@ window.openBosMediaToken = {{ media_token | tojson }};
 <script src="/static/js/push.js?v={{ version }}"></script>
 <script src="/static/js/account.js?v={{ version }}"></script>
 <script src="/static/js/users.js?v={{ version }}"></script>
+{% if can.superadmin %}
+<script src="/static/js/roles.js?v={{ version }}"></script>
+{% endif %}
 {% endif %}
 </body>
 

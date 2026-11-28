@@ -2,13 +2,13 @@
 <section class="drones-page">
     <header class="page-header">
         <div>
-            <span class="page-eyebrow">{{ "Konfiguration" if can.admin else "Meine Wehr" }}</span>
+            <span class="page-eyebrow">{{ "Konfiguration" if can.drones >= 3 else "Meine Wehr" }}</span>
             <h1>Drohnen</h1>
         </div>
-        <p>{% if can.admin %}Drohnen und ihre Livebilder sowie DJI-Fernsteuerungen verwalten.{% else %}Drohnen und DJI-Geräte der eigenen Wehr ansehen.{% endif %}</p>
+        <p>{% if can.drones >= 3 %}Drohnen und ihre Livebilder sowie DJI-Fernsteuerungen verwalten.{% else %}Drohnen und DJI-Geräte der eigenen Wehr ansehen.{% endif %}</p>
     </header>
 
-    {% if can.admin %}
+    {% if can.drones >= 3 %}
     <div id="drone-sources-content" class="settings-grid">
         <section class="bos-card settings-section settings-section-rtmp-inputs">
             <div class="settings-section-header">
@@ -100,7 +100,7 @@
                 <div>
                     <span class="section-kicker">DJI Cloud API</span>
                     <h2 id="dji-devices-title">DJI-Fernsteuerungen und Flugdaten</h2>
-                    <p>{{ "Geräte benennen, einer Wehr zuordnen oder sperren." if can.admin else "Geräte der eigenen Wehr, nur zum Ansehen." }}</p>
+                    <p>{{ "Geräte benennen, einer Wehr zuordnen oder sperren." if can.drones >= 3 else "Geräte der eigenen Wehr, nur zum Ansehen." }}</p>
                 </div>
             </div>
             <details class="dji-guide">
@@ -113,7 +113,7 @@
                         <code class="dji-guide-url" data-dji-url>https://&lt;domain&gt;/dji</code></li>
                     <li>Mit dem eigenen Open-BOS-Konto anmelden (Drohnenteam oder höher) und auf
                         „Verbunden“ warten.</li>
-                    <li>Drohne einschalten. {% if can.admin %}Neue Geräte erscheinen unten; dort benennen und
+                    <li>Drohne einschalten. {% if can.drones >= 3 %}Neue Geräte erscheinen unten; dort benennen und
                         einer Wehr zuordnen.{% else %}Neue Geräte benennt ein Admin und ordnet sie der
                         Wehr zu; erst dann erscheinen sie hier.{% endif %}</li>
                 </ol>

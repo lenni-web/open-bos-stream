@@ -19,6 +19,15 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, insert, select, update
 
+from open_bos_stream.auth.permissions import (
+    MANAGE,
+    OPERATE,
+    VIEW,
+    allowed_orgs,
+    anywhere,
+    has_server,
+    may,
+)
 from open_bos_stream.db.schema import (
     dji_devices,
     drone_records,
@@ -60,10 +69,6 @@ def stamp(value: datetime) -> str:
     """Einheitlich in UTC, damit Zeitangaben als Text vergleichbar sind."""
 
     return value.astimezone(timezone.utc).isoformat(timespec="milliseconds")
-
-
-def _sees_all(user: dict) -> bool:
-    return bool(user.get("platform_admin") or user.get("server_admin")) or "org_view" not in user
 
 
 class DroneService:
@@ -351,7 +356,7 @@ class DroneService:
             raise IncidentError("Diese Drohne ist gesperrt.")
         if not device["organization_id"]:
             raise IncidentError("Bitte die Drohne zuerst einer Wehr zuordnen.")
-        if not (_sees_all(user) or device["organization_id"] in set(user.get("org_operate") or [])):
+        if not may(user, "drones", OPERATE, device["organization_id"]):
             raise IncidentAccessError("Zuordnen darf das Drohnenteam der Wehr dieser Drohne.")
         with self._lock:
             with self._engine.connect() as connection:
@@ -429,23 +434,16 @@ class DroneService:
 
     @staticmethod
     def can_see(user: dict | None, device: dict) -> bool:
-        if not user or user.get("role") == "guest":
-            return False
-        if _sees_all(user):
-            return True
         if device["organization_id"] is None:
             # Neue Geräte übernimmt ein Admin in seine Wehr.
-            return bool(user.get("org_admin"))
-        return device["organization_id"] in set(user.get("org_view") or [])
+            return anywhere(user, "drones", MANAGE)
+        return may(user, "drones", VIEW, device["organization_id"])
 
     @staticmethod
     def can_manage(user: dict, device: dict) -> bool:
-        if _sees_all(user):
-            return user.get("role") in ("admin", "superadmin") or bool(user.get("server_admin"))
-        administered = set(user.get("org_admin") or [])
         if device["organization_id"] is None:
-            return bool(administered)
-        return device["organization_id"] in administered
+            return anywhere(user, "drones", MANAGE)
+        return may(user, "drones", MANAGE, device["organization_id"])
 
     def _state(self, serial: str, now: datetime) -> dict:
         entry = self._live.get(serial)
@@ -481,7 +479,8 @@ class DroneService:
                 organization = self.org.organization(organization_id)
                 if organization is None or organization["archived"]:
                     raise IncidentError("Wehr nicht gefunden.")
-            if not _sees_all(user) and organization_id not in set(user.get("org_admin") or []):
+            # Ohne Wehr (organization_id None) braucht es Server-Einstellungen.
+            if not may(user, "drones", MANAGE, organization_id):
                 raise IncidentAccessError("Zuordnen geht nur zu selbst verwalteten Wehren.")
             values["organization_id"] = organization_id
             if organization_id is None:
@@ -526,11 +525,7 @@ class DroneService:
 
     @staticmethod
     def can_operate(user: dict | None, device: dict) -> bool:
-        if not user or user.get("role") == "guest":
-            return False
-        if _sees_all(user):
-            return user.get("role") != "viewer"
-        return device["organization_id"] in set(user.get("org_operate") or [])
+        return may(user, "drones", OPERATE, device["organization_id"])
 
     def _operable(self, user: dict, serial: str) -> dict:
         device = self.device(serial)
@@ -689,11 +684,11 @@ class DroneService:
                 raise IncidentError("Diese Seriennummer gehört zu einer Drohne.")
             if device["blocked"]:
                 raise IncidentAccessError("Diese Fernsteuerung ist gesperrt.")
-            operate = set(user.get("org_operate") or [])
+            operate = allowed_orgs(user, "drones", OPERATE)
             if device["organization_id"]:
-                if not (_sees_all(user) or device["organization_id"] in operate):
+                if not may(user, "drones", OPERATE, device["organization_id"]):
                     raise IncidentAccessError("Diese Fernsteuerung gehört zu einer anderen Wehr.")
-            elif not _sees_all(user) and len(operate) == 1:
+            elif operate is not None and not has_server(user) and len(operate) == 1:
                 with self._engine.begin() as connection:
                     connection.execute(
                         update(dji_devices).where(dji_devices.c.serial == serial)

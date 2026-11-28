@@ -3487,3 +3487,70 @@ body {
 .document-list small {
     display: block;
 }
+
+/* Rollenverwaltung (Einstellungen, nur Superadmin) */
+.settings-section-roles {
+    grid-column: 1 / -1;
+}
+
+.role-list {
+    display: grid;
+    gap: 6px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+}
+
+.role-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--bos-gray);
+    border-radius: var(--shell-radius-small);
+    background: var(--bos-white);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.role-row[aria-expanded="true"] {
+    border-color: var(--bos-blue);
+}
+
+.role-row small,
+.role-row span {
+    color: var(--bos-muted);
+    font-size: 0.75rem;
+}
+
+.role-row span {
+    grid-column: 1 / -1;
+}
+
+.role-form {
+    display: grid;
+    gap: 12px;
+    margin: 6px 0 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--bos-gray);
+    border-radius: var(--shell-radius-small);
+}
+
+.role-form .form-field small {
+    min-height: 1.4em;
+    color: var(--bos-muted);
+    font-size: 0.75rem;
+}
+
+.account-rights summary {
+    cursor: pointer;
+}
+
+.account-rights span {
+    display: block;
+    color: var(--bos-muted);
+    font-size: 0.8rem;
+}

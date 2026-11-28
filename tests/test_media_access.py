@@ -64,14 +64,14 @@ def test_require_media_access_levels(setup) -> None:
 
 
 def test_unassigned_sources_are_visible_but_only_server_admins_operate(setup) -> None:  # noqa: F811
-    from open_bos_stream.auth.guest_access import can_operate_source, can_see_source
+    from open_bos_stream.auth.guest_access import can_capture_source, can_see_source
 
     unassigned = source("ohne-wehr", None)
     team = session(setup.auth, "b-team")
     assert can_see_source(team, unassigned)
-    assert not can_operate_source(team, unassigned)
+    assert not can_capture_source(team, unassigned)
     assert media_access(team, "recording_ohne-wehr_20261127_101500.mp4", setup.config) is None
-    assert can_operate_source(session(setup.auth, "kreis"), unassigned)
+    assert can_capture_source(session(setup.auth, "kreis"), unassigned)
 
 
 def test_media_buttons_carry_names_as_data_not_code() -> None:

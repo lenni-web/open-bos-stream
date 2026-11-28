@@ -267,7 +267,7 @@ def test_incident_api_flow(api) -> None:
     incident_id = created.json()["incident"]["id"]
 
     detail = api.get(f"/api/incidents/{incident_id}").json()
-    assert detail["can"] == {"edit": True, "administer": False}
+    assert detail["can"] == {"edit": True, "administer": False, "guest_links": True}
     assert [item["source_id"] for item in detail["sources"]] == ["b1"]
     assert detail["available_sources"] == []
 

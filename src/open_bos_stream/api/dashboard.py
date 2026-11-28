@@ -13,16 +13,15 @@ from open_bos_stream.core.container import (
     fullscreen_relay_manager,
     server_event_log,
 )
-from open_bos_stream.auth.service import ROLE_LEVEL
 from open_bos_stream.stream.probe import ProbeBusyError
 from open_bos_stream.auth.guest_access import (
-    is_restricted,
     require_source_access,
-    can_operate_source,
     can_admin_source,
+    can_capture_source,
     visible_source_ids,
 )
-from open_bos_stream.auth.roles import ADMIN, GUEST, VIEWER, SERVER_ADMIN
+from open_bos_stream.auth.permissions import MANAGE, capture_orgs, has_server
+from open_bos_stream.auth.roles import GUEST, VIEWER, SERVER_ADMIN, need
 
 router = APIRouter(
     prefix="/dashboard",
@@ -53,7 +52,7 @@ async def status(request: Request, events_after: int | None = None):
 def with_capture_rights(data: dict, user: dict) -> dict:
     """Je Quelle: Darf dieses Konto Aufnahme und Snapshot auslösen?"""
 
-    if ROLE_LEVEL.get(user.get("role"), -1) < ROLE_LEVEL["operator"]:
+    if capture_orgs(user) == set():
         return data
     configured = {item.id: item for item in runtime_config.sources}
     return {
@@ -62,7 +61,7 @@ def with_capture_rights(data: dict, user: dict) -> dict:
             {
                 **item,
                 "can_capture": (source := configured.get(item.get("source_id", item.get("id")))) is not None
-                and can_operate_source(user, source),
+                and can_capture_source(user, source),
             }
             for item in data.get("sources") or []
         ],
@@ -117,14 +116,12 @@ def filter_status_sources(data: dict, visible: set[str]) -> dict:
     }
 
 
-@router.post("/sources/{source_id}/probe", dependencies=[ADMIN])
+@router.post("/sources/{source_id}/probe", dependencies=[need(("drones", MANAGE))])
 async def probe_source(source_id: str, request: Request):
     # Nur wer die Drohne verwaltet; Sehen allein genügt nicht.
     source = next((item for item in runtime_config.sources if item.id == source_id), None)
     user = request.state.user
-    if is_restricted(user) and not user.get("server_admin") and (
-        source is None or not can_admin_source(user, source)
-    ):
+    if not has_server(user) and (source is None or not can_admin_source(user, source)):
         raise HTTPException(
             status_code=403,
             detail="Diese Drohne prüfen nur Admins der Wehr, der sie gehört.",
