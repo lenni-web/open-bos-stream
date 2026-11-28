@@ -11,6 +11,26 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.27.0] - 2026-11-28
+
+Livebild der DJI-Drohne über die Cloud-Anbindung (noch nicht mit der Drohne
+geprüft).
+
+### Added
+
+- DJI-Drohnen: Livebild verknüpfen, aus Open BOS starten und stoppen,
+  Autostart-Schalter je Drohne (zunächst aus). Verknüpfte Livebilder gehen mit
+  der Drohne in den Einsatz und werden dort automatisch aufgenommen.
+
+### Changed
+
+- Jede Fernsteuerung erhält ein eigenes Broker-Konto zu ihrer Seriennummer
+  statt eines gemeinsamen Zugangs. Nach dem Update
+  `scripts/configure-dji.sh` ausführen und die Fernsteuerung neu verbinden.
+- Anmeldeseite `/dji` lädt das Livestream-Modul von Pilot 2.
+
+---
+
 ## [0.26.17] - 2026-11-28
 
 DJI-Drohnen im Einsatz sichtbar.

@@ -487,14 +487,47 @@ function renderIncidentAlarm(detail) {
         </section>`;
 }
 
+function incidentLiveText(drone) {
+    if (!drone?.source_id) {
+        return "";
+    }
+    const text = {starting: "Livebild startet …", live: "Livebild läuft", error: "Livebild-Fehler",
+        stopped: "Livebild aus"}[drone.live?.status] ?? "";
+    return `· ${text}${drone.live?.message ? `: ${escapeHTML(drone.live.message)}` : ""}`;
+}
+
+function incidentLiveButton(drone) {
+    if (!drone?.source_id || !drone.can_operate) {
+        return "";
+    }
+    const running = ["starting", "live"].includes(drone.live?.status);
+    return `<button class="bos-button bos-button-small" type="button" data-serial="${escapeHTML(drone.serial)}"
+        onclick="switchIncidentLive(this.dataset.serial, ${running ? "false" : "true"})">
+        Livebild ${running ? "stoppen" : "starten"}</button>`;
+}
+
+async function switchIncidentLive(serial, start) {
+    try {
+        await api.request(`/api/dji/devices/${encodeURIComponent(serial)}/live/${start ? "start" : "stop"}`,
+            {method: "POST"});
+        setIncidentMessage(start ? "Startbefehl gesendet." : "Livebild gestoppt.");
+    } catch (error) {
+        setIncidentMessage(error.message, true);
+    }
+    await loadIncidentDetail(incidentState.openId, {quiet: true});
+}
+
 // Livebild-Drohnen (Quellen) und DJI-Drohnen der Cloud-Anbindung in einer Liste.
 function renderIncidentSources(detail) {
     const can = detail.can;
     const cloud = incidentState.drones?.id === detail.incident.id ? incidentState.drones.data : null;
     const cloudState = new Map((cloud?.drones || []).filter(item => item.active).map(item => [item.serial, item]));
     const dji = detail.dji_drones || [];
-    const active = detail.sources.filter(item => item.active);
     const activeDji = dji.filter(item => item.active);
+    // Verknüpfte Livebilder erscheinen nur einmal, bei ihrer DJI-Drohne.
+    const linked = new Set(activeDji.map(item => item.source_id).filter(Boolean));
+    const allActive = detail.sources.filter(item => item.active);
+    const active = allActive.filter(item => !linked.has(item.source_id));
     const earlier = [...detail.sources, ...dji].filter(item => !item.active);
     const available = detail.available_sources || [];
     const availableDji = cloud?.available || [];
@@ -503,7 +536,7 @@ function renderIncidentSources(detail) {
         <section class="bos-card incident-section">
             <div class="org-block-header">
                 <h3>Drohnen im Einsatz</h3>
-                ${active.length ? `<button class="bos-button bos-button-small" type="button" onclick="showPage('streams')">Livebilder</button>` : ""}
+                ${allActive.length ? `<button class="bos-button bos-button-small" type="button" onclick="showPage('streams')">Livebilder</button>` : ""}
             </div>
             ${active.length || activeDji.length ? `<ul class="org-memberships">
                 ${active.map(item => `
@@ -517,7 +550,9 @@ function renderIncidentSources(detail) {
                     <li>
                         <span><strong>${escapeHTML(item.name)}</strong>
                             <small class="is-muted">DJI Cloud${item.model ? ` · ${escapeHTML(item.model)}` : ""} · ${since(item)}
-                                · ${cloudState.get(item.serial)?.state?.online ? "sendet" : "derzeit keine Daten"}</small></span>
+                                · ${cloudState.get(item.serial)?.state?.online ? "sendet" : "derzeit keine Daten"}
+                                ${incidentLiveText(cloudState.get(item.serial))}</small></span>
+                        ${incidentLiveButton(cloudState.get(item.serial))}
                         ${cloudState.get(item.serial)?.can_release ? `<button class="bos-button bos-button-small" type="button"
                             data-serial="${escapeHTML(item.serial)}"
                             onclick="setIncidentDrone(this.dataset.serial, false)">Aus Einsatz nehmen</button>` : ""}
@@ -535,7 +570,7 @@ function renderIncidentSources(detail) {
                     </select>
                     <button class="bos-button bos-button-small" type="button" onclick="addIncidentSource()">Zuordnen</button>
                 </div>` : ""}
-            ${active.length ? `<p class="incident-hint">Alle beteiligten Wehren sehen die Livebilder dieser
+            ${allActive.length ? `<p class="incident-hint">Alle beteiligten Wehren sehen die Livebilder dieser
                 Drohnen, solange der Einsatz läuft.</p>` : ""}
             ${activeDji.length ? `<p class="incident-hint">Die Daten der DJI-Drohnen werden mit dem Einsatz
                 aufgezeichnet.</p>` : ""}

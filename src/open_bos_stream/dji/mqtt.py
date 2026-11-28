@@ -37,6 +37,11 @@ class BrokerClient:
         self.client.disconnect()
         self.client.loop_stop()
 
+    def publish(self, topic: str, payload: str) -> bool:
+        if not self.connected:
+            return False
+        return self.client.publish(topic, payload).rc == mqtt.MQTT_ERR_SUCCESS
+
     def _connect(self, client, _userdata, _flags, reason, _properties) -> None:
         if reason.is_failure:
             logger.warning("MQTT-Broker lehnt die Anmeldung ab: %s", reason)

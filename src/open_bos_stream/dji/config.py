@@ -31,6 +31,8 @@ class DjiConfig:
     public_port: int = 8883
     # Gesetzt, wenn Caddy MQTT über WebSocket weiterreicht (Port 443).
     websocket_path: str = ""
+    # Eigenes Broker-Konto je Fernsteuerung (scripts/configure-dji.sh).
+    device_accounts: bool = False
     pilot_username: str = ""
     pilot_password: str = ""
     # Verbindung der Anwendung zum Broker auf demselben Server.
@@ -50,7 +52,7 @@ class DjiConfig:
         """DJI-Daten vorhanden: Fernsteuerungen können sich anmelden."""
 
         return bool(self.app_id and self.app_key and self.license
-                    and self.pilot_username and self.pilot_password)
+                    and (self.device_accounts or (self.pilot_username and self.pilot_password)))
 
     def public_address(self, request_host: str) -> str:
         return f"{self.public_scheme}://{self.public_host or request_host}:{self.public_port}"
@@ -97,7 +99,10 @@ def load_config(path: Path | None = None) -> DjiConfig:
         if data.get(name) in (None, ""):
             continue
         try:
-            values[name] = int(data[name]) if field.type == "int" else str(data[name]).strip()
+            if field.type == "bool":
+                values[name] = data[name] is True or str(data[name]).strip().lower() in ("true", "yes", "1")
+            else:
+                values[name] = int(data[name]) if field.type == "int" else str(data[name]).strip()
         except (TypeError, ValueError):
             logger.error("DJI-Konfiguration: ungültiger Wert für %s.", name)
     return DjiConfig(**values)

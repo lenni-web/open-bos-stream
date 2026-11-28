@@ -19,7 +19,14 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, insert, select, update
 
-from open_bos_stream.db.schema import dji_devices, drone_records, incident_drones, incidents
+from open_bos_stream.db.schema import (
+    dji_devices,
+    drone_records,
+    incident_drones,
+    incident_sources,
+    incidents,
+)
+from open_bos_stream.dji.live import RUNNING, LiveControl
 from open_bos_stream.dji.telemetry import extract, model_name, parse_topic
 from open_bos_stream.incidents.service import (
     IncidentAccessError,
@@ -69,6 +76,12 @@ class DroneService:
         self._persons: dict[int, dict[str, dict]] = {}
         self._seen: dict[str, datetime] = {}
         self._purged: datetime | None = None
+        self.live = LiveControl()
+        # Von der Anwendung gesetzt: Drohne (Quelle) zu einer ID, öffentlicher
+        # Servername für RTMP und Versand an den Broker.
+        self.source_lookup = lambda source_id: None
+        self.rtmp_host = lambda: ""
+        self.publish = lambda topic, payload: False
 
     @property
     def _engine(self):
@@ -106,11 +119,21 @@ class DroneService:
             if device is None or device["blocked"]:
                 return replies
             values = extract(data) if channel in ("osd", "state") else {}
+            if channel == "state" and device["kind"] == "controller":
+                self.live.note_capacity(serial, data)
+            if channel == "services_reply":
+                self._live_answer(message)
+            if device["kind"] == "aircraft":
+                previous = self._live.get(serial)
+                if previous and now - previous["at"] > timedelta(seconds=ONLINE_SECONDS):
+                    self.live.offline(serial)
             self._remember(serial, values, now)
             incident_id = self._incident_for(device)
             if incident_id is None and channel == "osd" and device["kind"] == "aircraft":
                 incident_id = self._auto_assign(device)
             self._record(incident_id, serial, topic, text, values, now)
+            if channel == "osd":
+                replies = replies + self._supervise(device, now)
         return replies
 
     def _replies(self, serial: str, channel: str, message: dict) -> list[tuple[str, str]]:
@@ -141,6 +164,7 @@ class DroneService:
         for device in self._all_devices():
             if device["gateway_serial"] == serial and device["serial"] not in present:
                 self._live.pop(device["serial"], None)
+                self.live.offline(device["serial"])
 
     def _upsert(self, serial: str, kind: str, data: dict, gateway: str | None, now: datetime) -> None:
         values = {"kind": kind, "last_seen": stamp(now)}
@@ -301,6 +325,20 @@ class DroneService:
             incident["id"], f"Drohnendaten von „{name}“ werden aufgezeichnet",
             actor=actor, kind="source",
         )
+        self._add_source(incident["id"], device)
+
+    def _add_source(self, incident_id: int, device: dict) -> None:
+        """Verknüpftes Livebild dem Einsatz zuordnen (damit läuft die Aufnahme)."""
+
+        source = self.source_lookup(device["source_id"]) if device["source_id"] else None
+        if source is None or source.id in self.incidents.active_source_ids(incident_id):
+            return
+        with self._engine.begin() as connection:
+            connection.execute(insert(incident_sources).values(
+                incident_id=incident_id, source_id=source.id,
+                source_name=source.name, added_at=iso(local_now()),
+            ))
+        self.incidents.record(incident_id, f"Livebild „{source.name}“ im Einsatz", kind="source")
 
     def assign(self, user: dict, incident_id: int, serial: str) -> None:
         incident = self.incidents.require(user, incident_id, edit=True)
@@ -349,6 +387,19 @@ class DroneService:
                     .where(incident_drones.c.id == row.id)
                     .values(removed_at=iso(local_now()))
                 )
+                device = connection.execute(
+                    select(dji_devices.c.source_id).where(dji_devices.c.serial == serial)
+                ).first()
+                if device and device.source_id:
+                    connection.execute(
+                        update(incident_sources)
+                        .where(
+                            incident_sources.c.incident_id == incident_id,
+                            incident_sources.c.source_id == device.source_id,
+                            incident_sources.c.removed_at.is_(None),
+                        )
+                        .values(removed_at=iso(local_now()))
+                    )
         self.incidents.record(
             incident_id, f"Aufzeichnung der Drohnendaten von „{row.name}“ beendet",
             actor=user.get("display_name") or user["username"], kind="source",
@@ -406,7 +457,12 @@ class DroneService:
         now = self.clock()
         with self._lock:
             return [
-                device | {"state": self._state(device["serial"], now), "can_manage": self.can_manage(user, device)}
+                device | {
+                    "state": self._state(device["serial"], now),
+                    "can_manage": self.can_manage(user, device),
+                    "can_operate": self.can_operate(user, device),
+                    "live": self.live.view(device["serial"], now),
+                }
                 for device in self._all_devices() if self.can_see(user, device)
             ]
 
@@ -428,6 +484,9 @@ class DroneService:
             if not _sees_all(user) and organization_id not in set(user.get("org_admin") or []):
                 raise IncidentAccessError("Zuordnen geht nur zu selbst verwalteten Wehren.")
             values["organization_id"] = organization_id
+            if organization_id != device["organization_id"]:
+                # Livebild und Drohne müssen derselben Wehr gehören.
+                values.update(source_id=None, autostart=False)
         if changes.get("blocked") is not None:
             values["blocked"] = bool(changes["blocked"])
         if not values:
@@ -461,6 +520,186 @@ class DroneService:
             user.get("display_name") or user["username"], "DJI-Gerät entfernt",
             f"{device['name'] or device['model']} ({serial})", device["organization_id"],
         )
+
+    # -----------------------------------------------------
+    # Livebild
+    # -----------------------------------------------------
+
+    @staticmethod
+    def can_operate(user: dict | None, device: dict) -> bool:
+        if not user or user.get("role") == "guest":
+            return False
+        if _sees_all(user):
+            return user.get("role") != "viewer"
+        return device["organization_id"] in set(user.get("org_operate") or [])
+
+    def _operable(self, user: dict, serial: str) -> dict:
+        device = self.device(serial)
+        if device is None or device["kind"] != "aircraft" or not self.can_see(user, device):
+            raise LookupError("Drohne nicht gefunden.")
+        if not self.can_operate(user, device):
+            raise IncidentAccessError("Das Livebild bedient das Drohnenteam der Wehr dieser Drohne.")
+        return device
+
+    def set_live(self, user: dict, serial: str, **changes) -> None:
+        """Livebild verknüpfen (``source_id``) und Autostart schalten."""
+
+        device = self.device(serial)
+        if device is None or device["kind"] != "aircraft" or not self.can_see(user, device):
+            raise LookupError("Drohne nicht gefunden.")
+        values = {}
+        source_id = device["source_id"]
+        if "source_id" in changes and changes["source_id"] != device["source_id"]:
+            if not self.can_manage(user, device):
+                raise IncidentAccessError("Das Livebild verknüpfen Admins der Wehr.")
+            source_id = changes["source_id"] or None
+            if source_id:
+                source = self.source_lookup(source_id)
+                if source is None or source.type != "rtmp":
+                    raise IncidentError("Verknüpfen lassen sich nur Drohnen mit RTMP-Empfang.")
+                if not device["organization_id"] or source.organization_id != device["organization_id"]:
+                    raise IncidentError("Livebild und DJI-Drohne müssen derselben Wehr gehören.")
+                if any(item["source_id"] == source_id and item["serial"] != serial
+                       for item in self._all_devices()):
+                    raise IncidentError("Dieses Livebild ist bereits mit einer anderen Drohne verknüpft.")
+            values["source_id"] = source_id
+            if not source_id:
+                values["autostart"] = False
+        if changes.get("autostart") is not None:
+            if not (self.can_operate(user, device) or self.can_manage(user, device)):
+                raise IncidentAccessError("Den Autostart schaltet das Drohnenteam der Wehr.")
+            if changes["autostart"] and not source_id:
+                raise IncidentError("Bitte zuerst ein Livebild verknüpfen.")
+            values["autostart"] = bool(changes["autostart"])
+        if not values:
+            return
+        with self._lock:
+            with self._engine.begin() as connection:
+                connection.execute(update(dji_devices).where(dji_devices.c.serial == serial).values(**values))
+            # Einschalten hebt ein früheres Stoppen von Hand auf.
+            if values.get("autostart") and serial in self.live.streams:
+                self.live.streams[serial]["hold"] = None
+            if values.get("source_id"):
+                with self._engine.connect() as connection:
+                    active = self._active(connection, [serial])
+                if active:
+                    self._add_source(active[-1].incident_id, self.device(serial))
+        self.org.audit(
+            user.get("display_name") or user["username"], "DJI-Livebild geändert",
+            f"{device['name'] or device['model']} ({serial})", device["organization_id"],
+        )
+
+    def start_live(self, user: dict, serial: str) -> None:
+        device = self._operable(user, serial)
+        source = self.source_lookup(device["source_id"]) if device["source_id"] else None
+        if source is None or not source.enabled:
+            raise IncidentError("Bitte zuerst ein aktives Livebild verknüpfen.")
+        with self._lock:
+            now = self.clock()
+            if not self._state(serial, now)["online"]:
+                raise IncidentError("Die Drohne sendet gerade nicht.")
+            with self._engine.connect() as connection:
+                active = self._active(connection, [serial])
+            incident_id = active[-1].incident_id if active else None
+            command = self.live.start(device, source, self.rtmp_host(), incident_id=incident_id, now=now)
+            if not self.publish(*command):
+                self.live.streams.pop(serial, None)
+                raise IncidentError("Der Nachrichtendienst ist nicht erreichbar.")
+        if incident_id:
+            self.incidents.record(
+                incident_id, f"Livebild von „{device['name'] or device['model']}“ gestartet",
+                actor=user.get("display_name") or user["username"], kind="source",
+            )
+
+    def stop_live(self, user: dict, serial: str) -> None:
+        device = self._operable(user, serial)
+        with self._lock:
+            with self._engine.connect() as connection:
+                active = self._active(connection, [serial])
+            command = self.live.stop(device, now=self.clock(), hold=active[-1].incident_id if active else None)
+            if command is None or not self.publish(*command):
+                raise IncidentError("Der Nachrichtendienst ist nicht erreichbar.")
+
+    def _live_answer(self, message: dict) -> None:
+        answered = self.live.reply(message)
+        if not answered:
+            return
+        serial, stream = answered
+        if stream["status"] == "error" and stream["incident_id"]:
+            device = self.device(serial)
+            self.incidents.record(
+                stream["incident_id"],
+                f"Livebild von „{device['name'] or device['model']}“ nicht gestartet: {stream['message']}",
+                kind="source",
+            )
+
+    def _supervise(self, device: dict, now: datetime) -> list[tuple[str, str]]:
+        """Autostart im Einsatz und Stoppen nach dem Herausnehmen."""
+
+        if device["kind"] == "controller":
+            targets = [
+                item for item in self._all_devices()
+                if item["gateway_serial"] == device["serial"] and item["kind"] == "aircraft"
+            ]
+        else:
+            targets = [self.device(device["serial"])]
+        commands = []
+        for target in targets:
+            serial = target["serial"]
+            with self._engine.connect() as connection:
+                active = self._active(connection, [serial])
+            incident_id = active[-1].incident_id if active else None
+            stream = self.live.streams.get(serial)
+            if stream and stream["status"] in RUNNING and stream["incident_id"] not in (None, incident_id):
+                command = self.live.stop(target, now=now)
+                if command:
+                    commands.append(command)
+                continue
+            if not (device["kind"] == "aircraft" and target["autostart"] and incident_id):
+                continue
+            source = self.source_lookup(target["source_id"]) if target["source_id"] else None
+            if source is None or not source.enabled:
+                continue
+            if not self.live.wants_autostart(serial, incident_id, now):
+                continue
+            try:
+                commands.append(self.live.start(
+                    target, source, self.rtmp_host(), incident_id=incident_id, now=now))
+            except IncidentError as exc:
+                logger.info("Autostart des Livebilds von %s: %s", serial, exc)
+        return commands
+
+    # -----------------------------------------------------
+    # Konten der Fernsteuerungen
+    # -----------------------------------------------------
+
+    def register_controller(self, user: dict, serial: str) -> None:
+        """Darf dieses Konto den Broker-Zugang dieser Fernsteuerung erhalten?
+
+        Der Zugang hängt an der Seriennummer, nicht am Benutzer. Ist die
+        Fernsteuerung einer Wehr zugeordnet, melden nur deren Drohnenteams
+        sie an.
+        """
+
+        with self._lock:
+            device = self.device(serial)
+            if device is None:
+                self._upsert(serial, "controller", {}, None, self.clock())
+                device = self.device(serial)
+            if device["kind"] != "controller":
+                raise IncidentError("Diese Seriennummer gehört zu einer Drohne.")
+            if device["blocked"]:
+                raise IncidentAccessError("Diese Fernsteuerung ist gesperrt.")
+            operate = set(user.get("org_operate") or [])
+            if device["organization_id"]:
+                if not (_sees_all(user) or device["organization_id"] in operate):
+                    raise IncidentAccessError("Diese Fernsteuerung gehört zu einer anderen Wehr.")
+            elif not _sees_all(user) and len(operate) == 1:
+                with self._engine.begin() as connection:
+                    connection.execute(
+                        update(dji_devices).where(dji_devices.c.serial == serial)
+                        .values(organization_id=next(iter(operate)))
+                    )
 
     # -----------------------------------------------------
     # Standorte von Personen (nur im Speicher, ohne Spur)
@@ -516,6 +755,7 @@ class DroneService:
             result.append(entry | {
                 "name": (device or {}).get("name") or entry["name"],
                 "model": (device or {}).get("model", ""),
+                "source_id": (device or {}).get("source_id"),
             })
         return result
 

@@ -307,5 +307,127 @@ def test_viewers_see_only_their_own_drones_without_secrets(api, monkeypatch) -> 
     assert DRONE not in [item["serial"] for item in api.get("/api/dji/devices").json()["devices"]]
 
 
+def linked(setup, service, source_org="b", **changes):  # noqa: F811
+    from tests.test_organizations import source
+
+    topology(service)
+    claim(setup, service)
+    video = source("v1", setup.ids[source_org])
+    service.source_lookup = lambda source_id: video if source_id == "v1" else None
+    service.rtmp_host = lambda: "beispiel.de"
+    sent: list = []
+    service.publish = lambda topic, payload: sent.append((topic, json.loads(payload))) or True
+    service.set_live(session(setup.auth, "kreis"), DRONE, source_id="v1", **changes)
+    return video, sent
+
+
+def reply(service, command: dict, result: int = 0) -> None:
+    service.handle(f"thing/product/{RC}/services_reply", json.dumps(
+        {"tid": command["tid"], "gateway": RC, "method": command["method"], "data": {"result": result}}))
+
+
+def test_live_start_stop_and_recording_source(setup) -> None:  # noqa: F811
+    service = DroneService(setup.incidents)
+    video, sent = linked(setup, service)
+    team = session(setup.auth, "b-team")
+    osd(service)
+    service.handle(f"thing/product/{RC}/state", json.dumps({"gateway": RC, "data": {"live_capacity": {
+        "device_list": [{"sn": DRONE, "camera_list": [
+            {"camera_index": "39-0-7", "video_list": [{"video_index": "normal-0"}]},
+            {"camera_index": "67-0-0", "video_list": [{"video_index": "zoom-0"}]},
+        ]}]}}}))
+
+    service.start_live(team, DRONE)
+    topic, command = sent[-1]
+    assert topic == f"thing/product/{RC}/services" and command["method"] == "live_start_push"
+    assert command["data"]["video_id"] == f"{DRONE}/67-0-0/zoom-0"
+    assert command["data"]["url"].startswith("rtmp://beispiel.de:1935/v1")
+    assert video.publish_token in command["data"]["url"]
+    reply(service, command)
+    assert service.devices(team)[0]["live"]["status"] == "live"
+    # Die Empfangsadresse wird nirgends aufgezeichnet.
+    with service.org.db.engine.connect() as connection:
+        stored = " ".join(connection.execute(select(drone_records.c.payload)).scalars())
+    assert video.publish_token not in stored
+
+    service.stop_live(team, DRONE)
+    assert sent[-1][1]["method"] == "live_stop_push"
+    with pytest.raises(IncidentAccessError):
+        service.start_live(session(setup.auth, "b-zuschauer"), DRONE)
+
+    incident = create(setup, alarm_at=None)
+    service.assign(team, incident["id"], DRONE)
+    assert setup.incidents.active_source_ids(incident["id"]) == ["v1"]
+    assert setup.incidents.recording_source_ids() == {"v1"}
+    service.release(team, incident["id"], DRONE)
+    assert setup.incidents.active_source_ids(incident["id"]) == []
+
+
+def test_autostart_only_when_switched_on_and_in_incident(setup) -> None:  # noqa: F811
+    clock = Clock()
+    service = DroneService(setup.incidents, clock)
+    _, sent = linked(setup, service)
+    team = session(setup.auth, "b-team")
+    incident = create(setup, alarm_at=None)
+    assert not [item for item in osd(service) if item[0].endswith("/services")]  # Autostart aus
+
+    service.set_live(team, DRONE, autostart=True)
+    commands = [json.loads(payload) for topic, payload in osd(service) if topic.endswith("/services")]
+    assert [item["method"] for item in commands] == ["live_start_push"]
+    assert commands[0]["data"]["video_id"] == f"{DRONE}/67-0-0/normal-0"
+    assert not [item for item in osd(service) if item[0].endswith("/services")]  # läuft schon an
+    reply(service, commands[0])
+
+    # Von Hand gestoppt: in diesem Einsatz nicht erneut.
+    service.stop_live(team, DRONE)
+    clock.tick(seconds=90)
+    assert not [item for item in osd(service) if item[0].endswith("/services")]
+
+    service.set_live(team, DRONE, autostart=True)
+    clock.tick(seconds=90)
+    started = [json.loads(payload) for topic, payload in osd(service) if topic.endswith("/services")]
+    reply(service, started[0])
+    service.release(team, incident["id"], DRONE)
+    stopped = [json.loads(payload) for topic, payload in osd(service) if topic.endswith("/services")]
+    assert [item["method"] for item in stopped] == ["live_stop_push"]
+
+
+def test_live_link_and_controller_account_rules(setup) -> None:  # noqa: F811
+    service = DroneService(setup.incidents)
+    with pytest.raises(IncidentError, match="derselben Wehr"):
+        linked(setup, service, source_org="a")
+    with pytest.raises(IncidentError, match="zuerst ein Livebild"):
+        service.set_live(session(setup.auth, "b-team"), DRONE, autostart=True)
+
+    team = session(setup.auth, "b-team")
+    service.register_controller(team, "RC0000001")
+    assert service.device("RC0000001")["organization_id"] == setup.ids["b"]
+    with pytest.raises(IncidentAccessError):
+        service.register_controller(session(setup.auth, "a-admin"), "RC0000001")
+    service.update_device(session(setup.auth, "kreis"), "RC0000001", blocked=True)
+    with pytest.raises(IncidentAccessError):
+        service.register_controller(team, "RC0000001")
+
+
+def test_api_gives_each_controller_its_own_account(api, monkeypatch) -> None:  # noqa: F811
+    from open_bos_stream.api import dji as dji_api
+    from open_bos_stream.dji.config import DjiConfig
+
+    monkeypatch.setattr(dji_api, "load_config", lambda: DjiConfig(
+        app_id="1", app_key="k", license="l", device_accounts=True))
+    created: list = []
+    monkeypatch.setattr(dji_api.accounts, "create", lambda serial: created.append(serial) or "geheim")
+    api.login("b-team")
+    mqtt = api.get("/api/dji/pilot-config").json()["mqtt"]
+    assert mqtt["per_device"] and "password" not in mqtt
+    answer = api.post("/api/dji/pilot-account", json={"serial": "5YSZ0000000001"})
+    assert answer.json() == {"username": "5YSZ0000000001", "password": "geheim"}
+    for bad in ("openbos", "../etc", "kurz"):
+        assert api.post("/api/dji/pilot-account", json={"serial": bad}).status_code == 422
+    assert created == ["5YSZ0000000001"]
+    api.login("b-zuschauer")
+    assert api.post("/api/dji/pilot-account", json={"serial": "5YSZ0000000001"}).status_code == 403
+
+
 def session_of_kreis(service) -> dict:
     return {"username": "kreis", "role": "admin", "server_admin": True, "org_view": [], "org_admin": []}

@@ -8,9 +8,10 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from open_bos_stream.auth.guest_access import is_restricted
+from open_bos_stream.auth.guest_access import can_admin_source, is_restricted
 from open_bos_stream.auth.roles import ADMIN, OPERATOR, PUBLIC, VIEWER
 from open_bos_stream.core.container import auth_service, config, server_event_log
+from open_bos_stream.dji import accounts
 from open_bos_stream.dji.config import load_config, public_addresses
 from open_bos_stream.dji.mqtt import BrokerClient
 from open_bos_stream.dji.service import DroneService
@@ -30,6 +31,10 @@ def drone_service() -> DroneService:
     auth_service.ready()
     if _instance is None or _instance.incidents is not auth_service.incidents:
         _instance = DroneService(auth_service.incidents)
+        _instance.source_lookup = lambda source_id: next(
+            (item for item in config.sources if item.id == source_id), None)
+        _instance.rtmp_host = lambda: load_config().public_host
+        _instance.publish = lambda topic, payload: bool(_broker and _broker.publish(topic, payload))
     return _instance
 
 
@@ -97,6 +102,9 @@ async def pilot_config(request: Request):
     server_event_log.record(
         "info", "🛩️ Anmeldung einer DJI-Fernsteuerung gestartet", actor=user["username"],
     )
+    # Eigene Konten holt die Seite mit der Seriennummer (pilot-account).
+    per_device = getattr(dji, "device_accounts", False)
+    shared = {} if per_device else {"username": dji.pilot_username, "password": dji.pilot_password}
     return JSONResponse(
         {
             "app_id": dji.app_id,
@@ -107,12 +115,44 @@ async def pilot_config(request: Request):
             "workspace_name": user.get("display_name") or user["username"],
             "mqtt": {
                 "hosts": public_addresses(dji, request.url.hostname or ""),
-                "username": dji.pilot_username,
-                "password": dji.pilot_password,
+                "per_device": per_device,
+                **shared,
             },
         },
         headers={"Cache-Control": "no-store"},
     )
+
+
+class AccountRequest(BaseModel):
+    serial: str = Field(max_length=32)
+
+
+@router.post("/api/dji/pilot-account", dependencies=[OPERATOR])
+async def pilot_account(payload: AccountRequest, request: Request):
+    """Broker-Konto dieser Fernsteuerung; jede Anmeldung erneuert das Passwort."""
+
+    user = _user(request)
+    serial = payload.serial.strip()
+    if not getattr(load_config(), "device_accounts", False) or not accounts.SERIAL.match(serial):
+        raise HTTPException(status_code=422, detail="Für diese Fernsteuerung gibt es kein eigenes Konto.")
+    await _call(drone_service().register_controller, user, serial)
+    try:
+        password = await run_in_threadpool(accounts.create, serial)
+    except accounts.AccountError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return JSONResponse(
+        {"username": serial, "password": password}, headers={"Cache-Control": "no-store"},
+    )
+
+
+async def _drop_account(serial: str) -> None:
+    """Zugang einer gesperrten oder entfernten Fernsteuerung löschen."""
+
+    if getattr(load_config(), "device_accounts", False) and accounts.SERIAL.match(serial):
+        try:
+            await run_in_threadpool(accounts.remove, serial)
+        except accounts.AccountError:
+            pass  # Bereits protokolliert; die Anwendung ignoriert das Gerät.
 
 
 # ----------------------------------------------------------------------
@@ -190,6 +230,12 @@ async def _devices(user: dict) -> dict:
             for item in organizations if unrestricted or item["id"] in managed
         ],
         "organization_names": {item["id"]: item["short_name"] or item["name"] for item in organizations},
+        # Verknüpfbare Livebilder (ohne Adressen und Schlüssel).
+        "sources": [
+            {"id": item.id, "name": item.name, "organization_id": item.organization_id}
+            for item in config.sources
+            if item.type == "rtmp" and can_admin_source(user, item)
+        ],
         "configured": dji.licensed,
         "broker_connected": bool(_broker and _broker.connected),
     }
@@ -204,6 +250,8 @@ async def list_devices(request: Request) -> dict:
 async def update_device(serial: str, payload: DeviceUpdate, request: Request) -> dict:
     user = _user(request)
     await _call(drone_service().update_device, user, serial, **payload.model_dump(exclude_unset=True))
+    if payload.blocked:
+        await _drop_account(serial)
     return await _devices(user)
 
 
@@ -211,6 +259,39 @@ async def update_device(serial: str, payload: DeviceUpdate, request: Request) ->
 async def delete_device(serial: str, request: Request) -> dict:
     user = _user(request)
     await _call(drone_service().delete_device, user, serial)
+    await _drop_account(serial)
+    return await _devices(user)
+
+
+class LiveSettings(BaseModel):
+    source_id: str | None = Field(default=None, max_length=64)
+    autostart: bool | None = None
+
+
+@router.put("/api/dji/devices/{serial}/live", dependencies=[VIEWER])
+async def live_settings(serial: str, payload: LiveSettings, request: Request) -> dict:
+    user = _user(request)
+    changes = payload.model_dump(exclude_unset=True)
+    # Nur selbst verwaltete Drohnen lassen sich verknüpfen.
+    if changes.get("source_id"):
+        source = next((item for item in config.sources if item.id == changes["source_id"]), None)
+        if source is None or not can_admin_source(user, source):
+            raise HTTPException(status_code=403, detail="Diese Drohne dürfen Sie nicht verknüpfen.")
+    await _call(drone_service().set_live, user, serial, **changes)
+    return await _devices(user)
+
+
+@router.post("/api/dji/devices/{serial}/live/start", dependencies=[VIEWER])
+async def start_live(serial: str, request: Request) -> dict:
+    user = _user(request)
+    await _call(drone_service().start_live, user, serial)
+    return await _devices(user)
+
+
+@router.post("/api/dji/devices/{serial}/live/stop", dependencies=[VIEWER])
+async def stop_live(serial: str, request: Request) -> dict:
+    user = _user(request)
+    await _call(drone_service().stop_live, user, serial)
     return await _devices(user)
 
 
@@ -248,6 +329,10 @@ def _incident_drones(user: dict, incident_id: int) -> dict:
     for entry in assignments:
         entry["state"] = (live.get(entry["serial"]) or {}).get("state") or {"online": False}
         entry["can_release"] = service.can_release(user, incident, entry["serial"])
+        device = live.get(entry["serial"]) or {}
+        entry["source_id"] = device.get("source_id")
+        entry["live"] = device.get("live") or {"status": "stopped", "message": ""}
+        entry["can_operate"] = bool(device.get("can_operate"))
     available = []
     if can_edit and incident["status"] == "running":
         active = {entry["serial"] for entry in assignments if entry["active"]}

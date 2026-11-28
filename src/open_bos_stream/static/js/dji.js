@@ -107,6 +107,7 @@ function renderDjiDevices() {
                     ${escapeHTML(item.model)} · ${escapeHTML(item.serial)}
                     ${item.blocked ? " · gesperrt" : ""}</small>
                 ${item.kind === "aircraft" ? droneHistoryHTML("devices", item.serial) : ""}
+                ${item.kind === "aircraft" ? djiLiveHTML(item, data.sources ?? []) : ""}
                 ${item.can_manage ? `<form class="dji-device-form" onsubmit="saveDjiDevice(event)">
                     <input class="bos-input" name="name" maxlength="80" value="${escapeHTML(item.name)}"
                         placeholder="Rufname" aria-label="Rufname">
@@ -120,6 +121,60 @@ function renderDjiDevices() {
                 </form>` : ""}
             </li>`).join("")}</ul>`
             : '<p class="incident-empty">Noch kein Gerät. Neue Geräte erscheinen nach dem ersten Verbinden.</p>'}`;
+}
+
+const DJI_LIVE_TEXT = {starting: "wird gestartet …", live: "läuft", error: "Fehler", stopped: "aus"};
+
+// Livebild verknüpfen, Autostart schalten, von Hand starten und stoppen.
+function djiLiveHTML(item, sources) {
+    if (!item.organization_id) {
+        return "";
+    }
+    const linked = sources.find(source => source.id === item.source_id);
+    const mayStream = item.can_operate || item.can_manage;
+    const choices = sources.filter(source => source.organization_id === item.organization_id);
+    const state = item.live?.status ?? "stopped";
+    return `
+        <div class="dji-live">
+            ${item.can_manage ? `<label class="dji-live-source">Livebild
+                <select class="bos-input" onchange="setDjiLive(this, {source_id: this.value || null})">
+                    <option value="">– nicht verknüpft –</option>
+                    ${choices.map(source => `<option value="${escapeHTML(source.id)}"
+                        ${source.id === item.source_id ? "selected" : ""}>${escapeHTML(source.name)}</option>`).join("")}
+                </select></label>`
+                : `<small class="is-muted">Livebild: ${item.source_id
+                    ? escapeHTML(linked?.name ?? "verknüpft") : "nicht verknüpft"}</small>`}
+            ${item.source_id && mayStream ? `
+                <label class="switch-row">
+                    <input type="checkbox" ${item.autostart ? "checked" : ""}
+                        onchange="setDjiLive(this, {autostart: this.checked})">
+                    <span><strong>Autostart</strong><small>Livebild startet von selbst, solange die Drohne
+                        in einem Einsatz ist und sendet (Datenvolumen beachten).</small></span>
+                </label>` : ""}
+            ${item.source_id && item.can_operate ? `
+                <div class="dji-device-form">
+                    <button class="bos-button bos-button-small" type="button"
+                        onclick="switchDjiLive(this, ${state === "live" || state === "starting" ? "false" : "true"})">
+                        Livebild ${state === "live" || state === "starting" ? "stoppen" : "starten"}</button>
+                    <small class="is-muted">${DJI_LIVE_TEXT[state] ?? ""}${item.live?.message
+                        ? ` · ${escapeHTML(item.live.message)}` : ""}</small>
+                </div>` : ""}
+        </div>`;
+}
+
+function setDjiLive(element, body) {
+    const url = `${djiDeviceUrl(element)}/live`;
+    djiDeviceRequest(() => api.request(url, {
+        method: "PUT",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(body),
+    }), "Gespeichert.");
+}
+
+function switchDjiLive(button, start) {
+    const url = `${djiDeviceUrl(button)}/live/${start ? "start" : "stop"}`;
+    djiDeviceRequest(() => api.request(url, {method: "POST"}),
+        start ? "Startbefehl gesendet." : "Livebild gestoppt.");
 }
 
 async function djiDeviceRequest(request, message = "") {

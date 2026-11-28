@@ -1,0 +1,43 @@
+#!/bin/bash
+
+# Broker-Konto einer DJI-Fernsteuerung anlegen oder entfernen (läuft als root).
+# Benutzername ist die Seriennummer, das Passwort kommt über die Eingabe.
+#
+#   dji-account add SERIENNUMMER     (Passwort auf der Standardeingabe)
+#   dji-account remove SERIENNUMMER
+
+set -euo pipefail
+
+PASSWORD_FILE="/etc/mosquitto/open-bos.passwd"
+
+action="${1:-}"
+serial="${2:-}"
+
+# Nur Großbuchstaben und Ziffern: "openbos" lässt sich so nie überschreiben.
+LC_ALL=C
+[[ "${serial}" =~ ^[A-Z0-9]{8,32}$ ]] || { echo "Ungültige Seriennummer." >&2; exit 2; }
+[[ "${action}" == "add" || "${action}" == "remove" ]] || exit 2
+[ -f "${PASSWORD_FILE}" ] || { echo "Broker ist nicht eingerichtet." >&2; exit 3; }
+
+umask 077
+exec 9>/run/open-bos-dji-account.lock
+flock 9
+
+entry="$(mktemp)"
+updated="$(mktemp)"
+trap 'rm -f "${entry}" "${updated}"' EXIT
+
+awk -F: -v user="${serial}" '$1 != user' "${PASSWORD_FILE}" > "${updated}"
+
+if [ "${action}" = "add" ]; then
+    IFS= read -r password
+    [[ "${password}" =~ ^[A-Za-z0-9_-]{16,64}$ ]] || { echo "Ungültiges Passwort." >&2; exit 2; }
+    printf '%s:%s\n' "${serial}" "${password}" > "${entry}"
+    mosquitto_passwd -U "${entry}"
+    cat "${entry}" >> "${updated}"
+fi
+
+install -o mosquitto -g mosquitto -m 0600 "${updated}" "${PASSWORD_FILE}"
+# Liest die Passwortdatei neu; bestehende Verbindungen bleiben.
+systemctl kill --signal=HUP mosquitto.service
+sleep 1

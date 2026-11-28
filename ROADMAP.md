@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.27.0** (2026-11-28): Livebild der DJI-Drohne verknüpfen, starten und
+  stoppen, Autostart je Drohne, eigenes Broker-Konto je Fernsteuerung
 - **0.26.17** (2026-11-28): DJI-Drohnen erscheinen unter „Drohnen im
   Einsatz“ und im Bericht; Verbindungstest mit der Mavic 3T bestanden
 - **0.26.16** (2026-11-28): DJI-Anmeldeseite wartet länger auf die
@@ -280,13 +282,17 @@ Schwerpunkt bleiben Drohnen und Drohneneinsätze. Geplante Reihenfolge:
 8. **0.26** DJI Cloud API (Pilot 2, Enterprise-Drohnen): Anbindung,
    Live-Telemetrie auf der Karte, Aufzeichnung je Einsatz ✔; Verbindung
    mit der Mavic-3T-Fernsteuerung bestätigt ✔
-9. **0.27** Lagebild auf der Fernsteuerung:
-   - 0.27.0: Quadranten mit Status auf der Karte in Pilot 2
-   - 0.27.1: andere Drohnen und freiwillig geteilte Standorte in Pilot 2
-10. **0.28** Quadranten abfliegen: Quadrant als Flugroute in Pilot 2 wählen,
+9. **0.27** Livebild über die Cloud-Anbindung:
+   - 0.27.0: DJI-Drohne und Livebild verknüpfen, von Open BOS aus starten
+     und stoppen, Aufnahme im Einsatz
+   - 0.27.1: automatisch starten, Linse (z. B. Wärmebild) und Qualität wählen
+10. **0.28** Lagebild auf der Fernsteuerung:
+    - 0.28.0: Quadranten mit Status auf der Karte in Pilot 2
+    - 0.28.1: andere Drohnen und freiwillig geteilte Standorte in Pilot 2
+11. **0.29** Quadranten abfliegen: Quadrant als Flugroute in Pilot 2 wählen,
     Start immer durch den Fernpiloten; danach in Pilot 2 gezeichnete
-    Elemente übernehmen und Livebild der DJI-Drohne zuordnen
-11. **1.0** Umbenennung in „Open BOS“ mit Migrationsskript, Dokumenten-Modul
+    Elemente übernehmen
+12. **1.0** Umbenennung in „Open BOS“ mit Migrationsskript, Dokumenten-Modul
     (Ablage je Organisation seit 0.26.9 vorhanden; weiterer Ausbau offen)
 
 ---

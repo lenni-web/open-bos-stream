@@ -3,7 +3,7 @@
 # Richtet den MQTT-Broker (Mosquitto) für die DJI Cloud API ein.
 #
 #   ./scripts/configure-dji.sh                 einrichten bzw. aktualisieren
-#   ./scripts/configure-dji.sh --new-password  Zugang der Fernsteuerungen wechseln
+#   ./scripts/configure-dji.sh --new-password  alle Fernsteuerungs-Konten verwerfen
 #   ./scripts/configure-dji.sh --disable       Anbindung abschalten
 #
 # Voraussetzung: Server-Profil mit HTTPS (Caddy) und aktueller Stand unter
@@ -18,6 +18,8 @@ PASSWORD_FILE="/etc/mosquitto/open-bos.passwd"
 ACL_FILE="/etc/mosquitto/open-bos.acl"
 CERT_DIR="/etc/mosquitto/open-bos-certs"
 CERT_HELPER="/usr/local/libexec/open-bos-stream/dji-certificate"
+ACCOUNT_HELPER="/usr/local/libexec/open-bos-stream/dji-account"
+SUDOERS_FILE="/etc/sudoers.d/open-bos-dji"
 DJI_CONFIG="${TARGET_DIR}/config/dji.yaml"
 
 NEW_PASSWORD=false
@@ -31,7 +33,7 @@ esac
 
 if [ "${DISABLE}" = true ]; then
     sudo systemctl disable --now open-bos-dji-certificate.path mosquitto.service || true
-    sudo rm -f "${BROKER_CONF}"
+    sudo rm -f "${BROKER_CONF}" "${SUDOERS_FILE}" "${ACCOUNT_HELPER}"
     echo "Broker abgeschaltet. ${DJI_CONFIG} bleibt erhalten."
     sudo systemctl restart "${SERVICE_NAME}"
     exit 0
@@ -97,12 +99,13 @@ WantedBy=multi-user.target
 UNIT
 sudo install -m 0644 "${unit_tmp}" /etc/systemd/system/open-bos-dji-certificate.path
 
-# Zugänge in dji.yaml erzeugen bzw. beibehalten; DJI-Daten bleiben unberührt.
-# Die Ausgabe sind die Zeilen der Broker-Passwortdatei (noch im Klartext).
+# Zugang der Anwendung in dji.yaml erzeugen bzw. beibehalten; DJI-Daten
+# bleiben unberührt. Fernsteuerungen erhalten je ein eigenes Konto, sobald sie
+# sich über /dji anmelden. Die Ausgabe ist die Passwortzeile der Anwendung.
 sudo install -d -m 0755 "$(dirname "${DJI_CONFIG}")"
 passwords_tmp="$(mktemp)"
 trap 'rm -f "${helper_tmp}" "${unit_tmp}" "${passwords_tmp}"' EXIT
-sudo "${VENV_DIR}/bin/python" - "${DJI_CONFIG}" "${DOMAIN}" "${NEW_PASSWORD}" > "${passwords_tmp}" <<'PYTHON'
+sudo "${VENV_DIR}/bin/python" - "${DJI_CONFIG}" "${DOMAIN}" > "${passwords_tmp}" <<'PYTHON'
 import os
 import secrets
 import sys
@@ -110,7 +113,7 @@ from pathlib import Path
 
 import yaml
 
-path, domain, new_password = Path(sys.argv[1]), sys.argv[2], sys.argv[3] == "true"
+path, domain = Path(sys.argv[1]), sys.argv[2]
 data = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
 for key in ("app_id", "app_key", "license"):
     data.setdefault(key, "")
@@ -118,50 +121,60 @@ data.setdefault("platform_name", "Open BOS Drohnen")
 data["public_host"] = data.get("public_host") or domain
 # MQTT über WebSocket hinter Caddy (wss://<domain>:443/mqtt).
 data["websocket_path"] = "/mqtt"
+data["device_accounts"] = True
+# Der früher gemeinsame Zugang aller Fernsteuerungen entfällt.
+data.pop("pilot_username", None)
+data.pop("pilot_password", None)
 data["server_username"] = "openbos"
-data["pilot_username"] = "pilot"
 if not data.get("server_password"):
     data["server_password"] = secrets.token_urlsafe(24)
-if new_password or not data.get("pilot_password"):
-    data["pilot_password"] = secrets.token_urlsafe(18)
 descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 with os.fdopen(descriptor, "w", encoding="utf-8") as file:
     yaml.safe_dump(data, file, allow_unicode=True, sort_keys=False)
 print(f"openbos:{data['server_password']}")
-print(f"pilot:{data['pilot_password']}")
 PYTHON
 sudo chown "${SERVICE_ACCOUNT}" "${DJI_CONFIG}"
 sudo chmod 0600 "${DJI_CONFIG}"
 
-sudo install -o root -g mosquitto -m 0640 "${passwords_tmp}" "${PASSWORD_FILE}"
-sudo mosquitto_passwd -U "${PASSWORD_FILE}"
-sudo chown mosquitto:mosquitto "${PASSWORD_FILE}"
-sudo chmod 0600 "${PASSWORD_FILE}"
+sudo mosquitto_passwd -U "${passwords_tmp}"
+# Konten der Fernsteuerungen behalten (außer bei --new-password).
+if [ "${NEW_PASSWORD}" = false ] && sudo test -f "${PASSWORD_FILE}"; then
+    sudo awk -F: '$1 != "openbos" && $1 != "pilot"' "${PASSWORD_FILE}" |
+        sudo tee -a "${passwords_tmp}" >/dev/null
+fi
+sudo install -o mosquitto -g mosquitto -m 0600 "${passwords_tmp}" "${PASSWORD_FILE}"
+
+# Die Anwendung darf genau dieses Hilfsprogramm als root ausführen.
+sudo install -o root -g root -m 0755 "${SCRIPT_DIR}/open-bos-dji-account" "${ACCOUNT_HELPER}"
+printf '%s ALL=(root) NOPASSWD: %s\n' "${SERVICE_ACCOUNT}" "${ACCOUNT_HELPER}" > "${unit_tmp}"
+sudo visudo -cf "${unit_tmp}" >/dev/null || fail "sudoers-Eintrag ungültig."
+sudo install -o root -g root -m 0440 "${unit_tmp}" "${SUDOERS_FILE}"
 
 cat > "${unit_tmp}" <<'ACL'
-# Open BOS: Anwendung liest alles und antwortet.
+# Open BOS: Anwendung liest alles und sendet Befehle.
 user openbos
 topic readwrite thing/#
 topic readwrite sys/#
 
-# Fernsteuerungen: eigene Daten senden, Antworten empfangen.
-user pilot
-topic write thing/product/+/osd
-topic write thing/product/+/state
-topic write thing/product/+/status
-topic write thing/product/+/events
-topic write thing/product/+/requests
-topic write thing/product/+/services_reply
-topic write thing/product/+/property/set_reply
-topic write thing/product/+/drc/up
-topic write sys/product/+/status
-topic read sys/product/+/status_reply
-topic read thing/product/+/status_reply
-topic read thing/product/+/events_reply
-topic read thing/product/+/requests_reply
-topic read thing/product/+/services
-topic read thing/product/+/property/set
-topic read thing/product/+/drc/down
+# Fernsteuerungen: Benutzername ist die Seriennummer (%u). Jede liest nur ihre
+# eigenen Befehle und Antworten.
+pattern write thing/product/%u/status
+pattern write thing/product/%u/events
+pattern write thing/product/%u/requests
+pattern write thing/product/%u/services_reply
+pattern write thing/product/%u/property/set_reply
+pattern write thing/product/%u/drc/up
+pattern write sys/product/%u/status
+# Messwerte der angeschlossenen Drohne tragen deren Seriennummer.
+pattern write thing/product/+/osd
+pattern write thing/product/+/state
+pattern read sys/product/%u/status_reply
+pattern read thing/product/%u/status_reply
+pattern read thing/product/%u/events_reply
+pattern read thing/product/%u/requests_reply
+pattern read thing/product/%u/services
+pattern read thing/product/%u/property/set
+pattern read thing/product/%u/drc/down
 ACL
 sudo install -o mosquitto -g mosquitto -m 0600 "${unit_tmp}" "${ACL_FILE}"
 

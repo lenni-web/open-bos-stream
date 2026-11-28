@@ -66,7 +66,17 @@ Die Datei enthält Zugangsdaten: nicht kopieren, nicht ins Repository.
 - `public_scheme` nicht auf `tcp` stellen: Das Broker-Passwort ginge
   unverschlüsselt über das Netz.
 
-## Abschalten oder Zugang wechseln
+## Livebild
+
+1. Unter „Drohnen“ eine Drohne mit RTMP-Empfang derselben Wehr anlegen.
+2. Bei der DJI-Drohne unter „Livebild“ auswählen.
+3. Starten und stoppen an der DJI-Drohne oder im Einsatz; „Autostart“ startet
+   von selbst, solange die Drohne in einem Einsatz ist und sendet.
+
+Die Verbindungsseite `/dji` muss dafür einmal verbunden worden sein. RTMP von
+der Fernsteuerung zum Server ist unverschlüsselt (Port 1935).
+
+## Abschalten oder Konten verwerfen
 
 ```bash
 ./scripts/configure-dji.sh --new-password
@@ -76,6 +86,6 @@ Die Datei enthält Zugangsdaten: nicht kopieren, nicht ins Repository.
 ./scripts/configure-dji.sh --disable
 ```
 
-Alle Fernsteuerungen teilen sich einen Broker-Zugang. Einzelne Geräte lassen
-sich unter „Drohnen“ sperren; nach Verlust einer Fernsteuerung den
-Zugang wechseln.
+Jede Fernsteuerung hat ein eigenes Broker-Konto zu ihrer Seriennummer und liest
+nur ihre eigenen Befehle. Bei jeder Anmeldung wird das Passwort erneuert.
+Sperren oder Entfernen unter „Drohnen“ löscht das Konto.

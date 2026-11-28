@@ -206,3 +206,7 @@ body {
 .dji-guide summary { cursor: pointer; font-weight: 600; }
 .dji-guide li { margin-bottom: 4px; }
 .dji-guide-url { display: block; margin-top: 2px; overflow-wrap: anywhere; user-select: all; }
+.dji-live { margin-top: 6px; }
+.dji-live-source { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dji-live-source .bos-input { flex: 1 1 180px; }
+.dji-live .dji-device-form { align-items: center; }

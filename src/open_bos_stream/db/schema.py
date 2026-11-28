@@ -490,6 +490,9 @@ dji_devices = Table(
     # Fernsteuerung, über die eine Drohne zuletzt gemeldet wurde.
     Column("gateway_serial", String(64), nullable=True),
     Column("blocked", Boolean, nullable=False, default=False),
+    # Verknüpftes Livebild (Drohne unter „Drohnen“) und automatischer Start.
+    Column("source_id", String(64), nullable=True),
+    Column("autostart", Boolean, nullable=False, default=False),
     Column("first_seen", String(32), nullable=False),
     Column("last_seen", String(32), nullable=False),
 )

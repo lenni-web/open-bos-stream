@@ -42,7 +42,7 @@ const DJI_ADDRESS_KEY = "openBosDjiAddress";
 // Der Aufbau kann über Mobilfunk dauern; danach wird weiter nachgefragt.
 const DJI_CHECK_MS = [3000, 7000, 12000, 20000, 30000, 45000, 60000];
 
-const djiLink = {addresses: [], index: 0, attempt: 0, connected: false};
+const djiLink = {addresses: [], index: 0, attempt: 0, connected: false, live: false};
 
 function djiRemember(value) {
     try {
@@ -62,7 +62,50 @@ function djiConnected() {
         djiRemember(djiLink.addresses[djiLink.index]);
         djiShow("Verbunden. Die Drohne meldet ihre Daten an den Server.");
         djiStatus.classList.remove("is-error");
+        djiLoadLiveshare();
     }
+}
+
+// Ohne dieses Modul meldet Pilot 2 keine Kameras und nimmt keine
+// Livebild-Befehle an. "video-on-demand": Der Server startet und stoppt.
+function djiLoadLiveshare() {
+    if (djiLink.live) {
+        return;
+    }
+    djiLink.live = true;
+    try {
+        djiCall("platformLoadComponent", "liveshare", JSON.stringify({
+            videoPublishType: "video-on-demand",
+            statusCallback: "openBosDjiLiveStatus",
+        }));
+    } catch (error) {
+        djiLink.live = false;
+        djiLog(error.message);
+    }
+}
+
+// Inhalt nicht protokollieren: Er kann die Empfangsadresse enthalten.
+window.openBosDjiLiveStatus = () => {};
+
+// Konto dieser Fernsteuerung (an ihrer Seriennummer, nicht am Benutzer).
+async function djiCredentials(config) {
+    if (!config.mqtt.per_device) {
+        return config.mqtt;
+    }
+    const serial = String(djiCall("platformGetRemoteControllerSN"));
+    const response = await fetch("/api/dji/pilot-account", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({serial}),
+    });
+    const account = await response.json();
+    if (!response.ok) {
+        throw new Error(typeof account.detail === "string" ? account.detail : `Fehler ${response.status}`);
+    }
+    djiLog(`Eigenes Konto für Fernsteuerung ${serial} eingerichtet`);
+    return account;
 }
 
 // Wird von Pilot aufgerufen, auch schon vor dem Ende des Verbindungsaufbaus.
@@ -117,6 +160,8 @@ async function djiOpenLink() {
     if (!config) {
         return;
     }
+    const account = await djiCredentials(config);
+    djiLink.live = false;
     if (djiLink.attempt) {
         try {
             window.djiBridge.platformUnloadComponent("thing");
@@ -131,8 +176,8 @@ async function djiOpenLink() {
     djiShow(`Verbindung zu ${host} wird aufgebaut …`);
     djiCall("platformLoadComponent", "thing", JSON.stringify({
         host,
-        username: config.mqtt.username,
-        password: config.mqtt.password,
+        username: account.username,
+        password: account.password,
         connectCallback: "openBosDjiConnect",
     }));
     djiRetry.hidden = false;
