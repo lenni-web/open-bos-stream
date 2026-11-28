@@ -9,6 +9,14 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.27.4] - 2026-11-28
+
+Einstellbare Rollen und früher vorbereitete Wiedergabedateien. Das Update
+ändert die Datenbank: vorher sichern. Beim Zurückgehen auf eine ältere
+Version werden eigene Rollen zu „Zuschauer“.
+
 ### Added
 
 - Rollen sind einstellbar: Superadmins legen unter „Einstellungen“ Rollen mit
