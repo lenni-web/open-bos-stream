@@ -9,6 +9,11 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Changed
+
+- Seite „Drohnen“: Die Speichern-Leiste ist Teil des Blocks „Drohnen mit
+  Livebild“ und steht nicht mehr zwischen den beiden Bereichen.
+
 ---
 
 ## [0.27.4] - 2026-11-28

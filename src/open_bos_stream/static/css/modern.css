@@ -745,6 +745,15 @@ body {
     display: contents;
 }
 
+/* Auf „Drohnen“ ist die Leiste Fuß des Blocks, keine eigene Karte. */
+.drones-page [data-config-actionbar-slot] .settings-actionbar {
+    margin-top: 16px;
+    padding: 14px 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
 .drones-page > .settings-grid {
     margin-bottom: 18px;
 }

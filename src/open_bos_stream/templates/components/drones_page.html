@@ -36,43 +36,44 @@
                 RTMP-Empfangspfade entstehen automatisch aus der ID.
                 Videos werden erst bei einem verfügbaren Signal geöffnet.
             </div>
-        </section>
-    </div>
 
-    <div data-config-actionbar-slot="drones">
-    <div class="settings-actionbar">
-        <div>
-            <span id="config-dirty-indicator" class="dirty-indicator">
-                Keine ungespeicherten Änderungen
-            </span>
-            <span id="config-save-status" class="save-status" aria-live="polite"></span>
-        </div>
-        {% if can.server_admin %}
-        <button
-            id="config-test-button"
-            class="bos-button"
-            type="button"
-            onclick="testConfig()">
-            <span class="label-long">Konfiguration testen</span><span class="label-short">Testen</span>
-        </button>
-        {% endif %}
-        {% if can.superadmin %}
-        <button
-            id="config-restore-button"
-            class="bos-button"
-            type="button"
-            onclick="restoreConfig()">
-            <span class="label-long">Letzte funktionierende laden</span><span class="label-short">Wiederherstellen</span>
-        </button>
-        {% endif %}
-        <button
-            id="config-save-button"
-            class="bos-button bos-button-green"
-            type="button"
-            onclick="saveConfig()">
-            <span class="label-long">Änderungen speichern</span><span class="label-short">Speichern</span>
-        </button>
-    </div>
+            {# Speichern gehört nur zu den Livebild-Drohnen, nicht zu DJI. #}
+            <div data-config-actionbar-slot="drones">
+                <div class="settings-actionbar">
+                    <div>
+                        <span id="config-dirty-indicator" class="dirty-indicator">
+                            Keine ungespeicherten Änderungen
+                        </span>
+                        <span id="config-save-status" class="save-status" aria-live="polite"></span>
+                    </div>
+                    {% if can.server_admin %}
+                    <button
+                        id="config-test-button"
+                        class="bos-button"
+                        type="button"
+                        onclick="testConfig()">
+                        <span class="label-long">Konfiguration testen</span><span class="label-short">Testen</span>
+                    </button>
+                    {% endif %}
+                    {% if can.superadmin %}
+                    <button
+                        id="config-restore-button"
+                        class="bos-button"
+                        type="button"
+                        onclick="restoreConfig()">
+                        <span class="label-long">Letzte funktionierende laden</span><span class="label-short">Wiederherstellen</span>
+                    </button>
+                    {% endif %}
+                    <button
+                        id="config-save-button"
+                        class="bos-button bos-button-green"
+                        type="button"
+                        onclick="saveConfig()">
+                        <span class="label-long">Änderungen speichern</span><span class="label-short">Speichern</span>
+                    </button>
+                </div>
+            </div>
+        </section>
     </div>
 
     {% else %}

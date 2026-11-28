@@ -921,6 +921,9 @@ def test_drones_page_holds_sources_and_dji_devices() -> None:
     assert (drones + settings).count('id="config-save-button"') == 1
     assert 'data-config-actionbar-slot="settings"' in settings
     assert "placeConfigActionbar(page)" in navigation
+    # Auf „Drohnen“ liegt die Leiste im Block der Livebild-Drohnen.
+    block = drones[drones.index('id="drone-sources-content"'):drones.index("</section>", drones.index('id="source-settings"'))]
+    assert 'data-config-actionbar-slot="drones"' in block
     assert "#settings-content, #drone-sources-content" in config
     assert 'setDjiDevicesActive(page === "drones")' in navigation
     assert 'id="nav-drones"' in render_sidebar("admin")
