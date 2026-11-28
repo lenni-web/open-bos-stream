@@ -11,6 +11,23 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.27.3] - 2026-11-28
+
+Sicherheitskorrektur bei der Verbindungsprüfung, Rechtetests.
+
+### Security
+
+- Die Verbindungsprüfung einer Drohne dürfen nur noch Admins der Wehr
+  auslösen, der die Drohne gehört (sowie Kreis-Admins und Superadmins).
+  Bisher genügte Admin in irgendeiner Wehr, wenn die Drohne sichtbar war.
+
+### Added
+
+- Tests, die für jede Schnittstelle festhalten, welche Rolle und
+  Organisation sie nutzen darf.
+
+---
+
 ## [0.27.2] - 2026-11-28
 
 Livebild direkt an der DJI-Drohne.

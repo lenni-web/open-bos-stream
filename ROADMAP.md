@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.27.3** (2026-11-28): Verbindungsprüfung nur noch durch Admins der
+  eigenen Wehr, Rechtetests für alle Schnittstellen
 - **0.27.2** (2026-11-28): Livebild direkt an der DJI-Drohne einrichten,
   ohne eigene RTMP-Drohne
 - **0.27.1** (2026-11-28): Livebild der Drohnen direkt auf der
@@ -291,7 +293,7 @@ Schwerpunkt bleiben Drohnen und Drohneneinsätze. Geplante Reihenfolge:
      und stoppen, Autostart, Aufnahme im Einsatz ✔
    - 0.27.1: Livebild auf der Einsatzkarte ✔
    - 0.27.2: Livebild direkt an der DJI-Drohne ✔
-   - 0.27.3: Linse (z. B. Wärmebild) und Qualität wählen
+   - 0.27.x: Linse (z. B. Wärmebild) und Qualität wählen
 10. **0.28** Lagebild auf der Fernsteuerung:
     - 0.28.0: Quadranten mit Status auf der Karte in Pilot 2
     - 0.28.1: andere Drohnen und freiwillig geteilte Standorte in Pilot 2

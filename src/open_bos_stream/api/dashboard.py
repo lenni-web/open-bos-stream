@@ -19,6 +19,7 @@ from open_bos_stream.auth.guest_access import (
     is_restricted,
     require_source_access,
     can_operate_source,
+    can_admin_source,
     visible_source_ids,
 )
 from open_bos_stream.auth.roles import ADMIN, GUEST, VIEWER, SERVER_ADMIN
@@ -118,7 +119,16 @@ def filter_status_sources(data: dict, visible: set[str]) -> dict:
 
 @router.post("/sources/{source_id}/probe", dependencies=[ADMIN])
 async def probe_source(source_id: str, request: Request):
-    require_source_access(request.state.user, source_id, runtime_config)
+    # Nur wer die Drohne verwaltet; Sehen allein genügt nicht.
+    source = next((item for item in runtime_config.sources if item.id == source_id), None)
+    user = request.state.user
+    if is_restricted(user) and not user.get("server_admin") and (
+        source is None or not can_admin_source(user, source)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Diese Drohne prüfen nur Admins der Wehr, der sie gehört.",
+        )
     try:
         return await run_in_threadpool(
             dashboard_service.probe_source,
