@@ -11,6 +11,19 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.26.16] - 2026-11-28
+
+Geduldigerer Verbindungsaufbau der DJI-Fernsteuerung.
+
+### Fixed
+
+- DJI-Anmeldeseite wartet länger auf die Verbindung und wechselt nicht mehr
+  auf eine andere Adresse, was den Aufbau abbrechen konnte.
+- Broker-Skript: Passwort- und Rechtedatei gehören `mosquitto` (keine Warnung
+  mehr beim Start).
+
+---
+
 ## [0.26.15] - 2026-11-28
 
 Verbindung der DJI-Fernsteuerung über Port 443.

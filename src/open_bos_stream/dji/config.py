@@ -64,15 +64,15 @@ class DjiConfig:
 
 
 def public_addresses(config, request_host: str) -> list[str]:
-    """Adressen zum Ausprobieren, die bevorzugte zuerst: MQTT über WebSocket
-    (falls eingerichtet), dann die direkte Verbindung."""
+    """Adressen für die Fernsteuerung. Ist MQTT über WebSocket eingerichtet,
+    nur diese: Ein Wechsel auf eine andere Adresse bräche einen langsamen
+    Verbindungsaufbau ab, und ``ssl://`` nimmt Pilot 2 nicht an."""
 
-    addresses = [config.public_address(request_host)]
     path = getattr(config, "websocket_path", "")
     if path:
         host = config.public_host or request_host
-        addresses.insert(0, f"wss://{host}:443/{path.strip('/')}")
-    return addresses
+        return [f"wss://{host}:443/{path.strip('/')}"]
+    return [config.public_address(request_host)]
 
 
 def config_path() -> Path:

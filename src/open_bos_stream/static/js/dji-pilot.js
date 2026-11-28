@@ -39,7 +39,8 @@ function djiCall(name, ...args) {
 // Pilot 2 nimmt je nach Version nicht jede Adressform an. Die Seite probiert
 // die vom Server genannten Adressen durch und merkt sich die funktionierende.
 const DJI_ADDRESS_KEY = "openBosDjiAddress";
-const DJI_CHECK_MS = [3000, 7000, 12000];
+// Der Aufbau kann über Mobilfunk dauern; danach wird weiter nachgefragt.
+const DJI_CHECK_MS = [3000, 7000, 12000, 20000, 30000, 45000, 60000];
 
 const djiLink = {addresses: [], index: 0, attempt: 0, connected: false};
 
@@ -91,7 +92,7 @@ function djiCheck(attempt, last) {
             djiLink.index += 1;
             djiOpenLink().catch(error => djiShow(error.message, true));
         } else {
-            djiShow("Keine Verbindung zum Server. Bitte das Verbindungsprotokoll an die Administration geben.", true);
+            djiShow("Noch keine Verbindung zum Server. Bitte das Verbindungsprotokoll an die Administration geben.", true);
         }
     }
 }

@@ -57,8 +57,9 @@ Die Datei enthält Zugangsdaten: nicht kopieren, nicht ins Repository.
 
 ## Fehlersuche beim ersten Verbinden
 
-- Die Seite `/dji` zeigt unten ein Verbindungsprotokoll. Sie probiert zuerst
-  MQTT über WebSocket (`wss://<domain>:443/mqtt`), dann TLS auf Port 8883.
+- Die Seite `/dji` zeigt unten ein Verbindungsprotokoll. Die Fernsteuerung
+  verbindet sich per MQTT über WebSocket (`wss://<domain>:443/mqtt`); der
+  Aufbau darf bis zu einer Minute dauern.
 - Broker: `sudo tail -f /var/log/mosquitto/mosquitto.log`
 - Anwendung: `sudo journalctl -u open-bos-stream -f`
 - Kommt nichts beim Broker an: `sudo tcpdump -ni any tcp port 8883`

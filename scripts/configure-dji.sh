@@ -135,8 +135,8 @@ sudo chmod 0600 "${DJI_CONFIG}"
 
 sudo install -o root -g mosquitto -m 0640 "${passwords_tmp}" "${PASSWORD_FILE}"
 sudo mosquitto_passwd -U "${PASSWORD_FILE}"
-sudo chown root:mosquitto "${PASSWORD_FILE}"
-sudo chmod 0640 "${PASSWORD_FILE}"
+sudo chown mosquitto:mosquitto "${PASSWORD_FILE}"
+sudo chmod 0600 "${PASSWORD_FILE}"
 
 cat > "${unit_tmp}" <<'ACL'
 # Open BOS: Anwendung liest alles und antwortet.
@@ -163,7 +163,7 @@ topic read thing/product/+/services
 topic read thing/product/+/property/set
 topic read thing/product/+/drc/down
 ACL
-sudo install -o root -g mosquitto -m 0640 "${unit_tmp}" "${ACL_FILE}"
+sudo install -o mosquitto -g mosquitto -m 0600 "${unit_tmp}" "${ACL_FILE}"
 
 cat > "${unit_tmp}" <<CONF
 # Von scripts/configure-dji.sh erzeugt.

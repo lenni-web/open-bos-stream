@@ -219,9 +219,7 @@ def test_config_is_disabled_without_file(tmp_path) -> None:
     assert config.public_address("beispiel.de") == "ssl://beispiel.de:8883"
     assert len(config.workspace()) == 36
     path.write_text("websocket_path: /mqtt\npublic_host: beispiel.de\n", encoding="utf-8")
-    assert public_addresses(load_config(path), "x") == [
-        "wss://beispiel.de:443/mqtt", "ssl://beispiel.de:8883",
-    ]
+    assert public_addresses(load_config(path), "x") == ["wss://beispiel.de:443/mqtt"]
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1] / "scripts"
