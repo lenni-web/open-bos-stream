@@ -290,11 +290,11 @@
         {% endfor %}
     </table>
     {% set snaps = detail.media | selectattr("type", "equalto", "snapshot") | list %}
-    {% if snaps %}
+    {% if snaps and media_url %}
     <div class="thumbs">
         {% for item in snaps[:12] %}
         <figure>
-            <img src="/api/incidents/{{ incident.id }}/media/{{ item.name | urlencode }}" alt="">
+            <img src="{{ media_url(item) }}" alt="">
             <figcaption>{{ local(item.taken_at, false) }} Uhr</figcaption>
         </figure>
         {% endfor %}

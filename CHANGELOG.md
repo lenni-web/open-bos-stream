@@ -11,6 +11,18 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.28.1] - 2026-11-28
+
+Einsatzpaket für die Ablage.
+
+### Added
+
+- Admins der führenden Wehr laden beendete Einsätze als ZIP-Archiv:
+  Bericht, Verlauf, Karte, Videos, Snapshots, Drohnendaten und Prüfsummen
+  (siehe `docs/einsatzpaket.md`).
+
+---
+
 ## [0.28.0] - 2026-11-28
 
 Lagebild auf der Fernsteuerung. Noch nicht am Gerät geprüft. Das Update

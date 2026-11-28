@@ -442,6 +442,7 @@ GATES = {
         DELETE /api/incidents/{incident_id}/sources/{source_id}
         POST /api/incidents/{incident_id}/notes; POST /api/incidents/{incident_id}/weather
         GET /api/incidents/{incident_id}/media/{name}; GET /api/incidents/{incident_id}/report
+        GET /api/incidents/{incident_id}/export; GET /api/incidents/{incident_id}/export.zip
         GET /api/incidents/{incident_id}/map; POST /api/incidents/{incident_id}/map/items
         POST /api/incidents/{incident_id}/map/grid
         PATCH /api/incidents/{incident_id}/map/items/{item_id}
@@ -591,6 +592,8 @@ def _incident_rules() -> list:
         rule("POST /api/incidents", "/api/incidents", lead_team, {"lead_organization_id": "{b}"}),
         rule(f"GET {base}", E, view),
         rule(f"GET {base}/report", E + "/report", view),
+        rule(f"GET {base}/export", Z + "/export", who("leitet_b")),
+        rule(f"GET {base}/export.zip", Z + "/export.zip", who("leitet_b")),
         rule(f"GET {base}/map", E + "/map", view),
         rule(f"GET {base}/drones", E + "/drones", view),
         rule(f"GET {base}/positions", E + "/positions", view),

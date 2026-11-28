@@ -259,6 +259,39 @@
 {% if user.user_id %}
 {% include "components/push_dialog.html" %}
 {% include "components/account_dialog.html" %}
+<dialog id="incident-export-dialog" class="guest-link-dialog" aria-labelledby="incident-export-title">
+    <form method="dialog">
+        <div>
+            <h2 id="incident-export-title">Einsatzpaket herunterladen</h2>
+            <p>
+                ZIP-Archiv für die Ablage. Bericht, Verlauf, Karte und
+                Prüfsummen sind immer dabei. Es enthält personenbezogene
+                Daten; der Download wird im Verlauf vermerkt.
+            </p>
+        </div>
+        <fieldset class="guest-link-sources">
+            <legend>Zusätzlich</legend>
+            <label>
+                <input id="incident-export-videos" type="checkbox">
+                <span id="incident-export-videos-label">Videos</span>
+            </label>
+            <label>
+                <input id="incident-export-snapshots" type="checkbox">
+                <span id="incident-export-snapshots-label">Snapshots</span>
+            </label>
+            <label>
+                <input id="incident-export-telemetry" type="checkbox">
+                <span id="incident-export-telemetry-label">Drohnendaten</span>
+            </label>
+        </fieldset>
+        <p id="incident-export-status" role="status"></p>
+        <div class="guest-link-actions">
+            <button class="bos-button" type="button" onclick="closeIncidentExport()">Abbrechen</button>
+            <button id="incident-export-download" class="bos-button bos-button-green" type="button"
+                onclick="downloadIncidentExport()">Herunterladen</button>
+        </div>
+    </form>
+</dialog>
 {% endif %}
 
 {% if can.guestlinks %}

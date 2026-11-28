@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.1** (2026-11-28): Einsatzpaket zum Herunterladen: alle Unterlagen
+  eines beendeten Einsatzes als ZIP für die Ablage
 - **0.28.0** (2026-11-28): Einsatzort und Quadranten auf der Karte in Pilot 2
   (noch ohne Test am Gerät)
 - **0.27.7** (2026-11-28): Datensicherung und Wiederherstellung, täglich
@@ -247,12 +249,16 @@ funktional weiterentwickelt.
 
 - [x] Feste, einklappbare Seitenleiste, Statusanzeige mit Details und Benutzermenü
 - [x] Hell-/Dunkelmodus nach Geräteeinstellung oder fest gewählt
-- [ ] Einsatzprotokoll-Export (Ereignisse, Aufnahmen und Snapshots eines Einsatzes)
+- [x] Einsatzpaket: Bericht, Verlauf, Karte, Aufnahmen und Snapshots eines
+  Einsatzes als ZIP
+- [ ] Externe Ziele für das Einsatzpaket (z. B. NAS oder Cloud-Speicher)
 
 ### Konfiguration
 
 - [x] Vollständige Sicherung und Wiederherstellung per Skript (inkl. Benutzer)
-- [ ] Verschlüsselte Kopie der Sicherung auf einen zweiten Rechner
+- [ ] Verschlüsselte Kopie der Sicherung auf externe Speicher (zweiter
+  Rechner, NAS oder Cloud-Speicher); Ziele gemeinsam mit dem Einsatzpaket
+  planen
 - [ ] Wiederherstellung über die Weboberfläche über den letzten funktionierenden Stand hinaus
 
 ### Monitoring
@@ -307,7 +313,7 @@ Schwerpunkt bleiben Drohnen und Drohneneinsätze. Geplante Reihenfolge:
 10. **0.28** Lagebild auf der Fernsteuerung:
     - 0.28.0: Quadranten mit Status auf der Karte in Pilot 2 (gebaut,
       Test am Gerät offen)
-    - 0.28.1: andere Drohnen und freiwillig geteilte Standorte in Pilot 2
+    - 0.28.2: andere Drohnen und freiwillig geteilte Standorte in Pilot 2
 11. **0.29** Quadranten abfliegen: Quadrant als Flugroute in Pilot 2 wählen,
     Start immer durch den Fernpiloten; danach in Pilot 2 gezeichnete
     Elemente übernehmen

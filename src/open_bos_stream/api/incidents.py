@@ -5,9 +5,11 @@ from __future__ import annotations
 import logging
 import time
 from datetime import datetime
+from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -30,6 +32,7 @@ from open_bos_stream.core.container import (
 )
 from open_bos_stream.db.schema import INCIDENT_ROLES, INCIDENT_STATUS
 from open_bos_stream.checklists.service import ChecklistService
+from open_bos_stream.incidents.export import Entry, log_csv, map_geojson, stream_zip
 from open_bos_stream.incidents.map import IncidentMap
 from open_bos_stream.incidents.service import (
     IncidentAccessError,
@@ -729,6 +732,20 @@ def _local(value: str | None, with_date: bool = True) -> str:
     return moment.strftime("%d.%m.%Y %H:%M" if with_date else "%H:%M")
 
 
+def _report_context(user: dict, detail: dict, media_url) -> dict:
+    """``media_url(item)``: Adresse eines Snapshots im Bericht, None ohne Bilder."""
+
+    return {
+        "version": VERSION,
+        "detail": detail,
+        "incident": detail["incident"],
+        "local": _local,
+        "media_url": media_url,
+        "printed_at": datetime.now().strftime("%d.%m.%Y %H:%M"),
+        "printed_by": _actor(user),
+    }
+
+
 @router.get("/{incident_id}/report", response_class=HTMLResponse)
 async def incident_report(incident_id: int, request: Request):
     user = _user(request)
@@ -736,12 +753,106 @@ async def incident_report(incident_id: int, request: Request):
     return templates.TemplateResponse(
         request=request,
         name="incident_report.html",
-        context={
-            "version": VERSION,
-            "detail": detail,
-            "incident": detail["incident"],
-            "local": _local,
-            "printed_at": datetime.now().strftime("%d.%m.%Y %H:%M"),
-            "printed_by": _actor(user),
+        context=_report_context(
+            user, detail,
+            lambda item: f"/api/incidents/{incident_id}/media/{quote(item['name'])}",
+        ),
+    )
+
+
+# ----------------------------------------------------------------------
+# Einsatzpaket für die Ablage
+# ----------------------------------------------------------------------
+
+
+def _export_incident(user: dict, incident_id: int) -> dict:
+    """Nur Admins der führenden Wehr, nur beendete Einsätze."""
+
+    service = _service()
+    incident = service.require(user, incident_id)
+    if not service.can_administer(user, incident):
+        raise IncidentAccessError("Das Einsatzpaket laden nur Admins der führenden Wehr.")
+    if incident["status"] == "running":
+        raise IncidentError("Das Einsatzpaket gibt es nach dem Einsatzende.")
+    return incident
+
+
+def _export_files(incident: dict) -> dict[str, list[tuple[dict, Path]]]:
+    files: dict[str, list[tuple[dict, Path]]] = {"videos": [], "snapshots": []}
+    for item in _incident_media(incident):
+        snapshot = item["type"] == "snapshot"
+        path = (snapshot_library if snapshot else recording_library).get_file(item["name"])
+        if path is not None:
+            files["snapshots" if snapshot else "videos"].append((item, path))
+    return files
+
+
+def _export_overview(user: dict, incident_id: int) -> dict:
+    incident = _export_incident(user, incident_id)
+    return {
+        key: {"count": len(items), "bytes": sum(path.stat().st_size for _, path in items)}
+        for key, items in _export_files(incident).items()
+    } | {"telemetry": bool(drone_service().summary(incident_id))}
+
+
+@router.get("/{incident_id}/export")
+async def export_overview(incident_id: int, request: Request) -> dict:
+    """Was im Paket läge, mit Größen."""
+
+    return await _call(_export_overview, _user(request), incident_id)
+
+
+def _export_package(user: dict, incident_id: int, videos: bool, snapshots: bool,
+                    telemetry: bool) -> tuple[str, list[Entry]]:
+    incident = _export_incident(user, incident_id)
+    files = _export_files(incident)
+    chosen = (files["videos"] if videos else []) + (files["snapshots"] if snapshots else [])
+    telemetry = telemetry and bool(drone_service().summary(incident_id))
+    parts = ["Bericht", "Verlauf", "Karte"]
+    if videos:
+        parts.append(f"{len(files['videos'])} Videos")
+    if snapshots:
+        parts.append(f"{len(files['snapshots'])} Snapshots")
+    if telemetry:
+        parts.append("Drohnendaten")
+    # Vor dem Zusammenstellen, damit der Eintrag selbst im Paket steht.
+    _service().record(
+        incident_id, "Einsatzpaket heruntergeladen: " + ", ".join(parts),
+        actor=_actor(user), kind="export",
+    )
+    detail = _detail(user, incident_id)
+    report = templates.get_template("incident_report.html").render(_report_context(
+        user, detail,
+        (lambda item: f"snapshots/{quote(item['name'])}") if snapshots else None,
+    ))
+    entries = [
+        Entry("bericht.html", text=[report]),
+        Entry("verlauf.csv", text=[log_csv(detail["log"])]),
+        Entry("karte.geojson", text=[map_geojson(incident, _map().items(incident_id))]),
+    ]
+    entries += [
+        Entry(f"{'snapshots' if item['type'] == 'snapshot' else 'aufnahmen'}/{item['name']}", path=path)
+        for item, path in chosen
+    ]
+    if telemetry:
+        entries += [
+            Entry("drohnendaten/flugwerte.csv", text=drone_service().export_csv(incident_id)),
+            Entry("drohnendaten/alle-daten.jsonl", text=drone_service().export_jsonl(incident_id)),
+        ]
+    prefix = "uebung" if incident.get("exercise") else "einsatz"
+    return f"{prefix}_{incident['code']}", entries
+
+
+@router.get("/{incident_id}/export.zip")
+async def export_package(incident_id: int, request: Request, videos: bool = True,
+                         snapshots: bool = True, telemetry: bool = True):
+    folder, entries = await _call(
+        _export_package, _user(request), incident_id, videos, snapshots, telemetry)
+    return StreamingResponse(
+        stream_zip(folder, entries),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{folder}.zip"',
+            "Cache-Control": "no-store",
         },
     )

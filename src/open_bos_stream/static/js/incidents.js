@@ -376,6 +376,10 @@ function renderIncidentHeader(detail) {
     }
     actions.push(`<a class="bos-button bos-button-small" href="/api/incidents/${incident.id}/report"
         target="_blank" rel="noopener">Bericht / PDF</a>`);
+    if (can.administer && incident.status !== "running") {
+        actions.push(`<button class="bos-button bos-button-small" type="button"
+            onclick="openIncidentExport(${Number(incident.id)})">Einsatzpaket</button>`);
+    }
     if (can.administer) {
         actions.push(`<button class="bos-button bos-button-small app-logout" type="button"
             onclick="deleteIncident()">Löschen</button>`);
@@ -1127,3 +1131,69 @@ document.addEventListener("DOMContentLoaded", () => {
         loadIncidents({quiet: true});
     }
 });
+
+// ----------------------------------------------------------
+// Einsatzpaket (ZIP für die Ablage)
+// ----------------------------------------------------------
+
+const incidentExport = {id: null};
+
+function incidentExportElement(id) {
+    return document.getElementById(`incident-export-${id}`);
+}
+
+async function openIncidentExport(incidentId) {
+    const dialog = document.getElementById("incident-export-dialog");
+    const status = incidentExportElement("status");
+    const download = incidentExportElement("download");
+    incidentExport.id = incidentId;
+    status.textContent = "Größen werden ermittelt …";
+    download.disabled = true;
+    dialog.showModal();
+    try {
+        const overview = await api.get(`/api/incidents/${incidentId}/export`);
+        if (incidentExport.id !== incidentId) {
+            return;
+        }
+        const label = (name, entry) => entry.count
+            ? `${name} (${entry.count}, ${formatBytes(entry.bytes)})`
+            : `${name} (keine)`;
+        const rows = {
+            videos: [label("Videos", overview.videos), overview.videos.count > 0],
+            snapshots: [label("Snapshots", overview.snapshots), overview.snapshots.count > 0],
+            telemetry: [overview.telemetry ? "Drohnendaten" : "Drohnendaten (keine)", overview.telemetry],
+        };
+        Object.entries(rows).forEach(([key, [text, present]]) => {
+            const box = incidentExportElement(key);
+            box.checked = present;
+            box.disabled = !present;
+            incidentExportElement(`${key}-label`).textContent = text;
+        });
+        status.textContent = "";
+        download.disabled = false;
+    } catch (error) {
+        status.textContent = error.message;
+    }
+}
+
+function closeIncidentExport() {
+    incidentExport.id = null;
+    document.getElementById("incident-export-dialog").close();
+}
+
+function downloadIncidentExport() {
+    const query = new URLSearchParams();
+    ["videos", "snapshots", "telemetry"].forEach(key => {
+        query.set(key, incidentExportElement(key).checked ? "true" : "false");
+    });
+    // Normaler Download: Der Browser schreibt große Pakete direkt auf die Platte.
+    const link = document.createElement("a");
+    link.href = `/api/incidents/${incidentExport.id}/export.zip?${query}`;
+    link.download = "";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    closeIncidentExport();
+    setIncidentMessage("Download des Einsatzpakets gestartet.");
+    renderIncidents();
+}
