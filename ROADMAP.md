@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.27.5** (2026-11-28): Seite „Drohnen“ mit Speichern-Leiste im Block der
+  Livebild-Drohnen
 - **0.27.4** (2026-11-28): Rollen mit Rechten je Modul, einstellbar durch
   den Superadmin; kompatible Wiedergabedatei direkt nach der Aufnahme
 - **0.27.3** (2026-11-28): Verbindungsprüfung nur noch durch Admins der

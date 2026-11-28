@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.27.5] - 2026-11-28
+
+Aufgeräumte Seite „Drohnen“.
+
 ### Changed
 
 - Seite „Drohnen“: Die Speichern-Leiste ist Teil des Blocks „Drohnen mit
