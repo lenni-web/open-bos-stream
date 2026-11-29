@@ -238,6 +238,9 @@ sudo install -o root -g root -m 0755 \
 sudo install -o root -g root -m 0755 \
     "${SCRIPT_DIR}/open-bos-backup.py" \
     "${SYSTEM_HELPER_DIR}/backup"
+sudo install -o root -g root -m 0644 \
+    "${SCRIPT_DIR}/backup_targets.py" \
+    "${SYSTEM_HELPER_DIR}/backup_targets.py"
 sudo install --mode=0644 \
     "${SCRIPT_DIR}/open-bos-backup.service" \
     /etc/systemd/system/open-bos-backup.service

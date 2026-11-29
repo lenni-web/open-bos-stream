@@ -10,6 +10,11 @@ ohne funktionierende Anwendungsumgebung arbeitet.
     open-bos-backup.py check ARCHIV
     open-bos-backup.py restore ARCHIV [--with-system]
     open-bos-backup.py list
+    open-bos-backup.py decrypt ARCHIV.gpg ZIELDATEI
+    open-bos-backup.py targets [add|list|test|remove NAME]
+
+Externe Ziele (NAS, Nextcloud …) stehen in ``backup_targets.py``; dorthin
+gehen tägliche und von Hand angestoßene Sicherungen, immer verschlüsselt.
 
 ``restore`` erwartet angehaltene Dienste (siehe scripts/restore.sh).
 """
@@ -17,6 +22,7 @@ ohne funktionierende Anwendungsumgebung arbeitet.
 from __future__ import annotations
 
 import argparse
+import getpass
 import hashlib
 import io
 import json
@@ -30,6 +36,12 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
+# Nicht als root __pycache__ in das Installationsverzeichnis schreiben.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import backup_targets  # noqa: E402
+
 
 INSTALL_DIR = Path("/opt/open-bos-stream")
 TARGET_DIR = Path("/var/backups/open-bos")
@@ -41,6 +53,8 @@ SKIPPED = {STATUS_FILE, "stream.example.yaml", f"{DATABASE}-wal", f"{DATABASE}-s
 NAME = re.compile(r"^open-bos-(\d{8}-\d{6})-(daily|manual|update|pre-restore)\.tar\.gz$")
 KEEP = {"manual": 10, "update": 5, "pre-restore": 3}
 KEEP_DAYS, KEEP_WEEKS = 14, 8
+# Vor Updates und Wiederherstellungen wird nur lokal gesichert.
+SENT_KINDS = ("daily", "manual")
 
 
 class BackupError(RuntimeError):
@@ -195,6 +209,85 @@ def prune(target: Path) -> list[str]:
     return removed
 
 
+def mirror_media(install: Path, target: Path) -> int:
+    """Neue und geänderte Aufnahmen kopieren; gelöscht wird in der Kopie nie."""
+
+    copied = 0
+    for name in MEDIA_DIRS:
+        for source in regular_files(install / name):
+            destination = target / "media" / name / source.relative_to(install / name)
+            if destination.exists() and destination.stat().st_size == source.stat().st_size:
+                continue
+            if shutil.disk_usage(target).free < source.stat().st_size + 100 * 1024 * 1024:
+                raise BackupError("Zu wenig Speicherplatz für die Sicherung der Aufnahmen.")
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, destination)
+            copied += 1
+    return copied
+
+
+def surplus(names) -> list[str]:
+    """Archivnamen, die nach der Aufbewahrungsregel wegfallen."""
+
+    archives: dict[str, list[tuple[datetime, str]]] = {}
+    for name in names:
+        match = NAME.match(name)
+        if match:
+            moment = datetime.strptime(match[1], "%Y%m%d-%H%M%S")
+            archives.setdefault(match[2], []).append((moment, name))
+    removed = []
+    for kind, items in archives.items():
+        items.sort(reverse=True)
+        if kind == "daily":
+            days, weeks, keep = [], [], set()
+            for moment, name in items:
+                day, week = moment.date(), moment.isocalendar()[:2]
+                if day not in days and len(days) < KEEP_DAYS:
+                    days.append(day)
+                    keep.add(name)
+                if week not in weeks and len(weeks) < KEEP_WEEKS:
+                    weeks.append(week)
+                    keep.add(name)
+        else:
+            keep = {name for _, name in items[:KEEP[kind]]}
+        removed += [name for _, name in items if name not in keep]
+    return removed
+
+
+def prune(target: Path) -> list[str]:
+    removed = surplus(path.name for path in target.iterdir())
+    for name in removed:
+        (target / name).unlink()
+    return removed
+
+
+def media_files(install: Path):
+    for name in MEDIA_DIRS:
+        for source in regular_files(install / name):
+            yield source, f"{name}/{source.relative_to(install / name).as_posix()}"
+
+
+def send_external(install: Path, target: Path, etc: Path, archive: Path, stamp: str) -> list[dict]:
+    """Kopien an die externen Ziele; Fehler dort lassen die Sicherung bestehen."""
+
+    try:
+        previous = json.loads((install / "config" / STATUS_FILE).read_text(encoding="utf-8"))["external"]
+    except (OSError, ValueError, KeyError, TypeError):
+        previous = []
+    try:
+        targets, passphrase = backup_targets.load(etc)
+    except (backup_targets.TargetError, OSError) as exc:
+        results = [{"name": "Einstellungen", "kind": "", "ok": False, "message": str(exc)[:300],
+                    "last_attempt": stamp, "last_success": None}]
+    else:
+        results = backup_targets.send(
+            targets, passphrase, archive, target, media_files=lambda: media_files(install),
+            surplus=surplus, now=stamp, previous=previous,
+        )
+    write_status(install, external=results)
+    return results
+
+
 def create(install: Path, target: Path, etc: Path, *, kind: str = "manual",
            with_media: bool = False, now: datetime | None = None) -> Path:
     now = now or datetime.now()
@@ -212,6 +305,8 @@ def create(install: Path, target: Path, etc: Path, *, kind: str = "manual",
         file=archive.name, size=archive.stat().st_size, kind=kind, target=str(target),
         with_media=with_media, media_copied=media,
     )
+    if kind in SENT_KINDS:
+        send_external(install, target, etc, archive, stamp)
     return archive
 
 
@@ -356,6 +451,49 @@ def restore(archive: Path, install: Path, etc: Path, *, with_system: bool = Fals
     return manifest
 
 
+def report_external(install: Path) -> int:
+    """Ergebnis der Übertragung ausgeben; 2, wenn ein Ziel fehlschlug."""
+
+    try:
+        results = json.loads((install / "config" / STATUS_FILE).read_text(encoding="utf-8"))["external"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0
+    for item in results:
+        if item["ok"]:
+            print(f"Übertragen nach „{item['name']}“. {item['message']}".rstrip())
+        else:
+            print(f"WARNUNG: Kopie nach „{item['name']}“ fehlgeschlagen: {item['message']}", file=sys.stderr)
+    return 0 if all(item["ok"] for item in results) else 2
+
+
+def unseal_archive(archive: Path, destination: Path, etc: Path) -> None:
+    """Verschlüsselte Kopie öffnen: hinterlegtes Passwort, sonst nachfragen."""
+
+    configured = backup_targets.passphrase_of(backup_targets.read_config(etc))
+    os.umask(0o077)
+    if configured:
+        try:
+            backup_targets.decrypt(archive, destination, configured)
+            return
+        except backup_targets.TargetError:
+            print("Das hinterlegte Passwort passt nicht.", file=sys.stderr)
+    backup_targets.decrypt(archive, destination, getpass.getpass("Verschlüsselungspasswort: "))
+
+
+def manage_targets(action: str, name: str | None, etc: Path) -> int:
+    try:
+        if action == "add":
+            return backup_targets.add(etc)
+        if action == "remove":
+            if not name:
+                raise BackupError("Welches Ziel? targets remove NAME")
+            return backup_targets.remove(etc, name)
+        return backup_targets.test(etc) if action == "test" else backup_targets.show(etc)
+    except (KeyboardInterrupt, EOFError):
+        print("\nAbgebrochen, nichts geändert.")
+        return 1
+
+
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Open BOS: Datensicherung")
     parser.add_argument("--install-dir", type=Path, default=INSTALL_DIR)
@@ -371,6 +509,12 @@ def main(arguments: list[str] | None = None) -> int:
         if command == "restore":
             one.add_argument("--with-system", action="store_true")
     commands.add_parser("list")
+    unseal = commands.add_parser("decrypt")
+    unseal.add_argument("archive", type=Path)
+    unseal.add_argument("destination", type=Path)
+    external = commands.add_parser("targets")
+    external.add_argument("action", nargs="?", choices=("add", "list", "test", "remove"), default="list")
+    external.add_argument("name", nargs="?")
     options = parser.parse_args(arguments)
     configured = settings(options.etc_dir)
     target = options.target or Path(configured.get("BACKUP_TARGET") or TARGET_DIR)
@@ -379,6 +523,8 @@ def main(arguments: list[str] | None = None) -> int:
             media = options.with_media or configured.get("BACKUP_MEDIA", "").lower() in ("yes", "ja", "true", "1")
             archive = create(options.install_dir, target, options.etc_dir, kind=options.kind, with_media=media)
             print(f"Gesichert: {archive} ({archive.stat().st_size / 1024 / 1024:.1f} MB)")
+            if options.kind in SENT_KINDS:
+                return report_external(options.install_dir)
         elif options.command == "check":
             manifest = check(options.archive)
             print(f"In Ordnung: Version {manifest['version']} vom {manifest['created_at']}, "
@@ -387,10 +533,14 @@ def main(arguments: list[str] | None = None) -> int:
             manifest = restore(options.archive, options.install_dir, options.etc_dir,
                                with_system=options.with_system)
             print(f"Eingespielt: Version {manifest['version']} vom {manifest['created_at']}.")
+        elif options.command == "decrypt":
+            unseal_archive(options.archive, options.destination, options.etc_dir)
+        elif options.command == "targets":
+            return manage_targets(options.action, options.name, options.etc_dir)
         else:
             for path in sorted(target.glob("open-bos-*.tar.gz")) if target.is_dir() else []:
                 print(f"{path}  {path.stat().st_size / 1024 / 1024:.1f} MB")
-    except BackupError as exc:
+    except (BackupError, backup_targets.TargetError) as exc:
         print(f"FEHLER: {exc}", file=sys.stderr)
         return 1
     return 0

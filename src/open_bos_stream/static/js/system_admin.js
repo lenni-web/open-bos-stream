@@ -107,7 +107,28 @@ document.getElementById("system-reboot")?.addEventListener(
 );
 
 // Stand der Datensicherung (die Sicherung selbst läuft außerhalb der Anwendung).
-const BACKUP_STATES = {ok: "In Ordnung", stale: "Veraltet", failed: "Fehlgeschlagen", never: "Noch keine"};
+const BACKUP_STATES = {
+    ok: "In Ordnung", stale: "Veraltet", failed: "Fehlgeschlagen", external: "Kopie fehlt", never: "Noch keine",
+};
+const BACKUP_KINDS = {smb: "NAS", sftp: "SFTP", nextcloud: "Nextcloud", webdav: "WebDAV", ordner: "Ordner"};
+
+function renderBackupTargets(targets) {
+    const list = document.getElementById("system-backup-targets");
+    if (!list) {
+        return;
+    }
+    list.hidden = !targets.length;
+    list.replaceChildren(...targets.map((target) => {
+        const item = document.createElement("li");
+        item.classList.toggle("is-error", !target.ok);
+        const when = target.last_success
+            ? `zuletzt am ${new Date(target.last_success).toLocaleString("de-DE")}` : "noch nie übertragen";
+        const kind = BACKUP_KINDS[target.kind];
+        item.textContent = `${target.name}${kind ? ` (${kind})` : ""}: ${when}.`
+            + (target.message ? ` ${target.message}` : "");
+        return item;
+    }));
+}
 
 async function refreshBackupStatus() {
     const state = document.getElementById("system-backup-state");
@@ -124,10 +145,12 @@ async function refreshBackupStatus() {
         text.textContent = [
             when ? `Zuletzt erfolgreich am ${when}${size}.` : "Es gibt noch keine Sicherung.",
             data.target ? `Ziel: ${data.target}${data.with_media ? " (mit Aufnahmen)" : " (ohne Aufnahmen)"}.` : "",
-            data.message ? `Fehler: ${data.message}` : "",
+            data.message && data.state !== "external" ? `Fehler: ${data.message}` : "",
             data.state === "never" ? "Auf dem Server: ./scripts/backup.sh" : "",
-            when ? "Die Sicherung liegt auf diesem Server und schützt nicht vor dessen Ausfall." : "",
+            when && !data.external.length
+                ? "Die Sicherung liegt nur auf diesem Server und schützt nicht vor dessen Ausfall." : "",
         ].filter(Boolean).join(" ");
+        renderBackupTargets(data.external);
     } catch (error) {
         text.textContent = error.message;
     }

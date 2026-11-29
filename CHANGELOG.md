@@ -11,6 +11,26 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.28.8] - 2026-11-29
+
+Datensicherung auf externe Ziele wie NAS und Nextcloud.
+
+### Added
+
+- Datensicherung: verschlüsselte Kopien auf externe Ziele – NAS
+  (Windows-Freigabe oder SFTP), Nextcloud, andere WebDAV-Speicher oder ein
+  eingehängter Datenträger, wahlweise mit Aufnahmen und Snapshots.
+  Eingerichtet wird nur am Server mit `./scripts/configure-backup-target.sh`.
+- Die Systemseite zeigt den Stand je Ziel; fehlt eine Kopie, greift die
+  Benachrichtigung zur Datensicherung.
+- `./scripts/restore.sh` nimmt auch die verschlüsselten Kopien (`.gpg`) an.
+
+### Changed
+
+- Das Update installiert dafür `gnupg`, `smbclient` und `openssh-client`.
+
+---
+
 ## [0.28.7] - 2026-11-29
 
 Konto-E-Mails: Einladung, „Passwort vergessen“ und Änderungshinweise.

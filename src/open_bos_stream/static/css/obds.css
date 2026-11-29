@@ -216,3 +216,5 @@ body {
 .dji-live .dji-device-form { align-items: center; }
 #system-backup-state.is-error { color: #c92835; font-weight: 700; }
 #system-backup-text { overflow-wrap: anywhere; }
+.backup-targets { margin: 10px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
+.backup-targets .is-error { color: #c92835; font-weight: 700; }

@@ -24,6 +24,10 @@ PACKAGES=(
     git
     sudo
     tar
+    # Externe Ziele der Datensicherung (NAS, zweiter Rechner), verschlüsselt
+    gnupg
+    smbclient
+    openssh-client
 )
 
 if [ "${PROFILE}" = "local" ]; then

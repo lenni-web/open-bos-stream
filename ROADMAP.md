@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.8** (2026-11-29): Verschlüsselte Kopien der Datensicherung auf NAS,
+  Nextcloud, WebDAV oder Datenträger
 - **0.28.7** (2026-11-29): Konto-E-Mails: Einladung, „Passwort vergessen“
   und Hinweise bei Änderungen am Konto
 - **0.28.6** (2026-11-29): Gastlinks unter „Livebilder“ verwalten,
@@ -267,9 +269,10 @@ funktional weiterentwickelt.
 ### Konfiguration
 
 - [x] Vollständige Sicherung und Wiederherstellung per Skript (inkl. Benutzer)
-- [ ] Verschlüsselte Kopie der Sicherung auf externe Speicher (zweiter
-  Rechner, NAS oder Cloud-Speicher); Ziele gemeinsam mit dem Einsatzpaket
-  planen
+- [x] Verschlüsselte Kopie der Sicherung auf externe Speicher (NAS per SMB
+  oder SFTP, Nextcloud, WebDAV, Datenträger)
+- [ ] Externe Ziele an echtem NAS und echter Nextcloud erproben, einschließlich
+  Wiederherstellung
 - [ ] Wiederherstellung über die Weboberfläche über den letzten funktionierenden Stand hinaus
 
 ### Monitoring

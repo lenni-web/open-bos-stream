@@ -62,3 +62,4 @@ open_bos_stream = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["echtes_gpg: benutzt das installierte gpg statt des Nachbaus"]
