@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.5] - 2026-11-29
+
+Ansicht anderer Konten und Rollen prüfen.
+
 ### Added
 
 - Superadmins können unter „Benutzer“ die Ansicht eines Kontos oder einer
