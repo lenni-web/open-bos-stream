@@ -20,14 +20,18 @@ def build_message(
     config: NotificationConfig,
     subject: str,
     body: str,
+    recipients: list[str] | None = None,
 ) -> EmailMessage:
     message = EmailMessage()
     message["From"] = config.sender
-    message["To"] = ", ".join(config.recipients)
+    message["To"] = ", ".join(recipients or config.recipients)
     # Betreff einzeilig halten: kein Header-Einschleusen über Quellennamen.
     message["Subject"] = " ".join(subject.split())
     message["Date"] = formatdate(localtime=True)
-    message["Message-ID"] = make_msgid(domain="open-bos-stream")
+    # Message-ID auf der Absender-Domain; fremde Domains werten Spamfilter ab.
+    message["Message-ID"] = make_msgid(
+        domain=config.sender.rpartition("@")[2] or "open-bos-stream",
+    )
     message.set_content(body)
     return message
 
@@ -39,10 +43,11 @@ def send_mail(
     body: str,
     *,
     smtp_factory=None,
+    recipients: list[str] | None = None,
 ) -> None:
     """Sendet eine Nachricht; Fehler werden als MailDeliveryError gemeldet."""
 
-    message = build_message(config, subject, body)
+    message = build_message(config, subject, body, recipients)
     context = ssl.create_default_context()
     try:
         if smtp_factory is not None:

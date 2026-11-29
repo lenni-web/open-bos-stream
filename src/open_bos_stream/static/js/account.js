@@ -101,6 +101,12 @@ function renderAccount() {
                     <input class="bos-input" name="email" type="email" maxlength="254"
                         value="${escapeHTML(user.email)}" autocomplete="email">
                 </label>
+                ${user.email_needs_password ? `
+                <label class="form-field">
+                    <span>Aktuelles Passwort (nur beim Ändern der E-Mail)</span>
+                    <input class="bos-input" name="current_password" type="password"
+                        autocomplete="current-password">
+                </label>` : ""}
                 <div class="push-actions">
                     <button class="bos-button bos-button-small bos-button-green" type="submit">Speichern</button>
                 </div>
@@ -219,6 +225,7 @@ async function saveAccountProfile(event) {
             last_name: data.last_name,
             nickname: data.nickname,
             email: data.email,
+            current_password: data.current_password || null,
         });
         accountState.user = result.user;
         updateVisibleUserName(result.user);

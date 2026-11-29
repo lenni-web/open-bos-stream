@@ -323,6 +323,7 @@ def world(template: Path, tmp_path: Path, monkeypatch):
     monkeypatch.setattr(config_api.loader, "load",
                         lambda: container.config.model_copy(deep=True, update={"sources": _sources(ids)}))
     _fake_hardware(monkeypatch, tmp_path)
+    monkeypatch.setattr(container.account_mail_service, "send_link", lambda *args: None)
 
     def update_source(source_id, changed) -> None:
         result.published.append(f"Empfang {source_id}")
@@ -381,6 +382,8 @@ GATE_LEVELS = {
 GATES = {
     "public": """
         GET /auth/status; POST /auth/login; POST /auth/logout; POST /auth/setup
+        GET /passwort; POST /auth/password/forgot; POST /auth/password/check
+        POST /auth/password/set
         GET /dji; GET /g/{token}; GET /login; GET /sw.js; GET /display/stream
         POST /internal/mediamtx/auth
         GET /map/api/v1/workspaces/{workspace_id}/element-groups
@@ -479,6 +482,7 @@ GATES = {
         PATCH /api/org/organizations/{organization_id}
         DELETE /api/org/organizations/{organization_id}
         GET /api/org/users; POST /api/org/users; PATCH /api/org/users/{user_id}
+        POST /api/org/users/{user_id}/password-link
         DELETE /api/org/users/{user_id}
         PUT /api/org/users/{user_id}/memberships/{organization_id}
         DELETE /api/org/users/{user_id}/memberships/{organization_id}
@@ -736,6 +740,9 @@ def _organisation_rules() -> list:
         rule(f"PATCH {user}", USERS + "/{chef}", who("super"), {"nickname": "x"}, "Superadmin-Konto"),
         rule(f"PATCH {user}", USERS + "/{opfer}", who("super"), {"platform_admin": True}, "zum Superadmin"),
         rule(f"DELETE {user}", USERS + "/{opfer}", admin_b),
+        rule(f"POST {user}/password-link", USERS + "/{opfer}/password-link", admin_b),
+        rule(f"POST {user}/password-link", USERS + "/{doppelt}/password-link", server, case="auch in OF C"),
+        rule(f"POST {user}/password-link", USERS + "/{chef}/password-link", who("super"), case="Superadmin-Konto"),
         rule(f"PUT {membership}", USERS + "/{opfer}/memberships/{b}", admin_b, {"roles": ["admin"]}),
         rule(f"PUT {membership}", USERS + "/{chef}/memberships/{b}", who("super"), {"roles": ["viewer"]}, "Superadmin-Konto"),
         rule(f"DELETE {membership}", USERS + "/{opfer}/memberships/{b}", admin_b),

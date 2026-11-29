@@ -497,6 +497,8 @@ class NotificationConfig(BaseModel):
     """E-Mail-Benachrichtigung bei Störungen (Passwort separat gespeichert)."""
 
     enabled: bool = False
+    # Einladung, „Passwort vergessen“ und Hinweise an einzelne Konten.
+    account_mails: bool = False
     smtp_host: str = Field(default="", max_length=255)
     smtp_port: int = Field(default=587, ge=1, le=65535)
     security: Literal["starttls", "ssl", "none"] = "starttls"
@@ -540,6 +542,8 @@ class NotificationConfig(BaseModel):
                 raise ValueError("Für E-Mail-Benachrichtigungen fehlt der Absender.")
             if not self.recipients:
                 raise ValueError("Mindestens ein Empfänger ist erforderlich.")
+        if self.account_mails and not (self.smtp_host and self.sender):
+            raise ValueError("Für Konto-E-Mails fehlen SMTP-Server und Absender.")
         return self
 
 

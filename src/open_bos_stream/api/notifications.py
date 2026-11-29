@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from open_bos_stream.auth.roles import SUPERADMIN
 from open_bos_stream.core.container import (
+    account_mail_service,
     config_apply_service,
     notification_service,
     server_event_log,
@@ -37,6 +38,8 @@ def _settings_payload() -> dict:
     return {
         **notification_service.settings.model_dump(),
         "password_set": notification_service.password_set,
+        # Leer: Ohne öffentliche HTTPS-Adresse gibt es keine Konto-E-Mails.
+        "public_url": account_mail_service.base_url,
         "last_result": notification_service.status() or None,
     }
 

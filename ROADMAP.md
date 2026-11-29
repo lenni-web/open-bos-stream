@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.7** (2026-11-29): Konto-E-Mails: Einladung, „Passwort vergessen“
+  und Hinweise bei Änderungen am Konto
 - **0.28.6** (2026-11-29): Gastlinks unter „Livebilder“ verwalten,
   „Einstellungen“ für Drohnenteams ausgeblendet
 - **0.28.5** (2026-11-29): Superadmins simulieren Konten und Rollen, um

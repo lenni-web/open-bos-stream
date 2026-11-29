@@ -14,6 +14,7 @@ PUBLIC_PREFIXES = (
     "/auth/setup",
     "/auth/login",
     "/auth/logout",
+    "/auth/password/",
     "/login",
     "/display/stream",
     "/internal/mediamtx/auth",
@@ -91,8 +92,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
             )
             return response
 
-        # "/dji": Anmeldeseite für Pilot 2 (exakt, kein Präfix).
-        if path == "/dji" or path.startswith(PUBLIC_PREFIXES):
+        # "/dji": Anmeldeseite für Pilot 2, "/passwort": Passwort setzen
+        # (beide exakt, kein Präfix).
+        if path in ("/dji", "/passwort") or path.startswith(PUBLIC_PREFIXES):
             return await call_next(request)
 
         if not self.service.configured:

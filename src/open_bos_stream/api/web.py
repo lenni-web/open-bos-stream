@@ -14,7 +14,7 @@ from open_bos_stream.auth.permissions import (
     is_superadmin,
     public_user,
 )
-from open_bos_stream.core.container import auth_service
+from open_bos_stream.core.container import account_mail_service, auth_service
 from open_bos_stream.core.installation import installation_profile
 from open_bos_stream.auth.roles import PUBLIC, VIEWER
 
@@ -110,6 +110,22 @@ async def login_page(request: Request):
         context={
             "request": request,
             "version": VERSION,
+            "account_mails": account_mail_service.available,
+        },
+    )
+
+
+@router.get("/passwort", response_class=HTMLResponse, dependencies=[PUBLIC])
+async def password_page(request: Request):
+    """Passwort anfordern bzw. über den Link aus der E-Mail setzen."""
+
+    return templates.TemplateResponse(
+        request=request,
+        name="password.html",
+        context={
+            "request": request,
+            "version": VERSION,
+            "account_mails": account_mail_service.available,
         },
     )
 

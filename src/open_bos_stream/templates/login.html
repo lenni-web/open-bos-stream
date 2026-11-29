@@ -74,6 +74,9 @@
             </button>
             <p id="auth-error" class="save-status is-error"></p>
         </form>
+        {% if account_mails %}
+        <a class="auth-link" href="/passwort">Passwort vergessen?</a>
+        {% endif %}
         <a
             class="auth-info-link"
             href="/static/docs/open-bos-stream-funktionsuebersicht.pdf?v={{ version }}"

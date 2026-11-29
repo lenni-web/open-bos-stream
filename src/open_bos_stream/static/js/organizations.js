@@ -810,15 +810,22 @@ function createOrgUser(event) {
     event.preventDefault();
     const form = event.target;
     const data = Object.fromEntries(new FormData(form).entries());
-    let created = "";
+    let message = "";
     orgAction(async () => {
         const result = await api.post("/api/org/users", {
             ...data,
+            invite: data.invite === "on",
             organization_id: Number(data.organization_id),
         });
         showCreatedUser(result.user.id);
-        created = result.user.username;
-    }, () => `Konto angelegt. Anmeldung mit dem Benutzernamen „${created}“.`);
+        message = `Konto angelegt. Anmeldung mit dem Benutzernamen „${result.user.username}“.`;
+        if (result.invited) {
+            message += ` Die Einladung ging an ${result.user.email}.`;
+        } else if (result.mail_error) {
+            message += ` Die Einladung wurde NICHT versendet (${result.mail_error}) –`
+                + " bitte im Konto „Einladung senden“ wählen.";
+        }
+    }, () => message);
 }
 
 function saveUser(id) {
@@ -846,6 +853,10 @@ function saveUser(id) {
         payload.password = value("password").value;
     }
     orgAction(() => api.patch(`/api/org/users/${id}`, payload), "Konto gespeichert.");
+}
+
+function sendPasswordLink(id) {
+    orgAction(() => api.post(`/api/org/users/${id}/password-link`, {}), "E-Mail mit Link versendet.");
 }
 
 function deleteUser(id, username) {

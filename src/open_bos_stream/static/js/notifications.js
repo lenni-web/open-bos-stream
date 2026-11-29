@@ -35,6 +35,10 @@ function renderNotificationSettings() {
         return;
     }
     notificationElement("enabled").checked = Boolean(settings.enabled);
+    notificationElement("account-mails").checked = Boolean(settings.account_mails);
+    notificationElement("account-mails-hint").textContent = settings.public_url
+        ? `Links in den E-Mails führen zu ${settings.public_url}.`
+        : "Nicht möglich: Es ist keine öffentliche HTTPS-Adresse eingerichtet.";
     notificationElement("host").value = settings.smtp_host ?? "";
     notificationElement("port").value = settings.smtp_port ?? 587;
     notificationElement("security").value = settings.security ?? "starttls";
@@ -76,6 +80,7 @@ function collectNotificationSettings() {
     });
     return {
         enabled: notificationElement("enabled").checked,
+        account_mails: notificationElement("account-mails").checked,
         smtp_host: notificationElement("host").value.trim(),
         smtp_port: Number(notificationElement("port").value) || 587,
         security: notificationElement("security").value,
@@ -109,11 +114,11 @@ async function saveNotificationSettings() {
     setNotificationButtonsDisabled(true);
     setNotificationStatus("Wird gespeichert …");
     try {
-        const result = await persistNotificationSettings();
+        await persistNotificationSettings();
         setNotificationStatus(
             notificationSettings.enabled
                 ? "Gespeichert. Störungen werden per E-Mail gemeldet."
-                : "Gespeichert. Benachrichtigungen sind ausgeschaltet."
+                : "Gespeichert. Störungsmeldungen sind ausgeschaltet."
         );
     } catch (error) {
         const message = cleanValidationMessage(error.message);

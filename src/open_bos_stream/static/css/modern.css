@@ -1592,3 +1592,20 @@ body {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* Nebenlinks der Anmeldung (Passwort vergessen, zurück zur Anmeldung). */
+.auth-card .auth-link {
+    display: block;
+    margin-top: 12px;
+    text-align: center;
+    color: inherit;
+    text-decoration: underline;
+}
+
+.auth-card form[hidden] {
+    display: none;
+}
+
+.form-field[data-start-password][hidden] {
+    display: none;
+}

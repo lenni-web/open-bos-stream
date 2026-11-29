@@ -280,6 +280,10 @@ function renderUserAccountCard(user) {
             <div class="org-form-actions">
                 <button class="bos-button bos-button-small bos-button-green" type="button"
                     onclick="saveUser(${user.id})">Konto speichern</button>
+                ${orgState.meta?.account_mails && user.email && user.active ? `
+                <button class="bos-button bos-button-small" type="button"
+                    onclick="sendPasswordLink(${user.id})">${user.last_login_at
+                        ? "Passwort-Link senden" : "Einladung senden"}</button>` : ""}
                 ${user.id === ownId ? "" : `
                 <button class="bos-button bos-button-small app-logout" type="button"
                     onclick="deleteUser(${user.id}, '${escapeHTML(user.username)}')">Konto löschen</button>`}
@@ -450,13 +454,21 @@ function renderNewUserForm() {
                 </label>
                 ${userNameFields()}
                 <label class="form-field">
-                    <span>E-Mail (optional, auch zur Anmeldung)</span>
-                    <input class="bos-input" name="email" type="email" maxlength="254">
+                    <span>E-Mail (${orgState.meta?.account_mails
+                        ? "für die Einladung nötig" : "optional"}, auch zur Anmeldung)</span>
+                    <input class="bos-input" name="email" type="email" maxlength="254"
+                        ${orgState.meta?.account_mails ? "required" : ""}>
                 </label>
-                <label class="form-field">
+                ${orgState.meta?.account_mails ? `
+                <label class="switch-row">
+                    <input type="checkbox" name="invite" checked onchange="toggleInvite(this)">
+                    <span><strong>Per E-Mail einladen</strong>
+                        <small>Das Konto legt sein Passwort selbst fest (Link gilt 7 Tage).</small></span>
+                </label>` : ""}
+                <label class="form-field" data-start-password ${orgState.meta?.account_mails ? "hidden" : ""}>
                     <span>Startpasswort (mind. 10 Zeichen)</span>
-                    <input class="bos-input" name="password" type="password" required minlength="10"
-                        autocomplete="new-password">
+                    <input class="bos-input" name="password" type="password" minlength="10"
+                        ${orgState.meta?.account_mails ? "disabled" : "required"} autocomplete="new-password">
                 </label>
                 <label class="form-field">
                     <span>Organisation</span>
@@ -558,6 +570,15 @@ function toggleUser(id) {
     userList.open = userList.open === id ? null : id;
     renderUserResults();
     document.querySelector(`[data-user-row="${id}"]`)?.focus();
+}
+
+// Mit Einladung braucht es kein Startpasswort, dafür eine E-Mail-Adresse.
+function toggleInvite(input) {
+    const form = input.form;
+    form.querySelector("[data-start-password]").hidden = input.checked;
+    form.elements.password.disabled = input.checked;
+    form.elements.password.required = !input.checked;
+    form.elements.email.required = input.checked;
 }
 
 function toggleNewUser() {

@@ -12,12 +12,14 @@ Rechte:
 
 from __future__ import annotations
 
+import secrets
 from datetime import date
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from open_bos_stream.auth.middleware import secure_cookies
+from open_bos_stream.auth.password_links import INVITE, RESET
 from open_bos_stream.auth.permissions import (
     FLAGS,
     LEVEL_NAMES,
@@ -32,12 +34,14 @@ from open_bos_stream.auth.permissions import (
 from open_bos_stream.auth.roles import SUPERADMIN, VIEWER, need
 from open_bos_stream.auth.service import AuthError
 from open_bos_stream.core.container import (
+    account_mail_service,
     auth_service,
     config as runtime_config,
     login_rate_limiter,
     server_event_log,
 )
 from open_bos_stream.core.models import EMAIL_ADDRESS_PATTERN
+from open_bos_stream.notifications.mailer import MailDeliveryError
 from open_bos_stream.db.schema import (
     ORGANIZATION_KINDS,
     ORGANIZATION_PARENT_KINDS,
@@ -70,7 +74,9 @@ class OrganizationUpdate(BaseModel):
 
 class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=32)
-    password: str = Field(min_length=10, max_length=1024)
+    # Leer bei Einladung per E-Mail: Das Konto setzt sein Passwort selbst.
+    password: str = Field(default="", max_length=1024)
+    invite: bool = False
     first_name: str = Field(min_length=1, max_length=60)
     last_name: str = Field(min_length=1, max_length=60)
     nickname: str = Field(default="", max_length=40)
@@ -259,6 +265,7 @@ def meta() -> dict:
         "role_kinds": {role["key"]: role["organization_kind"] for role in roles},
         # Reihenfolge für Listen: höhere Zahl zuerst.
         "role_ranks": {role["key"]: role["position"] for role in roles},
+        "account_mails": account_mail_service.available,
         "qualification_kinds": QUALIFICATION_KINDS,
     }
 
@@ -490,10 +497,20 @@ def create_user(payload: UserCreate, request: Request) -> dict:
     if _org().role(payload.role) is None:
         raise HTTPException(status_code=422, detail="Unbekannte Rolle.")
     _require_grantable(request, [payload.role], payload.organization_id)
+    password = payload.password
+    if payload.invite:
+        if not account_mail_service.available:
+            raise HTTPException(status_code=409, detail="Konto-E-Mails sind nicht eingerichtet.")
+        if not EMAIL_ADDRESS_PATTERN.match(payload.email.strip()):
+            raise HTTPException(status_code=422, detail="Für die Einladung fehlt eine gültige E-Mail-Adresse.")
+        # Unbekannter Platzhalter, bis das Konto selbst eines setzt.
+        password = secrets.token_urlsafe(32)
+    elif len(password) < 10:
+        raise HTTPException(status_code=422, detail="Das Passwort muss mindestens 10 Zeichen haben.")
     try:
         created = auth_service.create_user(
             payload.username,
-            payload.password,
+            password,
             payload.role,
             organization_id=payload.organization_id,
             display_name=payload.display_name,
@@ -511,10 +528,32 @@ def create_user(payload: UserCreate, request: Request) -> dict:
         actor=_actor(request),
         organization_id=payload.organization_id,
     )
+    # Das Konto besteht auch bei Versandfehler; der Link lässt sich nachsenden.
+    mail_error = ""
+    if payload.invite:
+        try:
+            account_mail_service.send_link(created["user_id"], INVITE)
+        except MailDeliveryError as exc:
+            mail_error = str(exc)
     return {
         "success": True,
+        "invited": payload.invite and not mail_error,
+        "mail_error": mail_error,
         "user": _public_user(request, _org().user_by_id(created["user_id"])),
     }
+
+
+@router.post("/users/{user_id}/password-link", dependencies=[need(("users", MANAGE))])
+def send_password_link(user_id: int, request: Request) -> dict:
+    """Einladung (noch nie angemeldet) bzw. Reset-Link an das Konto senden."""
+
+    target = _require_account(request, user_id)
+    try:
+        account_mail_service.send_link(user_id, RESET if target["last_login_at"] else INVITE)
+    except MailDeliveryError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    _org().audit(_actor(request), "Passwort-Link gesendet", target["username"])
+    return {"success": True}
 
 
 @router.patch("/users/{user_id}", dependencies=[need(("users", MANAGE))])
@@ -538,6 +577,7 @@ def update_user(user_id: int, payload: UserUpdate, request: Request) -> dict:
             _org().update_user(user_id, actor=_actor(request), **changes)
     except (AuthError, OrgError) as exc:
         raise _org_error(exc) from exc
+    _mail_account_changes(target, password_changed=bool(password))
     return {"success": True, "user": _public_user(request, _org().user_by_id(user_id))}
 
 
@@ -597,6 +637,17 @@ def remove_membership(user_id: int, organization_id: int, request: Request) -> d
     ], organization_id)
     org.remove_membership(user_id, organization_id, actor=_actor(request))
     return {"success": True, "user": _public_user(request, org.user_by_id(user_id))}
+
+
+def _mail_account_changes(before: dict, *, password_changed: bool) -> None:
+    """Betroffene über Passwort- und Adressänderungen informieren."""
+
+    after = _org().user_by_id(before["id"])
+    previous = before["email"].strip()
+    if previous and previous.casefold() != after["email"].strip().casefold():
+        account_mail_service.email_changed(before["id"], previous)
+    if password_changed:
+        account_mail_service.password_changed(before["id"])
 
 
 # ---------------------------------------------------------
@@ -694,6 +745,8 @@ def _own_account(org, stored: dict) -> dict:
         "nickname": stored.get("nickname", ""),
         "email": stored["email"],
         "platform_admin": bool(stored.get("platform_admin")),
+        # Die Adresse setzt das Passwort zurück, ändern also nur mit Passwort.
+        "email_needs_password": account_mail_service.available,
         "created_at": stored.get("created_at"),
         "last_login_at": stored.get("last_login_at"),
         "memberships": [
@@ -706,6 +759,23 @@ def _own_account(org, stored: dict) -> dict:
         "qualifications": org.qualifications(stored["id"]),
         "rights": _own_rights(org, stored),
     }
+
+
+def _verify_current_password(request: Request, stored: dict, password: str | None) -> None:
+    """Mit Anmeldesperre, damit sich das Passwort nicht erraten lässt."""
+
+    client_ip = request.client.host if request.client else "unknown"
+    retry_after = login_rate_limiter.retry_after(stored["username"], client_ip)
+    if retry_after:
+        raise HTTPException(
+            status_code=429,
+            detail="Zu viele Fehlversuche. Bitte später erneut versuchen.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    if not auth_service._verify_password(password or "", stored["password_hash"]):
+        login_rate_limiter.record_failure(stored["username"], client_ip)
+        raise HTTPException(status_code=403, detail="Das bisherige Passwort ist falsch.")
+    login_rate_limiter.record_success(stored["username"], client_ip)
 
 
 @router.get("/me", dependencies=[VIEWER])
@@ -740,29 +810,21 @@ def update_me(payload: OwnAccountUpdate, request: Request, response: Response) -
             org.ensure_email_free(email, stored["id"])
         except OrgError as exc:
             raise _org_error(exc) from exc
+        if account_mail_service.available and email.casefold() != stored["email"].strip().casefold():
+            _verify_current_password(request, stored, payload.current_password)
         changes["email"] = email
     password_changed = False
     if payload.new_password:
-        client_ip = request.client.host if request.client else "unknown"
-        retry_after = login_rate_limiter.retry_after(stored["username"], client_ip)
-        if retry_after:
-            raise HTTPException(
-                status_code=429,
-                detail="Zu viele Fehlversuche. Bitte später erneut versuchen.",
-                headers={"Retry-After": str(retry_after)},
-            )
-        if not auth_service._verify_password(payload.current_password or "", stored["password_hash"]):
-            login_rate_limiter.record_failure(stored["username"], client_ip)
-            raise HTTPException(status_code=403, detail="Das bisherige Passwort ist falsch.")
+        _verify_current_password(request, stored, payload.current_password)
         if payload.new_password == payload.current_password:
             raise HTTPException(status_code=422, detail="Das neue Passwort muss sich vom bisherigen unterscheiden.")
         if payload.new_password.strip().lower() == stored["username"]:
             raise HTTPException(status_code=422, detail="Das Passwort darf nicht dem Benutzernamen entsprechen.")
-        login_rate_limiter.record_success(stored["username"], client_ip)
         auth_service.set_password(stored["id"], payload.new_password, actor=stored["username"])
         password_changed = True
     if changes:
         org.update_user(stored["id"], actor=stored["username"], **changes)
+    _mail_account_changes(stored, password_changed=password_changed)
     if password_changed:
         # Andere Sitzungen enden mit dem alten Passwort; diese bleibt bestehen.
         session = auth_service._session_user(org.user_by_id(stored["id"]))

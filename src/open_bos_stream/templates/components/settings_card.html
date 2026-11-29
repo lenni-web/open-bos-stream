@@ -92,7 +92,7 @@
                 <div>
                     <span class="section-kicker">Alarmierung</span>
                     <h2>Benachrichtigungen</h2>
-                    <p>E-Mail bei Störungen, mit Entwarnung sobald wieder alles läuft.</p>
+                    <p>E-Mail bei Störungen, mit Entwarnung sobald wieder alles läuft, und E-Mails an Konten.</p>
                 </div>
             </div>
 
@@ -104,6 +104,18 @@
                         Kurze Aussetzer werden abgewartet, und jede Störung wird
                         höchstens alle zehn Minuten gemeldet.
                     </small>
+                </span>
+            </label>
+
+            <label class="switch-row">
+                <input id="cfg-notify-account-mails" type="checkbox">
+                <span>
+                    <strong>Konto-E-Mails senden</strong>
+                    <small>
+                        Einladung beim Anlegen, „Passwort vergessen“ und Hinweis bei
+                        geändertem Passwort oder geänderter Adresse.
+                    </small>
+                    <small id="cfg-notify-account-mails-hint"></small>
                 </span>
             </label>
 

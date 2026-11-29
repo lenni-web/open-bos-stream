@@ -126,6 +126,22 @@ roles = Table(
     Column("position", Integer, nullable=False),
 )
 
+# Einmal-Links zum Setzen des Passworts (auth/password_links.py).
+password_links = Table(
+    "password_links",
+    metadata,
+    Column(
+        "user_id",
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("token_hash", String(64), nullable=False, unique=True),
+    Column("purpose", String(8), nullable=False),
+    Column("stamp", String(64), nullable=False),
+    Column("expires_at", Integer, nullable=False),
+)
+
 role_permissions = Table(
     "role_permissions",
     metadata,

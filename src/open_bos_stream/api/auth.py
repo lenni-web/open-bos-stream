@@ -6,8 +6,10 @@ from pydantic import BaseModel, Field
 
 from open_bos_stream.auth import simulation
 from open_bos_stream.auth.middleware import secure_cookies
+from open_bos_stream.auth.rate_limit import SHARED_PROXY_ADDRESSES
 from open_bos_stream.auth.service import AuthError
 from open_bos_stream.core.container import (
+    account_mail_service,
     auth_service,
     config,
     login_rate_limiter,
@@ -106,6 +108,66 @@ async def login(payload: Credentials, request: Request, response: Response):
     login_rate_limiter.record_success(login_name, client_ip)
     _set_session(request, response, auth_service.create_token(user))
     return {"success": True, "user": public_user(user)}
+
+
+FORGOT_MESSAGE = (
+    "Wenn es zu dieser Angabe ein aktives Konto mit E-Mail-Adresse gibt, "
+    "ist jetzt eine Nachricht unterwegs."
+)
+LINK_INVALID = "Der Link ist ungültig, abgelaufen oder bereits benutzt."
+
+
+class ForgotRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=254)
+
+
+class LinkRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
+
+
+class NewPasswordRequest(LinkRequest):
+    password: str = Field(min_length=10, max_length=1024)
+
+
+@router.post("/password/forgot", dependencies=[PUBLIC])
+def forgot_password(payload: ForgotRequest, request: Request):
+    """Antwortet immer gleich, damit sich keine Konten erraten lassen."""
+
+    if not account_mail_service.available:
+        raise HTTPException(status_code=409, detail="Konto-E-Mails sind nicht eingerichtet.")
+    client_ip = request.client.host if request.client else "unknown"
+    # Hinter einem lokalen Proxy teilen sich alle Geräte eine Adresse.
+    if client_ip not in SHARED_PROXY_ADDRESSES and not account_mail_service.client_limit.allow(client_ip):
+        raise HTTPException(status_code=429, detail="Zu viele Anfragen. Bitte später erneut versuchen.")
+    account_mail_service.request_reset(payload.username)
+    return {"success": True, "message": FORGOT_MESSAGE}
+
+
+@router.post("/password/check", dependencies=[PUBLIC])
+def check_password_link(payload: LinkRequest):
+    resolved = account_mail_service.links.resolve(payload.token)
+    if resolved is None:
+        raise HTTPException(status_code=410, detail=LINK_INVALID)
+    account, purpose = resolved
+    return {"username": account["username"], "purpose": purpose}
+
+
+@router.post("/password/set", dependencies=[PUBLIC])
+def set_password_by_link(payload: NewPasswordRequest, request: Request):
+    links = account_mail_service.links
+    resolved = links.resolve(payload.token)
+    if resolved is None:
+        raise HTTPException(status_code=410, detail=LINK_INVALID)
+    account = resolved[0]
+    if payload.password.strip().lower() == account["username"]:
+        raise HTTPException(status_code=422, detail="Das Passwort darf nicht dem Benutzernamen entsprechen.")
+    if not links.consume(payload.token):
+        raise HTTPException(status_code=410, detail=LINK_INVALID)
+    auth_service.set_password(account["id"], payload.password, actor=account["username"])
+    client_ip = request.client.host if request.client else "unknown"
+    login_rate_limiter.record_success(account["username"], client_ip)
+    account_mail_service.password_changed(account["id"])
+    return {"success": True, "username": account["username"]}
 
 
 @router.get("/media-access", status_code=204, dependencies=[GUEST])

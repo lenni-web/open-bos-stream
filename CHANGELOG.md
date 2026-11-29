@@ -11,6 +11,30 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.28.7] - 2026-11-29
+
+Konto-E-Mails: Einladung, „Passwort vergessen“ und Änderungshinweise.
+
+### Added
+
+- Neue Konten lassen sich per E-Mail einladen; das Passwort legen sie über
+  einen Link selbst fest (7 Tage gültig, nur einmal). Im Konto lässt sich
+  die Einladung bzw. ein Passwort-Link erneut senden.
+- „Passwort vergessen?“ auf der Anmeldeseite (Link eine Stunde gültig).
+- Hinweis per E-Mail nach jeder Passwortänderung und an die bisherige
+  Adresse, wenn sich die E-Mail-Adresse ändert.
+- Einschalten unter Einstellungen → Benachrichtigungen → „Konto-E-Mails
+  senden“. Voraussetzung: SMTP-Server, Absender und eine öffentliche
+  HTTPS-Adresse.
+
+### Changed
+
+- Bei eingeschalteten Konto-E-Mails verlangt das Ändern der eigenen
+  E-Mail-Adresse das aktuelle Passwort.
+- E-Mails tragen eine Message-ID der Absender-Domain.
+
+---
+
 ## [0.28.6] - 2026-11-29
 
 Gastlinks unter Livebilder.

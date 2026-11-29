@@ -33,6 +33,7 @@ from open_bos_stream.media.storage import MediaStorageService
 from open_bos_stream.auth.service import AuthService
 from open_bos_stream.auth.guest_links import GuestLinkStore
 from open_bos_stream.core.event_log import ServerEventLog
+from open_bos_stream.notifications.account_mail import AccountMailService
 from open_bos_stream.notifications.service import NotificationService
 from open_bos_stream.notifications.push_service import PushService
 from open_bos_stream.auth.rate_limit import LoginRateLimiter
@@ -183,6 +184,12 @@ snapshot_service = SnapshotService(
 
 notification_service = NotificationService(
     config,
+    event_log=server_event_log,
+)
+
+account_mail_service = AccountMailService(
+    auth_service,
+    notification_service,
     event_log=server_event_log,
 )
 
