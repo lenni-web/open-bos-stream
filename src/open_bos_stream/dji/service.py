@@ -51,6 +51,8 @@ logger = logging.getLogger(__name__)
 
 BUFFER_HOURS = 24
 ONLINE_SECONDS = 30
+# Spur ohne Einsatz: Nach so langer Pause beginnt ein neuer Flug.
+FLIGHT_GAP = timedelta(minutes=5)
 PERSON_SECONDS = 120
 MAX_PAYLOAD = 256 * 1024
 TRACK_LIMIT = 2000
@@ -79,6 +81,8 @@ class DroneService:
         self._lock = threading.RLock()
         self._live: dict[str, dict] = {}
         self._persons: dict[int, dict[str, dict]] = {}
+        # Laufende Flugspur je Drohne, nur im Speicher.
+        self._flights: dict[str, dict] = {}
         self._seen: dict[str, datetime] = {}
         self._purged: datetime | None = None
         self.live = LiveControl()
@@ -133,6 +137,8 @@ class DroneService:
                 if previous and now - previous["at"] > timedelta(seconds=ONLINE_SECONDS):
                     self.live.offline(serial)
             self._remember(serial, values, now)
+            if device["kind"] == "aircraft":
+                self._trace(serial, values, now)
             incident_id = self._incident_for(device)
             if incident_id is None and channel == "osd" and device["kind"] == "aircraft":
                 incident_id = self._auto_assign(device)
@@ -206,6 +212,39 @@ class DroneService:
             entry = self._live[serial] = {"values": {}, "at": now}
         entry["values"].update(values)
         entry["at"] = now
+
+    def _trace(self, serial: str, values: dict, now: datetime) -> None:
+        if "latitude" not in values or "longitude" not in values:
+            return
+        millis = int(now.timestamp() * 1000)
+        flight = self._flights.get(serial)
+        if flight is None or now - flight["at"] > FLIGHT_GAP:
+            flight = self._flights[serial] = {"started": millis, "at": now, "points": []}
+        flight["at"] = now
+        points = flight["points"]
+        position = (values["longitude"], values["latitude"])
+        if points and points[-1][1:] == position:
+            return
+        # Streng steigend: Die Karte fragt nur nach neueren Punkten.
+        points.append((max(millis, points[-1][0] + 1) if points else millis, *position))
+        if len(points) > TRACK_LIMIT:
+            # Älteres ausdünnen, das letzte Stück bleibt genau.
+            recent = TRACK_LIMIT // 4
+            points[:-recent] = points[:-recent:2]
+
+    def flight(self, serial: str, after: int = 0) -> dict:
+        """Spur des laufenden Flugs ab ``after`` (Millisekunden)."""
+
+        with self._lock:
+            flight = self._flights.get(serial)
+            if flight is None:
+                return {"flight": 0, "track": [], "last": after}
+            points = [point for point in flight["points"] if point[0] > after]
+            return {
+                "flight": flight["started"],
+                "track": [[lon, lat] for _, lon, lat in points],
+                "last": points[-1][0] if points else after,
+            }
 
     def _record(self, incident_id, serial, topic, text, values, now) -> None:
         with self._engine.begin() as connection:
@@ -495,6 +534,10 @@ class DroneService:
                 connection.execute(update(dji_devices).where(dji_devices.c.serial == serial).values(**values))
             if values.get("blocked"):
                 self._live.pop(serial, None)
+            moved = values.get("organization_id", device["organization_id"]) != device["organization_id"]
+            if values.get("blocked") or moved:
+                # Eine neue Wehr sieht keine frühere Spur.
+                self._flights.pop(serial, None)
         self.org.audit(
             user.get("display_name") or user["username"], "DJI-Gerät geändert",
             f"{values.get('name') or device['name'] or device['model']} ({serial})",
@@ -515,6 +558,7 @@ class DroneService:
                     raise IncidentError("Die Drohne ist gerade in einem Einsatz.")
                 connection.execute(delete(dji_devices).where(dji_devices.c.serial == serial))
             self._live.pop(serial, None)
+            self._flights.pop(serial, None)
         self.org.audit(
             user.get("display_name") or user["username"], "DJI-Gerät entfernt",
             f"{device['name'] or device['model']} ({serial})", device["organization_id"],

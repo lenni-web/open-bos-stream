@@ -11,6 +11,17 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.28.4] - 2026-11-29
+
+Flugspur auf der Karte.
+
+### Added
+
+- Karte ohne gewählten Einsatz: Sendende Drohnen zeigen die Spur ihres
+  laufenden Flugs.
+
+---
+
 ## [0.28.3] - 2026-11-29
 
 Aktuelle Funktionsübersicht.

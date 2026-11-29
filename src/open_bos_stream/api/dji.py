@@ -409,17 +409,19 @@ async def change_lens(serial: str, payload: LensIn, request: Request) -> dict:
 
 
 @router.get("/api/dji/live", dependencies=[VIEWER])
-async def live_drones(request: Request) -> dict:
+async def live_drones(request: Request, after: int = 0) -> dict:
     """Aktuell sendende Drohnen für die Karte ohne gewählten Einsatz."""
 
-    devices = await run_in_threadpool(drone_service().devices, _user(request))
-    return {
-        "drones": [
-            {"serial": item["serial"], "name": item["name"] or item["model"], "state": item["state"]}
-            for item in devices
-            if item["kind"] == "aircraft" and item["state"]["online"] and "latitude" in item["state"]
-        ]
-    }
+    service = drone_service()
+    devices = await run_in_threadpool(service.devices, _user(request))
+    drones = [
+        {"serial": item["serial"], "name": item["name"] or item["model"], "state": item["state"]}
+        | service.flight(item["serial"], max(0, after))
+        for item in devices
+        if item["kind"] == "aircraft" and item["state"]["online"] and "latitude" in item["state"]
+    ]
+    last = max((drone.pop("last") for drone in drones), default=after)
+    return {"drones": drones, "last": last}
 
 
 # ----------------------------------------------------------------------

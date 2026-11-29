@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.4** (2026-11-29): Karte zeigt die Flugspur sendender Drohnen auch
+  ohne gewählten Einsatz
 - **0.28.3** (2026-11-29): Funktionsübersicht (PDF) auf der Anmeldeseite auf
   dem Stand 0.28
 - **0.28.2** (2026-11-28): Livebild-Optionen der DJI-Geräte kompakter
@@ -316,7 +318,7 @@ Schwerpunkt bleiben Drohnen und Drohneneinsätze. Geplante Reihenfolge:
 10. **0.28** Lagebild auf der Fernsteuerung:
     - 0.28.0: Quadranten mit Status auf der Karte in Pilot 2 (gebaut,
       Test am Gerät offen)
-    - 0.28.2: andere Drohnen und freiwillig geteilte Standorte in Pilot 2
+    - 0.28.x: andere Drohnen und freiwillig geteilte Standorte in Pilot 2
 11. **0.29** Quadranten abfliegen: Quadrant als Flugroute in Pilot 2 wählen,
     Start immer durch den Fernpiloten; danach in Pilot 2 gezeichnete
     Elemente übernehmen

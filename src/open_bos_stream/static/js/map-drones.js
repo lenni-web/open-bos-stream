@@ -4,7 +4,8 @@
 // Drohnen und Personen auf der Karte
 // ==========================================================
 // Mit gewähltem Einsatz: dessen Drohnen mit Flugspur und geteilte Standorte.
-// Ohne Einsatz: alle gerade sendenden Drohnen, die das Konto sehen darf.
+// Ohne Einsatz: alle gerade sendenden Drohnen, die das Konto sehen darf, mit
+// der Spur des laufenden Flugs.
 
 const DRONE_MAP_POLL_MS = 2000;
 const LOCATION_SEND_MS = 10000;
@@ -14,6 +15,7 @@ const droneMap = {
     incidentId: null,
     after: 0,
     tracks: {},
+    flights: {},     // ohne Einsatz: Spur je Drohne samt Flugkennung
     drones: [],
     persons: [],
     markers: {},
@@ -290,6 +292,7 @@ function droneMapReset(incidentId) {
     droneMap.incidentId = incidentId;
     droneMap.after = 0;
     droneMap.tracks = {};
+    droneMap.flights = {};
     droneMap.drones = [];
     droneMap.persons = [];
     droneMap.streams = [];
@@ -304,6 +307,21 @@ function droneMapRender() {
     droneMapRenderTracks();
     droneMapRenderMarkers();
     droneMapRenderInfo();
+}
+
+// Neue Punkte anhängen; bei einem neuen Flug beginnt die Spur von vorn.
+// Spuren kurz verstummter Drohnen bleiben gemerkt, werden aber nicht gezeigt.
+function droneMapUpdateFlights(data) {
+    droneMap.after = data.last;
+    droneMap.tracks = {};
+    data.drones.forEach(drone => {
+        let known = droneMap.flights[drone.serial];
+        if (known?.flight !== drone.flight) {
+            known = droneMap.flights[drone.serial] = {flight: drone.flight, points: []};
+        }
+        known.points = known.points.concat(drone.track);
+        droneMap.tracks[drone.serial] = known.points;
+    });
 }
 
 async function droneMapPoll() {
@@ -331,8 +349,9 @@ async function droneMapPoll() {
                     droneMapRender();
                 }
             } else if (!incidentMap.guest) {
-                const data = await incidentMapFetch("/api/dji/live");
+                const data = await incidentMapFetch(`/api/dji/live?after=${droneMap.after}`);
                 if (!droneMap.incidentId) {
+                    droneMapUpdateFlights(data);
                     droneMap.drones = data.drones;
                     droneMapRender();
                 }

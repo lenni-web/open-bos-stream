@@ -266,7 +266,9 @@ def test_api_pilot_page_config_and_incident_data(api, monkeypatch, tmp_path) -> 
     assert DRONE in api.get(f"/api/incidents/{incident_id}/telemetry.csv").text
     report = api.get(f"/api/incidents/{incident_id}/report").text
     assert "Aufgezeichnete Drohnendaten" in report and "(DJI Cloud)" in report
-    assert api.get("/api/dji/live").json()["drones"][0]["serial"] == DRONE
+    live = api.get("/api/dji/live").json()
+    assert live["drones"][0]["serial"] == DRONE and live["drones"][0]["track"] and live["last"]
+    assert api.get(f"/api/dji/live?after={live['last']}").json()["drones"][0]["track"] == []
     # Einsatz-Gastlink: Drohnen ja, Personen und Pilotenstandort nein.
     link = api.post(f"/api/incidents/{incident_id}/guest-links", json={"label": "ELW", "hours": 1}).json()
     api.cookies.clear()
@@ -570,3 +572,42 @@ def test_lens_and_quality(setup) -> None:  # noqa: F811
 
 def session_of_kreis(service) -> dict:
     return {"username": "kreis", "role": "admin", "server_admin": True, "org_view": [], "org_admin": []}
+
+
+def test_flight_track_without_incident(setup) -> None:  # noqa: F811
+    clock = Clock()
+    service = DroneService(setup.incidents, clock)
+    topology(service)
+    claim(setup, service)
+    for lat in (53.5, 53.5, 53.6):  # Stillstand zählt nur einmal.
+        clock.tick(seconds=1)
+        osd(service, latitude=lat)
+    first = service.flight(DRONE)
+    assert first["track"] == [[9.5, 53.5], [9.5, 53.6]]
+    assert service.flight(DRONE, first["last"])["track"] == []
+
+    clock.tick(minutes=2)  # kurzes Funkloch: gleicher Flug
+    osd(service, latitude=53.7)
+    again = service.flight(DRONE, first["last"])
+    assert again["flight"] == first["flight"] and again["track"] == [[9.5, 53.7]]
+
+    clock.tick(minutes=6)
+    osd(service, latitude=53.8)
+    new = service.flight(DRONE, again["last"])
+    assert new["flight"] != first["flight"] and new["track"] == [[9.5, 53.8]]
+
+    claim(setup, service)  # Umbenennen in derselben Wehr behält die Spur
+    assert service.flight(DRONE)["track"]
+
+    claim(setup, service, "a")  # neue Wehr sieht die alte Spur nicht
+    assert service.flight(DRONE)["track"] == []
+
+
+def test_flight_track_stays_small(setup) -> None:  # noqa: F811
+    from open_bos_stream.dji.service import TRACK_LIMIT
+
+    service = DroneService(setup.incidents)
+    for step in range(TRACK_LIMIT * 3):
+        service._trace(DRONE, {"longitude": 9.0, "latitude": 53 + step / 1e6}, utc_now())
+    track = service.flight(DRONE)["track"]
+    assert len(track) <= TRACK_LIMIT and track[-1][1] == 53 + (TRACK_LIMIT * 3 - 1) / 1e6
