@@ -43,17 +43,33 @@ function renderGuestLinkSources() {
     `).join("");
 }
 
+// Der Dialog zeigt genau eine Ansicht: Liste, Formular oder neuer Link.
+function showGuestLinkView(view) {
+    const views = {
+        overview: "guest-link-overview",
+        form: "guest-link-form",
+        result: "guest-link-result",
+    };
+    Object.entries(views).forEach(([name, id]) => {
+        document.getElementById(id).hidden = name !== view;
+    });
+}
+
 function openGuestLinkDialog() {
     const dialog = guestLinkDialog();
     if (!dialog) {
         return;
     }
-    document.getElementById("guest-link-form").hidden = false;
-    document.getElementById("guest-link-result").hidden = true;
+    showGuestLinkView("overview");
+    dialog.showModal();
+    loadGuestLinks();
+}
+
+function showGuestLinkForm() {
     document.getElementById("guest-link-status").textContent = "";
     document.getElementById("guest-link-label").value = "";
     renderGuestLinkSources();
-    dialog.showModal();
+    showGuestLinkView("form");
     document.getElementById("guest-link-label").focus();
 }
 
@@ -105,8 +121,7 @@ async function submitGuestLink(event) {
             hours,
         });
         createdGuestLinkUrl = result.url;
-        document.getElementById("guest-link-form").hidden = true;
-        document.getElementById("guest-link-result").hidden = false;
+        showGuestLinkView("result");
         document.getElementById("guest-link-url").value = result.url;
         document.getElementById("guest-link-summary").textContent =
             `„${result.link.label}“ · ` +
@@ -117,7 +132,6 @@ async function submitGuestLink(event) {
         renderGuestLinkQr(result.url);
         // Das Ereignisprotokoll erhält die Meldung vom Server.
         refreshDashboard?.();
-        loadGuestLinks();
     } catch (error) {
         status.textContent = "Erstellen fehlgeschlagen: " + error.message;
     }
@@ -146,6 +160,35 @@ async function shareGuestLink() {
     }
 }
 
+function guestLinkRow(link) {
+    const state = link.revoked_at
+        ? `gesperrt ${formatGuestLinkTime(link.revoked_at)}` +
+            (link.revoked_by ? ` von ${escapeHTML(link.revoked_by)}` : "")
+        : link.active
+            ? `gültig bis ${formatGuestLinkTime(link.expires_at)}`
+            : `abgelaufen ${formatGuestLinkTime(link.expires_at)}`;
+    return `
+        <div class="guest-link-row ${link.active ? "" : "is-inactive"}">
+            <div>
+                <strong>${escapeHTML(link.label)}</strong>
+                <small>${escapeHTML(
+                    link.sources.map(source => source.name).join(", ")
+                )}</small>
+                <small>
+                    ${state} · erstellt von ${escapeHTML(link.created_by)}
+                    · zuletzt genutzt ${formatGuestLinkTime(link.last_used_at)}
+                </small>
+            </div>
+            ${link.active ? `
+                <button class="bos-button bos-button-small bos-button-red"
+                    type="button" data-revoke-guest-link="${escapeHTML(link.id)}">
+                    Sperren
+                </button>
+            ` : ""}
+        </div>
+    `;
+}
+
 async function loadGuestLinks() {
     const list = document.getElementById("guest-link-list");
     if (!list) {
@@ -159,34 +202,17 @@ async function loadGuestLinks() {
                 '<p class="service-inline-status">Noch keine Gastlinks.</p>';
             return;
         }
-        list.innerHTML = links.map(link => {
-            const state = link.revoked_at
-                ? `gesperrt ${formatGuestLinkTime(link.revoked_at)}` +
-                    (link.revoked_by ? ` von ${escapeHTML(link.revoked_by)}` : "")
-                : link.active
-                    ? `gültig bis ${formatGuestLinkTime(link.expires_at)}`
-                    : `abgelaufen ${formatGuestLinkTime(link.expires_at)}`;
-            return `
-                <div class="guest-link-row ${link.active ? "" : "is-inactive"}">
-                    <div>
-                        <strong>${escapeHTML(link.label)}</strong>
-                        <small>${escapeHTML(
-                            link.sources.map(source => source.name).join(", ")
-                        )}</small>
-                        <small>
-                            ${state} · erstellt von ${escapeHTML(link.created_by)}
-                            · zuletzt genutzt ${formatGuestLinkTime(link.last_used_at)}
-                        </small>
-                    </div>
-                    ${link.active ? `
-                        <button class="bos-button bos-button-small bos-button-red"
-                            type="button" data-revoke-guest-link="${escapeHTML(link.id)}">
-                            Sperren
-                        </button>
-                    ` : ""}
-                </div>
-            `;
-        }).join("");
+        const active = links.filter(link => link.active);
+        const ended = links.filter(link => !link.active);
+        list.innerHTML = (active.length
+            ? active.map(guestLinkRow).join("")
+            : '<p class="service-inline-status">Kein aktiver Gastlink.</p>') +
+            (ended.length
+                ? `<details class="guest-link-ended">
+                    <summary>Abgelaufen oder gesperrt (${ended.length})</summary>
+                    <div class="guest-link-list">${ended.map(guestLinkRow).join("")}</div>
+                </details>`
+                : "");
     } catch (error) {
         list.innerHTML = `<p class="service-inline-status">${
             escapeHTML("Gastlinks konnten nicht geladen werden: " + error.message)
@@ -223,5 +249,4 @@ document.addEventListener("DOMContentLoaded", () => {
                 revokeGuestLink(button.dataset.revokeGuestLink);
             }
         });
-    loadGuestLinks();
 });

@@ -11,6 +11,19 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.28.6] - 2026-11-29
+
+Gastlinks unter Livebilder.
+
+### Changed
+
+- Gastlinks werden unter „Livebilder“ verwaltet: Liste, Sperren und neuer
+  Link in einem Dialog; abgelaufene Links sind eingeklappt.
+- „Einstellungen“ erscheint nur noch für Konten mit Server-Einstellungen und
+  für Superadmins.
+
+---
+
 ## [0.28.5] - 2026-11-29
 
 Ansicht anderer Konten und Rollen prüfen.

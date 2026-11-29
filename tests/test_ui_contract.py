@@ -506,9 +506,9 @@ def test_system_page_is_hidden_from_viewers() -> None:
     assert 'id="nav-system"' not in render_sidebar("viewer")
     # Wehr-Admins ohne Kreisrolle sehen die Systemseite nicht.
     assert 'id="nav-system"' not in render_sidebar("admin", server_admin=False)
-    # Drohnenteams sehen die Einstellungen (Gastlinks), aber nicht System.
+    # Drohnenteams verwalten Gastlinks unter Livebilder, ohne Einstellungen.
     operator = render_sidebar("operator", server_admin=False)
-    assert 'id="nav-settings"' in operator
+    assert 'id="nav-settings"' not in operator
     assert 'id="nav-system"' not in operator
 
 

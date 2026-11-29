@@ -1086,6 +1086,7 @@ body {
 }
 
 .guest-link-dialog form,
+.guest-link-overview,
 .guest-link-result {
     display: grid;
     gap: 14px;
@@ -1136,6 +1137,16 @@ body {
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
+}
+
+.guest-link-ended summary {
+    cursor: pointer;
+    color: var(--bos-muted);
+    font-size: 0.86rem;
+}
+
+.guest-link-ended .guest-link-list {
+    margin-top: 8px;
 }
 
 .guest-link-url {

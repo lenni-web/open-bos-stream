@@ -15,7 +15,7 @@
     {"page": "checklists", "label": "Checklisten", "icon": "checklist", "primary": false, "visible": can.checklists or can.library},
     {"page": "organization", "label": "Organisation", "icon": "tree", "primary": false, "visible": can.organization >= 3},
     {"page": "users", "label": "Benutzer", "icon": "users", "primary": false, "visible": can.users},
-    {"page": "settings", "label": "Einstellungen", "icon": "settings", "primary": false, "visible": can.guestlinks or can.server_admin or can.superadmin},
+    {"page": "settings", "label": "Einstellungen", "icon": "settings", "primary": false, "visible": can.server_admin or can.superadmin},
     {"page": "system", "label": "System", "icon": "system", "primary": false, "visible": can.server_admin},
 ] %}
 {% set secondary_items = nav_items | selectattr("visible") | rejectattr("primary") | list %}

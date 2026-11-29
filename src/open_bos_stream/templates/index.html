@@ -240,7 +240,7 @@
             </div>
             {% endif %}
 
-            {% if can.guestlinks or can.server_admin or can.superadmin %}
+            {% if can.server_admin or can.superadmin %}
             <div
                 id="page-settings"
                 class="page">
@@ -307,14 +307,27 @@
 
 {% if can.guestlinks %}
 
-<dialog id="guest-link-dialog" class="guest-link-dialog" aria-labelledby="guest-link-title">
-    <form id="guest-link-form" method="dialog">
+<dialog id="guest-link-dialog" class="guest-link-dialog" aria-label="Gastlinks">
+    <div id="guest-link-overview" class="guest-link-overview">
         <div>
-            <h2 id="guest-link-title">Gastlink teilen</h2>
+            <h2>Gastlinks</h2>
+            <p>Zeitlich begrenzter Zugang zu ausgewählten Livebildern, ohne Konto.</p>
+        </div>
+        <div id="guest-link-list" class="guest-link-list">
+            <p class="service-inline-status">Wird geladen …</p>
+        </div>
+        <div class="guest-link-actions">
+            <button class="bos-button" type="button" onclick="closeGuestLinkDialog()">Schließen</button>
+            <button class="bos-button bos-button-red" type="button" onclick="showGuestLinkForm()">Neuer Gastlink</button>
+        </div>
+    </div>
+    <form id="guest-link-form" method="dialog" hidden>
+        <div>
+            <h2 id="guest-link-title">Neuer Gastlink</h2>
             <p>
                 Externe Stellen sehen ohne eigenes Konto nur die gewählten
                 Livebilder und die Karte. Der Link läuft automatisch ab und
-                lässt sich jederzeit in den Einstellungen sperren.
+                lässt sich jederzeit unter „Gastlinks“ sperren.
             </p>
         </div>
         <label class="form-field">
@@ -336,7 +349,7 @@
         </label>
         <p id="guest-link-status" role="status"></p>
         <div class="guest-link-actions">
-            <button class="bos-button" type="button" onclick="closeGuestLinkDialog()">Abbrechen</button>
+            <button class="bos-button" type="button" onclick="showGuestLinkView('overview')">Zurück</button>
             <button class="bos-button bos-button-red" type="submit">Link erstellen</button>
         </div>
     </form>

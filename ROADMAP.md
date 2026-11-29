@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.6** (2026-11-29): Gastlinks unter „Livebilder“ verwalten,
+  „Einstellungen“ für Drohnenteams ausgeblendet
 - **0.28.5** (2026-11-29): Superadmins simulieren Konten und Rollen, um
   Sichtbarkeit und Rechte zu prüfen (nur Ansehen)
 - **0.28.4** (2026-11-29): Karte zeigt die Flugspur sendender Drohnen auch

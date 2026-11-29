@@ -938,7 +938,7 @@ Transcoding-Profil oder der Kamera-Substream geprüft werden.
   Flugwetter, Ereignisprotokoll und Weiterleitungen. Ein Klick auf eine Quelle
   öffnet die Livebilder.
 - **Livebilder:** alle Videos der eigenen Organisation mit Vollbild,
-  „Gastlink teilen“ sowie Snapshot und Aufnahme (Drohnenteam, eigene Drohnen). Die Videos
+  „Gastlinks“ sowie Snapshot und Aufnahme (Drohnenteam, eigene Drohnen). Die Videos
   laufen nur, solange diese Seite geöffnet ist; Übersicht, Karte und Wetter
   verbrauchen dadurch keine Videodaten, was vor allem bei Mobilfunk zählt.
 - **Benutzermenü:** Name und Rolle, Darstellung, „Als App installieren“ und
@@ -1051,8 +1051,8 @@ Backoff neu verbunden und unterbricht die übrigen Quellen nicht.
 
 ### Gastlinks für externe Stellen
 
-Drohnenteams, Wehr-Admins und Superadmins erstellen in der Übersicht über
-„Gastlink teilen“ für Quellen ihrer Organisation einen
+Drohnenteams, Wehr-Admins und Superadmins erstellen unter Livebilder über
+„Gastlinks“ → „Neuer Gastlink“ für Quellen ihrer Organisation einen
 Link für Stellen ohne eigenes Konto, z. B. Polizei oder Kreisbrandmeister:
 Bezeichnung, freigegebene Quellen und Gültigkeit (2, 8, 24 oder höchstens
 48 Stunden). Der Link wird einmalig mit QR-Code angezeigt und lässt sich
@@ -1066,7 +1066,7 @@ MediaMTX-Leserprüfung lassen Gäste nur die Streams der gewählten Quellen
 abrufen. Nach Ablauf oder Sperrung endet die Gastansicht innerhalb weniger
 Sekunden.
 
-Unter Einstellungen → „Gastlinks“ stehen alle aktiven Links sowie die in den
+Unter Livebilder → „Gastlinks“ stehen alle aktiven Links sowie, eingeklappt, die in den
 letzten 30 Tagen abgelaufenen oder gesperrten, mit Ersteller, Ablauf und
 letztem Zugriff; ältere werden gelöscht. Jeder Admin kann aktive Links
 sperren. Erstellen, Öffnen, Sperren und Ablauf eines Gastlinks

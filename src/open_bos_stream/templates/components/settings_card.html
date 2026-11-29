@@ -5,7 +5,7 @@
             <span class="page-eyebrow">Konfiguration</span>
             <h1>Einstellungen</h1>
         </div>
-        <p>Aufnahmen, Gastlinks und Serverdienste verwalten. Drohnen werden unter „Drohnen“ eingerichtet.</p>
+        <p>Aufnahmen und Serverdienste verwalten. Drohnen werden unter „Drohnen“ eingerichtet.</p>
     </header>
 
     <div id="settings-content" class="settings-grid">
@@ -440,30 +440,6 @@
                 <small id="cfg-weather-status" role="status">
                     Wird separat und ohne Neustart gespeichert.
                 </small>
-            </div>
-        </section>
-        {% endif %}
-
-        {% if can.guestlinks %}
-        <section class="bos-card settings-section settings-section-guest-links">
-            <div class="settings-section-header">
-                <span class="settings-icon" aria-hidden="true">{{ icon("globe", 20) }}</span>
-                <div>
-                    <span class="section-kicker">Zugriff</span>
-                    <h2>Gastlinks</h2>
-                    <p>Zeitlich begrenzter Zugang zu ausgewählten Livebildern, ohne Konto.</p>
-                </div>
-            </div>
-            <div id="guest-link-list" class="guest-link-list">
-                <p class="service-inline-status">Noch keine Gastlinks.</p>
-            </div>
-            <div class="inline-action">
-                <p id="guest-link-list-status" class="service-inline-status">
-                    Neue Gastlinks entstehen in der Übersicht über „Gastlink teilen“.
-                </p>
-                <button class="bos-button" type="button" onclick="openGuestLinkDialog()">
-                    Gastlink teilen
-                </button>
             </div>
         </section>
         {% endif %}
