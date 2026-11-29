@@ -2,6 +2,6 @@
 Open BOS Drohnen Version
 """
 APP_NAME = "Open BOS Drohnen"
-VERSION = "0.28.2"
+VERSION = "0.28.3"
 
 __version__ = VERSION

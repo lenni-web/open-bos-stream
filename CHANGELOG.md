@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.3] - 2026-11-29
+
+Aktuelle Funktionsübersicht.
+
 ### Changed
 
 - Funktionsübersicht (PDF) auf den Stand 0.28 gebracht: Einsatzkarte,
