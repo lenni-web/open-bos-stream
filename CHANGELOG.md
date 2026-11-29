@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Changed
+
+- Funktionsübersicht (PDF) auf den Stand 0.28 gebracht: Einsatzkarte,
+  DJI-Anbindung, Checklisten und Dokumente, einstellbare Rollen,
+  Datensicherung und Einsatzpaket.
+
 ---
 
 ## [0.28.2] - 2026-11-28
