@@ -2,6 +2,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from open_bos_stream.auth import simulation
 from open_bos_stream.auth.service import AuthService
 from open_bos_stream.display.ticket import TICKET_PARAMETER, ticket_valid
 
@@ -43,6 +44,29 @@ class AuthMiddleware(BaseHTTPMiddleware):
         )
         request.state.user = user
 
+        token = request.cookies.get(simulation.COOKIE_NAME)
+        if not token:
+            return await self._handle(request, call_next, request.state.user)
+
+        simulated = simulation.resolve(self.service, user, token)
+        allowed = simulation.write_allowed(request.method, path)
+        if simulated is None:
+            # Abgelaufen oder ungültig: nichts mehr ändern, ohne es zu sagen.
+            response = (
+                await self._handle(request, call_next, user)
+                if allowed
+                else JSONResponse({"detail": simulation.ENDED_MESSAGE}, status_code=409)
+            )
+            response.delete_cookie(simulation.COOKIE_NAME, path="/")
+            return response
+        if not allowed:
+            return JSONResponse({"detail": simulation.BLOCKED_MESSAGE}, status_code=403)
+        request.state.real_user = user
+        request.state.user = simulated
+        return await self._handle(request, call_next, simulated)
+
+    async def _handle(self, request: Request, call_next, user: dict | None):
+        path = request.url.path
         local_kiosk = (
             path == "/"
             and request.query_params.get("display") == "1"

@@ -20,6 +20,7 @@ from pathlib import Path
 
 import yaml
 
+from open_bos_stream.auth import simulation
 from open_bos_stream.db.database import Database
 from open_bos_stream.incidents.service import IncidentService
 from open_bos_stream.org.service import OrgError, OrgService, check_role
@@ -175,12 +176,18 @@ class AuthService:
             for key, value in session.items()
         }
 
-    def _build_session_user(self, org, stored: dict) -> dict:
-        scope = org.scope(stored).as_dict()
+    def assumed_user(self, username: str, label: str, memberships: list[dict]) -> dict:
+        """Sitzung ohne Konto mit angenommenen Rollen (Simulation)."""
+
+        stored = {"id": 0, "username": username, "display_name": label}
+        return self._build_session_user(self.ready(), stored, memberships)
+
+    def _build_session_user(self, org, stored: dict, assumed: list[dict] | None = None) -> dict:
+        scope = org.scope(stored, assumed).as_dict()
         incident_sources = self.incidents.running_source_ids(scope)
         return {
             "username": stored["username"],
-            "role": org.effective_role(stored),
+            "role": org.effective_role(stored, assumed),
             "user_id": stored["id"],
             "display_name": stored.get("display_name") or stored["username"],
             "nickname": stored.get("nickname") or "",
@@ -634,6 +641,9 @@ class AuthService:
     def create_media_token(self, user: dict) -> str:
         """Kurzer Ausweis für direkte MediaMTX-Abrufe (WHEP/HLS)."""
 
+        if user.get("simulation"):
+            return simulation.media_token(self, user)
+
         if user.get("role") == "guest":
             link = (
                 self.guest_links.active_link(user.get("guest_link", ""))
@@ -704,6 +714,11 @@ class AuthService:
                 return None
             if str(payload.get("sub", "")).startswith(GUEST_PREFIX):
                 return self._guest_user(payload)
+            if payload.get("sub") == simulation.MEDIA_SUBJECT:
+                # Nur für Livebilder, nie als Sitzung.
+                if purpose != "media":
+                    return None
+                return simulation.target_user(self, payload["target"])
             stored = (
                 None
                 if payload["sub"] == "__display__"
@@ -736,7 +751,7 @@ class AuthService:
             if payload.get("stamp") != expected_stamp:
                 return None
             return current
-        except (KeyError, TypeError):
+        except (KeyError, TypeError, simulation.SimulationError):
             return None
 
     @staticmethod

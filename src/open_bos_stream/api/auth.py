@@ -4,6 +4,7 @@ import time
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from open_bos_stream.auth import simulation
 from open_bos_stream.auth.middleware import secure_cookies
 from open_bos_stream.auth.service import AuthError
 from open_bos_stream.core.container import (
@@ -17,7 +18,7 @@ from open_bos_stream.auth.guest_access import (
     media_uri_allowed,
 )
 from open_bos_stream.auth.permissions import public_user
-from open_bos_stream.auth.roles import GUEST, PUBLIC
+from open_bos_stream.auth.roles import GUEST, PUBLIC, SUPERADMIN
 
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -153,10 +154,84 @@ async def logout(request: Request, response: Response):
     # Die Sitzung wird serverseitig widerrufen, nicht nur das Cookie gelöscht.
     auth_service.revoke_token(request.cookies.get(auth_service.COOKIE_NAME))
     response.delete_cookie(auth_service.COOKIE_NAME, path="/")
+    response.delete_cookie(simulation.COOKIE_NAME, path="/")
+    return {"success": True}
+
+
+class SimulationRequest(BaseModel):
+    # Entweder ein Konto oder eine Rolle in einer Organisation.
+    user_id: int | None = None
+    role: str = Field(default="", max_length=64)
+    organization_id: int | None = None
+
+
+@router.get("/simulation", dependencies=[SUPERADMIN])
+def simulation_targets():
+    """Was sich simulieren lässt."""
+
+    org = auth_service.ready()
+    return {
+        "users": [
+            {"id": item["id"], "username": item["username"],
+             "display_name": item["display_name"] or item["username"]}
+            for item in org.users()
+            if item["active"] and not item["platform_admin"]
+        ],
+        "roles": [
+            {"key": item["key"], "name": item["name"], "kind": item["organization_kind"]}
+            for item in org.roles()
+        ],
+        "organizations": [
+            {"id": item["id"], "name": item["name"], "kind": item["kind"]}
+            for item in org.organizations(include_archived=False)
+        ],
+    }
+
+
+@router.post("/simulation", dependencies=[SUPERADMIN])
+def start_simulation(payload: SimulationRequest, request: Request, response: Response):
+    admin = request.state.user
+    target = (
+        {"user_id": payload.user_id}
+        if payload.user_id
+        else {"role": payload.role, "organization_id": payload.organization_id}
+    )
+    try:
+        user = simulation.target_user(auth_service, target)
+    except simulation.SimulationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    auth_service.ready().audit(
+        admin["username"], "simulation.start", user["simulation"]["label"],
+        payload.organization_id,
+    )
+    response.set_cookie(
+        simulation.COOKIE_NAME,
+        simulation.create_cookie(auth_service, admin, target),
+        max_age=simulation.COOKIE_SECONDS,
+        httponly=True,
+        samesite="strict",
+        secure=secure_cookies(request),
+        path="/",
+    )
+    return {"success": True, "label": user["simulation"]["label"]}
+
+
+@router.delete("/simulation", dependencies=[GUEST])
+def stop_simulation(request: Request, response: Response):
+    """Ohne SUPERADMIN, weil die Anfrage selbst schon simuliert ist."""
+
+    admin = getattr(request.state, "real_user", None)
+    if admin:
+        auth_service.ready().audit(
+            admin["username"], "simulation.stop",
+            request.state.user["simulation"]["label"],
+        )
+    response.delete_cookie(simulation.COOKIE_NAME, path="/")
     return {"success": True}
 
 
 def _set_session(request: Request, response: Response, token: str) -> None:
+    response.delete_cookie(simulation.COOKIE_NAME, path="/")
     response.set_cookie(
         auth_service.COOKIE_NAME,
         token,

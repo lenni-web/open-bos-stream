@@ -64,7 +64,10 @@ def role_entries(user: dict) -> list[dict]:
     }
     labels = org.role_names()
     entries: dict[int, dict] = {}
-    for item in org.memberships(user["user_id"]):
+    memberships = user.get("simulated_memberships")
+    if memberships is None:
+        memberships = org.memberships(user["user_id"])
+    for item in memberships:
         entry = entries.setdefault(item["organization_id"], {
             "organization": names.get(item["organization_id"], "?"),
             "roles": [],

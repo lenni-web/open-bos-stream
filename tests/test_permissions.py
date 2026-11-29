@@ -390,6 +390,7 @@ GATES = {
     """,
     "guest": """
         GET /auth/media-access; GET /auth/media-token
+        DELETE /auth/simulation
         POST /dashboard/sources/{source_id}/fullscreen
         GET /dashboard/sources/{source_id}/fullscreen/{lease_id}
         DELETE /dashboard/sources/{source_id}/fullscreen/{lease_id}
@@ -489,6 +490,7 @@ GATES = {
         GET /api/weather/settings; PUT /api/weather/settings
     """,
     "super": """
+        GET /auth/simulation; POST /auth/simulation
         GET /api/org/roles; POST /api/org/roles
         PATCH /api/org/roles/{role_key}; DELETE /api/org/roles/{role_key}
         PUT /config/; PUT /config/media-capture; PUT /config/source-profiles

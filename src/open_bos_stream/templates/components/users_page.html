@@ -7,6 +7,28 @@
         <p>Konten suchen, sortieren und verwalten: Rollen je Wehr und Fernpilotennachweise.</p>
     </header>
 
+    {% if can.superadmin %}
+    <section class="bos-card simulation-card" aria-labelledby="simulation-title">
+        <h2 id="simulation-title">Ansicht simulieren</h2>
+        <p>
+            Zeigt die Anwendung so, wie ein Konto oder eine Rolle sie sieht.
+            Nur Ansehen, höchstens 30 Minuten.
+        </p>
+        <div class="simulation-forms">
+            <form id="simulation-user-form" class="simulation-form">
+                <select class="bos-input" name="user_id" aria-label="Konto" required></select>
+                <button class="bos-button" type="submit">Als Konto ansehen</button>
+            </form>
+            <form id="simulation-role-form" class="simulation-form">
+                <select class="bos-input" name="role" aria-label="Rolle" required></select>
+                <select class="bos-input" name="organization_id" aria-label="Organisation" required></select>
+                <button class="bos-button" type="submit">Als Rolle ansehen</button>
+            </form>
+        </div>
+        <p id="simulation-message" class="service-inline-status" role="status"></p>
+    </section>
+    {% endif %}
+
     <section class="bos-card settings-section-org" aria-label="Benutzerkonten">
         <div id="user-management" class="org-management">
             <p class="service-inline-status">Wird geladen …</p>

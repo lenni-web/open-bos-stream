@@ -3554,3 +3554,54 @@ body {
     color: var(--bos-muted);
     font-size: 0.8rem;
 }
+
+/* ---------- Simulation (Superadmin) ---------- */
+
+.simulation-banner {
+    position: sticky;
+    top: 8px;
+    z-index: 900;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 16px;
+    padding: 10px 14px;
+    border: 2px solid #b45309;
+    border-radius: 10px;
+    background: #fef3c7;
+    color: #451a03;
+}
+
+.simulation-banner span {
+    overflow-wrap: anywhere;
+}
+
+.simulation-card {
+    margin-bottom: 16px;
+}
+
+.simulation-forms,
+.simulation-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.simulation-forms {
+    flex-direction: column;
+}
+
+.simulation-form {
+    align-items: center;
+}
+
+.simulation-form select {
+    height: 40px;
+}
+
+.simulation-form select {
+    flex: 1 1 200px;
+    min-width: 0;
+}

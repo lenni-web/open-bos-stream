@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Added
+
+- Superadmins können unter „Benutzer“ die Ansicht eines Kontos oder einer
+  Rolle in einer Organisation simulieren. Die Simulation erlaubt nur das
+  Ansehen, endet nach 30 Minuten und steht im Änderungsprotokoll.
+
 ---
 
 ## [0.28.4] - 2026-11-29

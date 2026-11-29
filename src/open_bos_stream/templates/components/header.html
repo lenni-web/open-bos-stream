@@ -83,7 +83,7 @@
                     <span class="app-avatar" aria-hidden="true">{{ user.username[:1] | upper }}</span>
                     <div>
                         <strong>{{ user.display_name or user.username }}</strong>
-                        <span>{{ user.username }}</span>
+                        <span>{{ "Simulierte Rolle" if user.simulation and not user.user_id else user.username }}</span>
                     </div>
                 </div>
 
@@ -130,7 +130,7 @@
                     Als App installieren
                 </button>
 
-                {% if user.user_id %}
+                {% if user.user_id and not user.simulation %}
                 <button
                     id="account-menu-entry"
                     class="app-popover-link"

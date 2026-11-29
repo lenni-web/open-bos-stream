@@ -768,13 +768,16 @@ class OrgService:
     # Rechte
     # -----------------------------------------------------
 
-    def scope(self, user: dict) -> Scope:
-        """Rechte eines Kontos je Organisation."""
+    def scope(self, user: dict, assumed: list[dict] | None = None) -> Scope:
+        """Rechte eines Kontos je Organisation.
+
+        ``assumed`` ersetzt die gespeicherten Mitgliedschaften (Simulation).
+        """
 
         scope = Scope(platform_admin=bool(user.get("platform_admin")))
         known = {role["key"]: role for role in self.roles()}
         roots = self.root_ids()
-        for item in self.memberships(user["id"]):
+        for item in self.memberships(user["id"]) if assumed is None else assumed:
             role = known.get(item["role"])
             if role is None:
                 continue
@@ -796,7 +799,7 @@ class OrgService:
             scope.server_admin = True
         return scope
 
-    def effective_role(self, user: dict) -> str:
+    def effective_role(self, user: dict, assumed: list[dict] | None = None) -> str:
         """Grobe Einordnung für Anzeige und Sitzung (Rechte prüft ``may``)."""
 
         if user.get("platform_admin"):
@@ -804,7 +807,7 @@ class OrgService:
         known = {role["key"]: role for role in self.roles()}
         levels = [0]
         capture = False
-        for item in self.memberships(user["id"]):
+        for item in self.memberships(user["id"]) if assumed is None else assumed:
             permissions = known.get(item["role"], {}).get("permissions", {})
             levels += [permissions.get(module, 0) for module in MODULES]
             capture = capture or bool(permissions.get("capture"))

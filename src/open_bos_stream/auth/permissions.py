@@ -214,4 +214,4 @@ def public_user(user: dict | None) -> dict | None:
 
     if user is None:
         return None
-    return {key: value for key, value in user.items() if key not in ("rights", "capture_orgs")}
+    return {key: value for key, value in user.items() if key not in ("rights", "capture_orgs", "simulated_memberships")}

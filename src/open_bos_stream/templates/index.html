@@ -95,6 +95,17 @@
 
         <main class="content app-content">
 
+            {% if user.simulation %}
+            <div id="simulation-banner" class="simulation-banner" role="status"
+                 data-until="{{ user.simulation.until }}">
+                <span>
+                    <strong>Simulation: {{ user.simulation.label }}</strong>
+                    Nur Ansehen – Änderungen sind gesperrt.
+                </span>
+                <button class="bos-button bos-button-small" type="button" onclick="stopSimulation()">Beenden</button>
+            </div>
+            {% endif %}
+
             <div id="server-load-banner" class="server-load-banner" role="status" hidden></div>
 
             <div
@@ -475,6 +486,9 @@ window.openBosMediaToken = {{ media_token | tojson }};
 {% if can.superadmin %}
 <script src="/static/js/roles.js?v={{ version }}"></script>
 {% endif %}
+{% endif %}
+{% if user.simulation or can.superadmin %}
+<script src="/static/js/simulation.js?v={{ version }}"></script>
 {% endif %}
 </body>
 
