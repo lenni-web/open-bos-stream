@@ -9,6 +9,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.11] - 2026-11-30
+
 ### Behoben
 - Karte: Ein wieder geöffneter oder neu angelegter Einsatz erscheint beim
   Wechsel auf „Karte“ sofort, nicht erst nach bis zu 30 Sekunden oder dem

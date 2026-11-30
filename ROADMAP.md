@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.11** (2026-11-30): Karte zeigt wieder geöffnete Einsätze sofort,
+  Organisation und Benutzer laden beim Öffnen neu
 - **0.28.10** (2026-11-30): Andere Drohnen und geteilte Standorte auf der
   Karte in Pilot 2, Standorte mit Altersangabe (noch ohne Test am Gerät)
 - **0.28.9** (2026-11-30): Organisationsart „Hilfsorganisation“, Systemseite
