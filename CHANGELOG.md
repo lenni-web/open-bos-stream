@@ -9,6 +9,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.10] - 2026-11-30
+
 Lagebild auf der Fernsteuerung. Noch nicht am Gerät geprüft.
 
 ### Added

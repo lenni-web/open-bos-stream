@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.10** (2026-11-30): Andere Drohnen und geteilte Standorte auf der
+  Karte in Pilot 2, Standorte mit Altersangabe (noch ohne Test am Gerät)
 - **0.28.9** (2026-11-30): Organisationsart „Hilfsorganisation“, Systemseite
   entschlackt, IPv6-Adresse, CPU-Temperatur nur im lokalen Profil
 - **0.28.8** (2026-11-29): Verschlüsselte Kopien der Datensicherung auf NAS,
@@ -329,7 +331,7 @@ Schwerpunkt bleiben Drohnen und Drohneneinsätze. Geplante Reihenfolge:
 10. **0.28** Lagebild auf der Fernsteuerung:
     - 0.28.0: Quadranten mit Status auf der Karte in Pilot 2 (gebaut,
       Test am Gerät offen)
-    - 0.28.x: andere Drohnen und freiwillig geteilte Standorte in Pilot 2
+    - 0.28.10: andere Drohnen und freiwillig geteilte Standorte in Pilot 2
       (gebaut, Test am Gerät offen)
 11. **0.29** Quadranten abfliegen: Quadrant als Flugroute in Pilot 2 wählen,
     Start immer durch den Fernpiloten; danach in Pilot 2 gezeichnete
