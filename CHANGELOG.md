@@ -9,6 +9,14 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Behoben
+- Karte: Ein wieder geöffneter oder neu angelegter Einsatz erscheint beim
+  Wechsel auf „Karte“ sofort, nicht erst nach bis zu 30 Sekunden oder dem
+  Neuladen der Seite. Gleiches gilt nach dem Zurückkehren in den Tab.
+- „Organisation“ und „Benutzer“ laden beim Öffnen neu, damit etwa die
+  Drohnenzahlen nach Änderungen unter „Drohnen“ stimmen. Offene Formulare
+  bleiben unangetastet.
+
 ---
 
 ## [0.28.10] - 2026-11-30

@@ -71,6 +71,14 @@ function showPage(page) {
 
     placeConfigActionbar(page);
 
+    if (
+        previousPage !== page &&
+        (page === "organization" || page === "users") &&
+        typeof refreshOrganizationPage === "function"
+    ) {
+        refreshOrganizationPage();
+    }
+
     if (page === "system" && typeof refreshBackupStatus === "function") {
         refreshBackupStatus();
     }

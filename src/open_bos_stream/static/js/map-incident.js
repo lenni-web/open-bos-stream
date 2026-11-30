@@ -670,6 +670,19 @@ async function loadIncidentMapList() {
     renderIncidentMapPanel();
 }
 
+// Beim Zurückkehren zur Karte: Einsatzliste und gewählten Einsatz abgleichen.
+async function refreshIncidentMap() {
+    if (!incidentMap.map || incidentMap.guest) {
+        return;
+    }
+    const selected = incidentMap.selectedId;
+    await loadIncidentMapList();
+    // Eine neue Auswahl hat die Liste bereits selbst geladen.
+    if (selected && selected === incidentMap.selectedId) {
+        await pollIncidentMap();
+    }
+}
+
 function applyIncidentMapState(state) {
     incidentMap.revision = state.revision;
     if (state.changed === false) {
@@ -1080,4 +1093,10 @@ function initIncidentMap(mapInstance) {
             loadIncidentMapList();
         }
     }, INCIDENT_MAP_LIST_MS);
+    // Auch nach dem Entsperren oder dem Wechsel zurück in den Tab.
+    document.addEventListener("visibilitychange", () => {
+        if (incidentMapVisible()) {
+            refreshIncidentMap();
+        }
+    });
 }

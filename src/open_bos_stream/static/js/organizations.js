@@ -727,6 +727,17 @@ async function loadOrganizationManagement() {
     }
 }
 
+// Beim Öffnen von „Organisation“ oder „Benutzer“ neu laden: Drohnen, Konten
+// und Mitgliedschaften können sich inzwischen geändert haben. Offene
+// Formulare bleiben unangetastet, damit keine Eingaben verloren gehen.
+function refreshOrganizationPage() {
+    const editing = orgState.editingOrg || userList.open !== null || userList.adding;
+    // Ohne Stammdaten läuft noch das erste Laden.
+    if (orgState.meta && !editing) {
+        loadOrganizationManagement();
+    }
+}
+
 async function orgAction(action, successText) {
     try {
         await action();

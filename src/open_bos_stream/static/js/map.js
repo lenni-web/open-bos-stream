@@ -411,6 +411,11 @@ async function initMapPage() {
      */
     if (map) {
         resizeMap();
+        // Inzwischen geänderte Einsätze sofort zeigen, nicht erst beim
+        // nächsten Takt.
+        if (typeof refreshIncidentMap === "function") {
+            refreshIncidentMap();
+        }
         return;
     }
 
