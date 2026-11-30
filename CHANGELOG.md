@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.9] - 2026-11-30
+
+Neue Organisationsart „Hilfsorganisation“ und eine entschlackte Systemseite.
+
 ### Added
 
 - Neue Organisationsart „Hilfsorganisation“ (z. B. DLRG, DRK) unter dem

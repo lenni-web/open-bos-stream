@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.9** (2026-11-30): Organisationsart „Hilfsorganisation“, Systemseite
+  entschlackt, IPv6-Adresse, CPU-Temperatur nur im lokalen Profil
 - **0.28.8** (2026-11-29): Verschlüsselte Kopien der Datensicherung auf NAS,
   Nextcloud, WebDAV oder Datenträger
 - **0.28.7** (2026-11-29): Konto-E-Mails: Einladung, „Passwort vergessen“
