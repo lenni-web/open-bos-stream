@@ -433,6 +433,8 @@ class LocationIn(BaseModel):
     latitude: float
     longitude: float
     accuracy: float | None = None
+    # Sekunden seit der Messung auf dem Gerät.
+    age: float | None = None
 
 
 def _incident_drones(user: dict, incident_id: int) -> dict:
@@ -526,7 +528,7 @@ async def incident_positions(incident_id: int, request: Request, after: int = 0)
 async def share_location(incident_id: int, payload: LocationIn, request: Request) -> dict:
     await _call(
         drone_service().share_location, _user(request), incident_id,
-        payload.latitude, payload.longitude, payload.accuracy,
+        payload.latitude, payload.longitude, payload.accuracy, payload.age,
     )
     return {"success": True}
 

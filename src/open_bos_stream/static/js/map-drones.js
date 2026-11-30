@@ -64,6 +64,12 @@ function droneValues(state) {
     ].filter(Boolean).join(" · ");
 }
 
+// Ein Gerät meldet auch dann weiter, wenn es nichts Neues misst.
+function personLabel(person) {
+    const minutes = Math.floor((person.age || 0) / 60);
+    return minutes ? `${person.name} · Stand vor ${minutes} min` : person.name;
+}
+
 // Setzt, verschiebt und entfernt die Marker anhand eines Schlüssels.
 function droneMapRenderMarkers() {
     const wanted = new Map();
@@ -89,7 +95,7 @@ function droneMapRenderMarkers() {
     droneMap.persons.forEach(person => wanted.set(`person:${person.name}`, {
         lngLat: [person.longitude, person.latitude],
         kind: "person",
-        label: person.name,
+        label: personLabel(person),
     }));
     Object.keys(droneMap.markers).filter(key => !wanted.has(key)).forEach(key => {
         droneMap.markers[key].remove();
@@ -373,8 +379,9 @@ function sendLocation() {
         return;
     }
     const {latitude, longitude, accuracy} = sharing.position;
+    const age = (Date.now() - sharing.measured) / 1000;
     incidentMapFetch(`/api/incidents/${sharing.incidentId}/location`,
-        {method: "PUT", body: {latitude, longitude, accuracy}})
+        {method: "PUT", body: {latitude, longitude, accuracy, age}})
         .catch(error => {
             droneMap.message = `Standort nicht gesendet: ${error.message}`;
             droneMapRenderInfo();
@@ -409,6 +416,7 @@ function toggleLocationSharing() {
     sharing.watch = navigator.geolocation.watchPosition(result => {
         const first = !sharing.position;
         sharing.position = result.coords;
+        sharing.measured = Date.now();
         if (first) {
             sendLocation();
         }

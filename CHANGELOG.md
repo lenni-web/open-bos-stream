@@ -9,6 +9,21 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+Lagebild auf der Fernsteuerung. Noch nicht am Gerät geprüft.
+
+### Added
+
+- Die Karte in DJI Pilot 2 zeigt andere sendende Drohnen und ihre
+  Fernsteuerungen aus laufenden Einsätzen sowie freiwillig geteilte
+  Standorte (siehe `docs/dji.md`).
+- Geteilte Standorte zeigen auf der Einsatzkarte und in Pilot 2 ihr Alter,
+  sobald die Messung älter als eine Minute ist.
+
+### Changed
+
+- Geteilte Standorte bleiben fünf statt zwei Minuten nach der letzten
+  Meldung sichtbar.
+
 ---
 
 ## [0.28.9] - 2026-11-30

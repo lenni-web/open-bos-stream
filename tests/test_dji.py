@@ -205,7 +205,9 @@ def test_live_positions_and_shared_locations_expire(setup) -> None:  # noqa: F81
 
     clock.tick(minutes=3)
     state = service.positions(incident)
-    assert state["persons"] == [] and not state["drones"][0]["state"]["online"]
+    assert state["persons"][0]["age"] == 180 and not state["drones"][0]["state"]["online"]
+    clock.tick(minutes=3)
+    assert service.positions(incident)["persons"] == []
 
 
 def test_config_is_disabled_without_file(tmp_path) -> None:

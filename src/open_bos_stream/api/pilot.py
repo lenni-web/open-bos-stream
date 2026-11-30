@@ -1,4 +1,4 @@
-"""Kartenschnittstelle für DJI Pilot 2: Token, Ebenen, WebSocket.
+"""Schnittstelle für die Karte in DJI Pilot 2: Token, Ebenen, Lagebild, WebSocket.
 
 Pilot 2 sendet kein Sitzungs-Cookie, sondern den Token aus ``/dji``
 (Kopfzeile ``x-auth-token``, beim WebSocket als Parameter). Er gehört zu
@@ -21,7 +21,7 @@ from open_bos_stream.api.dji import AccountRequest, _call, _user, drone_service
 from open_bos_stream.auth.permissions import OPERATE, anywhere, may
 from open_bos_stream.auth.roles import PUBLIC, need
 from open_bos_stream.core.container import auth_service
-from open_bos_stream.dji import accounts
+from open_bos_stream.dji import accounts, situation
 from open_bos_stream.dji.config import load_config
 from open_bos_stream.dji.mapsync import PilotMap, changes, refresh_all
 from open_bos_stream.incidents.service import IncidentError
@@ -172,6 +172,19 @@ async def delete_element(workspace_id: str, element_id: str, request: Request):
     })
 
 
+@router.get("/manage/api/v1/workspaces/{workspace_id}/devices/topologies", dependencies=[PUBLIC])
+async def device_topologies(workspace_id: str, request: Request):
+    """Andere Drohnen und geteilte Standorte (Situation Awareness)."""
+
+    return await _handle(request, workspace_id, lambda user, controller: {
+        "list": _situation(user, controller)["list"]
+    })
+
+
+def _situation(user: dict, controller: dict) -> dict:
+    return situation.Situation(drone_service()).snapshot(user, controller["serial"])
+
+
 # ----------------------------------------------------------------------
 # WebSocket: Änderungen an die Fernsteuerung
 # ----------------------------------------------------------------------
@@ -179,6 +192,7 @@ async def delete_element(workspace_id: str, element_id: str, request: Request):
 
 async def _push(websocket: WebSocket, token: str) -> None:
     known: dict | None = None
+    participants: list = []
     while True:
         session = await run_in_threadpool(_session, token)
         if session is None:
@@ -198,6 +212,14 @@ async def _push(websocket: WebSocket, token: str) -> None:
             for message in messages:
                 await websocket.send_json(message)
             known = current
+        try:
+            picture = await run_in_threadpool(_situation, user, controller)
+        except Exception:
+            logger.exception("Lagebild für Pilot 2 nicht lesbar.")
+        else:
+            for message in situation.changes(participants, picture, int(time.time() * 1000)):
+                await websocket.send_json(message)
+            participants = picture["list"]
         await anyio.sleep(PUSH_SECONDS)
 
 

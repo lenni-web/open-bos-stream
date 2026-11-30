@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 
 import pytest
@@ -202,3 +203,104 @@ def test_token_is_not_logged() -> None:
         ("10.0.0.1:1", "/pilot/ws?x-auth-token=abc.def"), None)
     pilot_api._HideToken().filter(record)
     assert "abc.def" not in record.getMessage() and "x-auth-token=***" in record.getMessage()
+
+
+TOPOLOGY = f"/manage/api/v1/workspaces/{CONFIG.workspace()}/devices/topologies"
+OTHER_RC, DRONE = "5YSZ0000000002", "1581F000000001"
+
+
+def send(serial: str, channel: str, data: dict, **extra) -> None:
+    root = "sys" if channel == "status" else "thing"
+    dji_api.drone_service().handle(
+        f"{root}/product/{serial}/{channel}", json.dumps({"data": data, **extra}))
+
+
+def flying(client) -> dict:
+    """Laufender Einsatz mit sendender Drohne an einer zweiten Fernsteuerung."""
+
+    created = incident(client)
+    send(OTHER_RC, "status", {"type": 144, "sub_type": 0, "sub_devices": [
+        {"sn": DRONE, "type": 77, "sub_type": 1}]}, method="update_topo")
+    send(OTHER_RC, "osd", {"latitude": 53.02, "longitude": 9.02})
+    send(DRONE, "osd", {"latitude": 53.01, "longitude": 9.01, "elevation": 40,
+                        "attitude_head": 90}, gateway=OTHER_RC)
+    client.login("kreis")
+    answer = client.patch(f"/api/dji/devices/{DRONE}", json={"organization_id": client.ids["b"]})
+    assert answer.status_code == 200, answer.text
+    client.login("b-team")
+    answer = client.post(f"/api/incidents/{created['id']}/drones/{DRONE}")
+    assert answer.status_code in (200, 201), answer.text
+    return created
+
+
+def participants(client, key: str) -> dict:
+    answer = client.get(TOPOLOGY, headers={"x-auth-token": key})
+    assert answer.status_code == 200 and answer.json()["code"] == 0, answer.text
+    return {
+        device["sn"]: (role, device)
+        for group in answer.json()["data"]["list"]
+        for role in ("hosts", "parents")
+        for device in group[role]
+    }
+
+
+def share(client, incident_id: int) -> None:
+    client.login("b-team")
+    answer = client.put(f"/api/incidents/{incident_id}/location",
+                         json={"latitude": 53.03, "longitude": 9.03})
+    assert answer.status_code == 200, answer.text
+    client.cookies.clear()
+
+
+def test_other_drones_and_shared_locations(pilot) -> None:
+    created = flying(pilot)
+    share(pilot, created["id"])
+    result = participants(pilot, token(pilot))
+
+    role, drone = result.pop(DRONE)
+    assert role == "hosts" and drone["device_model"]["key"] == "0-77-1"
+    assert result.pop(OTHER_RC)[0] == "parents"
+    ((serial, (role, person)),) = result.items()
+    assert role == "parents" and "b-team" not in serial
+    assert person["icon_urls"]["normal_icon_url"].endswith("tsa_person_normal")
+
+    # Die eigene Fernsteuerung samt Drohne zeigt Pilot 2 selbst.
+    assert list(participants(pilot, token(pilot, serial=OTHER_RC))) == [serial]
+    # Unbeteiligte Wehren sehen nichts davon.
+    assert participants(pilot, token(pilot, "a-admin", "5YSZ0000000009")) == {}
+    assert pilot.get(TOPOLOGY).status_code == 401
+
+
+def test_socket_sends_positions(pilot) -> None:
+    key = token(pilot)
+    created = flying(pilot)
+    pilot.cookies.clear()
+    with pilot.websocket_connect(f"/pilot/ws?x-auth-token={key}") as socket:
+        assert socket.receive_json()["biz_code"] == "map_group_refresh"
+        assert socket.receive_json()["biz_code"] == "device_update_topo"
+        first = {item["data"]["sn"]: item for item in (socket.receive_json(), socket.receive_json())}
+        assert {item["biz_code"] for item in first.values()} == {"device_osd"}
+        host = first[DRONE]["data"]["host"]
+        assert (host["latitude"], host["elevation"], host["attitude_head"]) == (53.01, 40, 90)
+
+        pilot.login("b-team")
+        pilot.post(f"/api/incidents/{created['id']}/status", json={"status": "ended"})
+        for _ in range(100):
+            if socket.receive_json()["biz_code"] == "device_update_topo":
+                break
+        else:
+            pytest.fail("Liste wurde nach Einsatzende nicht erneuert.")
+    assert participants(pilot, key) == {}
+
+
+def test_shared_location_shows_its_age(pilot) -> None:
+    created = incident(pilot)
+    url = f"/api/incidents/{created['id']}/location"
+    pilot.login("b-team")
+    body = {"latitude": 53.03, "longitude": 9.03, "age": 250}
+    assert pilot.put(url, json=body).status_code == 200
+    person = pilot.get(f"/api/incidents/{created['id']}/positions").json()["persons"][0]
+    assert 250 <= person["age"] < 260 and "measured" not in person
+
+    ((_, device),) = participants(pilot, token(pilot)).values()
+    assert device["device_callsign"].endswith("Stand vor 4 min")

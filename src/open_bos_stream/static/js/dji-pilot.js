@@ -70,14 +70,15 @@ function djiConnected() {
     }
 }
 
-// Quadranten auf der Karte: Module "api" und "ws", danach "map". Fehler hier
-// lassen Datenübertragung und Livebild unberührt.
+// Karte: Module "api" und "ws", danach "map" (Quadranten) und "tsa" (andere
+// Drohnen und Standorte). Fehler hier lassen Datenübertragung und Livebild
+// unberührt.
 let djiMapUser = "";
 let djiMapLoaded = false;
 
 function djiUnloadMap() {
     djiMapLoaded = false;
-    ["map", "ws", "api"].forEach(name => {
+    ["tsa", "map", "ws", "api"].forEach(name => {
         try {
             window.djiBridge.platformUnloadComponent(name);
         } catch (error) {
@@ -100,6 +101,13 @@ function djiLoadMapModule() {
     } catch (error) {
         djiMapLoaded = false;
         djiLog(`Karte: ${error.message}`);
+        return;
+    }
+    // Eigener Versuch: Ohne dieses Modul bleiben die Quadranten sichtbar.
+    try {
+        djiCall("platformLoadComponent", "tsa", "{}");
+    } catch (error) {
+        djiLog(`Lagebild: ${error.message}`);
     }
 }
 

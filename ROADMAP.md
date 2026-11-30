@@ -330,6 +330,7 @@ Schwerpunkt bleiben Drohnen und Drohneneinsätze. Geplante Reihenfolge:
     - 0.28.0: Quadranten mit Status auf der Karte in Pilot 2 (gebaut,
       Test am Gerät offen)
     - 0.28.x: andere Drohnen und freiwillig geteilte Standorte in Pilot 2
+      (gebaut, Test am Gerät offen)
 11. **0.29** Quadranten abfliegen: Quadrant als Flugroute in Pilot 2 wählen,
     Start immer durch den Fernpiloten; danach in Pilot 2 gezeichnete
     Elemente übernehmen

@@ -53,7 +53,7 @@ BUFFER_HOURS = 24
 ONLINE_SECONDS = 30
 # Spur ohne Einsatz: Nach so langer Pause beginnt ein neuer Flug.
 FLIGHT_GAP = timedelta(minutes=5)
-PERSON_SECONDS = 120
+PERSON_SECONDS = 300
 MAX_PAYLOAD = 256 * 1024
 TRACK_LIMIT = 2000
 SEEN_INTERVAL = timedelta(seconds=10)
@@ -771,32 +771,72 @@ class DroneService:
     # -----------------------------------------------------
 
     def share_location(self, user: dict, incident_id: int, latitude: float, longitude: float,
-                       accuracy: float | None = None) -> None:
+                       accuracy: float | None = None, age: float | None = None) -> None:
+        """``age``: Sekunden seit der Messung auf dem Gerät."""
+
         incident = self.incidents.require(user, incident_id)
         if incident["status"] != "running":
             raise IncidentError("Standorte lassen sich nur in laufenden Einsätzen teilen.")
         if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
             raise IncidentError("Ungültige Koordinate.")
+        now = self.clock()
+        age = age if age is not None and 0 <= age < 86_400 else 0
         with self._lock:
             self._persons.setdefault(incident_id, {})[user["username"]] = {
                 "name": user.get("display_name") or user["username"],
                 "latitude": round(latitude, 6),
                 "longitude": round(longitude, 6),
                 "accuracy": round(accuracy) if accuracy is not None and 0 <= accuracy < 100_000 else None,
-                "at": self.clock(),
+                "at": now,
+                "measured": now - timedelta(seconds=age),
             }
 
     def stop_sharing(self, user: dict, incident_id: int) -> None:
         with self._lock:
             self._persons.get(incident_id, {}).pop(user["username"], None)
 
+    @staticmethod
+    def _person(entry: dict, now: datetime) -> dict:
+        """Standort mit Alter der Messung in Sekunden."""
+
+        result = {key: value for key, value in entry.items() if key != "measured"}
+        return result | {"age": max(0, int((now - entry["measured"]).total_seconds()))}
+
     def persons(self, incident_id: int) -> list[dict]:
-        limit = self.clock() - timedelta(seconds=PERSON_SECONDS)
+        now = self.clock()
+        limit = now - timedelta(seconds=PERSON_SECONDS)
         with self._lock:
             entries = self._persons.get(incident_id, {})
             for key in [key for key, entry in entries.items() if entry["at"] < limit]:
                 del entries[key]
-            return [entry | {"at": stamp(entry["at"])} for entry in entries.values()]
+            return [self._person(entry, now) | {"at": stamp(entry["at"])} for entry in entries.values()]
+
+    def shared_positions(self, incident_ids: list[int]) -> dict[str, dict]:
+        """Jüngster geteilter Standort je Konto in diesen Einsätzen."""
+
+        result: dict[str, dict] = {}
+        now = self.clock()
+        limit = now - timedelta(seconds=PERSON_SECONDS)
+        with self._lock:
+            for incident_id in incident_ids:
+                for username, entry in self._persons.get(incident_id, {}).items():
+                    if entry["at"] >= limit and (
+                            username not in result or entry["at"] > result[username]["at"]):
+                        result[username] = entry
+        return {username: self._person(entry, now) for username, entry in result.items()}
+
+    def active_serials(self, incident_ids: list[int]) -> list[str]:
+        """Drohnen, die diesen laufenden Einsätzen gerade zugeordnet sind."""
+
+        with self._engine.connect() as connection:
+            rows = self._active(connection)
+        return sorted({row.serial for row in rows if row.incident_id in incident_ids})
+
+    def state(self, serial: str) -> dict:
+        """Letzte Live-Werte eines Geräts, ``online`` False ohne Daten."""
+
+        with self._lock:
+            return self._state(serial, self.clock())
 
     # -----------------------------------------------------
     # Auswertung

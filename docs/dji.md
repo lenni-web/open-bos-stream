@@ -109,6 +109,26 @@ Prüfen am Gerät: Erscheinen die gesperrten Ebenen? Stimmen die Farben? Kommen
 Statusänderungen ohne Neuladen an? Fehler stehen im Verbindungsprotokoll auf
 `/dji` und in `sudo journalctl -u open-bos-stream -f`.
 
+## Andere Drohnen und Standorte auf der Fernsteuerung
+
+> **Stand:** Noch nicht am Gerät geprüft.
+
+Nach dem Verbinden über `/dji` zeigt die Karte in Pilot 2 aus laufenden
+Einsätzen der eigenen bzw. beteiligten Wehr:
+
+- Drohnen, die dem Einsatz zugeordnet sind und gerade senden, samt ihrer
+  Fernsteuerung. Die eigene Fernsteuerung und Drohne zeigt Pilot 2 selbst.
+- Standorte, die Personen auf der Einsatzkarte freiwillig teilen. Sie
+  verschwinden fünf Minuten nach der letzten Meldung. Ist die Messung älter
+  als eine Minute, steht das Alter am Namen („Stand vor 4 min“).
+
+Die Positionen werden alle drei Sekunden gesendet. Die Anzeige dient der
+Übersicht und ersetzt weder Luftraumbeobachtung noch Absprachen zwischen den
+Fernpiloten.
+
+Prüfen am Gerät: Erscheinen andere Drohnen und Personen, mit passendem Namen
+und Symbol? Bewegen sie sich flüssig? Verschwinden sie nach dem Einsatzende?
+
 ## Abschalten oder Konten verwerfen
 
 ```bash

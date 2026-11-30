@@ -390,6 +390,7 @@ GATES = {
         POST /map/api/v1/workspaces/{workspace_id}/element-groups/{group_id}/elements
         PUT /map/api/v1/workspaces/{workspace_id}/elements/{element_id}
         DELETE /map/api/v1/workspaces/{workspace_id}/elements/{element_id}
+        GET /manage/api/v1/workspaces/{workspace_id}/devices/topologies
     """,
     "guest": """
         GET /auth/media-access; GET /auth/media-token
