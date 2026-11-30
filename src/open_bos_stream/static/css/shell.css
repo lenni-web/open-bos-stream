@@ -2026,6 +2026,10 @@ body {
     --org-accent: var(--bos-blue);
 }
 
+.org-card[data-level="hilfsorganisation"] {
+    --org-accent: var(--bos-yellow);
+}
+
 .org-card[data-level="gemeinde"] {
     --org-accent: var(--bos-green);
 }

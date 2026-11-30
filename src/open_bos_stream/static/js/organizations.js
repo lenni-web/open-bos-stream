@@ -148,6 +148,8 @@ function formatDate(value) {
 const ORG_KIND_ICONS = {
     landkreis: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/>',
     gemeinde: '<path d="M12 3 3 8l9 5 9-5-9-5ZM3 13l9 5 9-5"/>',
+    // Rettungsring
+    hilfsorganisation: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m5.6 5.6 3.6 3.6m5.6 5.6 3.6 3.6m0-12.8-3.6 3.6m-5.6 5.6-3.6 3.6"/>',
     default: '<path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6"/>',
 };
 

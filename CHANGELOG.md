@@ -9,6 +9,21 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Added
+
+- Neue Organisationsart „Hilfsorganisation“ (z. B. DLRG, DRK) unter dem
+  Landkreis oder der Gemeindeebene, mit eigenem Symbol und eigener Farbe.
+- Systemseite: Die Netzwerk-Ansicht zeigt auch die IPv6-Adresse.
+
+### Changed
+
+- Die CPU-Temperatur (Systemseite, Statusfenster und Temperaturwarnung)
+  erscheint nur noch im lokalen Profil, etwa auf dem Raspberry Pi.
+- Systemseite: Der Block „Erste Drohne & Laufzeit“ entfällt, die Werte je
+  Drohne stehen im Drohnenstatus. Warnungen und der letzte Fehler des
+  Streaming-Dienstes erscheinen oben und nur bei Bedarf, der Dienststatus
+  steht in der FFmpeg-Kachel.
+
 ---
 
 ## [0.28.8] - 2026-11-29

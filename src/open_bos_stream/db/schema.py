@@ -29,6 +29,8 @@ ORGANIZATION_KINDS = {
     "samtgemeindefeuerwehr": "Samtgemeindefeuerwehr",
     "ortsfeuerwehr": "Ortsfeuerwehr",
     "kreiseinheit": "Kreiseinheit",
+    # Nichtfeuerwehr-Einheiten wie DLRG, DRK, Johanniter, Malteser, ASB.
+    "hilfsorganisation": "Hilfsorganisation",
 }
 
 # Unter welchen Arten eine Organisation liegen darf. Die oberste
@@ -45,6 +47,12 @@ ORGANIZATION_PARENT_KINDS = {
         "samtgemeindefeuerwehr",
     ),
     "kreiseinheit": ("landkreis",),
+    "hilfsorganisation": (
+        "landkreis",
+        "stadtfeuerwehr",
+        "gemeindefeuerwehr",
+        "samtgemeindefeuerwehr",
+    ),
 }
 
 # Fernpilotennachweise nach EU-Drohnenverordnung.

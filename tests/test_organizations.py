@@ -712,6 +712,24 @@ def test_organisation_list_names_drones_only_within_view(api, monkeypatch) -> No
     assert foreign["source_count"] == 1 and foreign["drones"] == []
 
 
+def test_hilfsorganisation_fits_under_county_and_municipality(auth: AuthService) -> None:
+    ids = build(auth)
+    org = auth.ready()
+    for parent in (ids["root"], ids["sg"]):
+        created = org.create_organization(
+            name="DLRG Ortsgruppe", kind="hilfsorganisation", parent_id=parent,
+        )
+        assert created["kind"] == "hilfsorganisation"
+    # Nicht unter einer Ortswehr, und ohne Rolle „Ortsbrandmeister“.
+    with pytest.raises(OrgError):
+        org.create_organization(
+            name="DLRG X", kind="hilfsorganisation", parent_id=ids["a"],
+        )
+    user = org.user_by_username("b-team")
+    with pytest.raises(OrgError):
+        org.set_roles(user["id"], created["id"], ["ortsbrandmeister"])
+
+
 def test_roles_api_and_member_count(api) -> None:
     from open_bos_stream.core.container import auth_service
 
