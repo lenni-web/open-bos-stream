@@ -847,6 +847,12 @@ body {
     grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+/* :where hält die Spezifität niedrig, damit die Umbrüche für schmale
+   Bildschirme weiter greifen. */
+.system-metrics:where(.without-temperature) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .service-card {
     display: flex;
     align-items: flex-start;
@@ -992,36 +998,6 @@ body {
 
 .diagnostic-state.is-error {
     color: var(--bos-red);
-}
-
-.diagnostic-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1px;
-    overflow: hidden;
-    margin: 0;
-    border: 1px solid var(--bos-gray-soft);
-    border-radius: 10px;
-    background: var(--bos-gray-soft);
-}
-
-.diagnostic-grid > div {
-    min-width: 0;
-    padding: 12px;
-    background: var(--bos-white);
-}
-
-.diagnostic-grid dt {
-    margin-bottom: 4px;
-    color: var(--bos-muted);
-    font-size: 0.7rem;
-}
-
-.diagnostic-grid dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-    font-size: 0.78rem;
-    font-weight: 750;
 }
 
 .source-diagnostic-list {
@@ -1235,7 +1211,6 @@ body {
 }
 
 .diagnostic-error {
-    margin-top: 12px;
     padding: 10px 12px;
     border: 1px solid #efc7cb;
     border-radius: 9px;
@@ -1247,7 +1222,6 @@ body {
 }
 
 .system-alerts {
-    margin-top: 12px;
     padding: 10px 12px;
     border: 1px solid #efd39b;
     border-radius: 9px;
@@ -1398,8 +1372,7 @@ body {
     }
 
     .settings-grid,
-    .system-details,
-    .diagnostic-grid {
+    .system-details {
         grid-template-columns: minmax(0, 1fr);
     }
 

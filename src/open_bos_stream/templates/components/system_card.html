@@ -29,6 +29,7 @@
                     <span class="section-kicker">Verarbeitung</span>
                     <h2>FFmpeg</h2>
                     <p id="system-ffmpeg">Status wird geladen …</p>
+                    <p id="stream-diagnostic-state" class="diagnostic-state" hidden></p>
                 </div>
             </article>
 
@@ -60,7 +61,10 @@
             </article>
         </section>
 
-        <section class="system-metrics">
+        <div id="stream-diagnostic-error" class="diagnostic-error" role="alert" hidden></div>
+        <div id="system-alerts" class="system-alerts" role="status" hidden></div>
+
+        <section class="system-metrics{% if installation_profile != "local" %} without-temperature{% endif %}">
             <article class="metric-panel bos-card">
                 <span>CPU</span>
                 <strong id="system-cpu">—</strong>
@@ -69,10 +73,12 @@
                 <span>Arbeitsspeicher</span>
                 <strong id="system-ram">—</strong>
             </article>
+            {% if installation_profile == "local" %}
             <article class="metric-panel bos-card">
                 <span>Temperatur</span>
                 <strong id="system-temp">—</strong>
             </article>
+            {% endif %}
             <article class="metric-panel bos-card">
                 <span>Freier Speicher für Aufnahmen</span>
                 <strong id="system-storage-free">—</strong>
@@ -187,44 +193,6 @@
         </section>
         {% endif %}
 
-        <section class="bos-card stream-diagnostics">
-            <div class="section-heading">
-                <div>
-                    <span class="section-kicker">Streaming</span>
-                    <h2>Erste Drohne & Laufzeit</h2>
-                </div>
-                <span id="stream-diagnostic-state" class="diagnostic-state">
-                    Wird geladen …
-                </span>
-            </div>
-            <dl class="diagnostic-grid">
-                <div><dt>Geprüfte Drohne</dt><dd id="stream-diagnostic-primary">—</dd></div>
-                <div><dt>Modus</dt><dd id="stream-diagnostic-mode">—</dd></div>
-                <div><dt>Eingang</dt><dd id="stream-diagnostic-input">—</dd></div>
-                <div><dt>Signal</dt><dd id="stream-diagnostic-signal">—</dd></div>
-                <div><dt>Encoder</dt><dd id="stream-diagnostic-encoder">—</dd></div>
-                <div><dt>Ausgabe</dt><dd id="stream-diagnostic-output">—</dd></div>
-                <div><dt>Neustarts</dt><dd id="stream-diagnostic-restarts">—</dd></div>
-                <div><dt>Exit-Status</dt><dd id="stream-diagnostic-exit">—</dd></div>
-                <div><dt>MediaMTX</dt><dd id="stream-diagnostic-mediamtx">—</dd></div>
-                <div><dt>Tatsächliche FPS</dt><dd id="stream-probe-fps">—</dd></div>
-                <div><dt>Zeitbasis</dt><dd id="stream-probe-timebase">—</dd></div>
-                <div><dt>Zeitstempel</dt><dd id="stream-probe-timestamps">—</dd></div>
-                <div><dt>Eingangsbitrate</dt><dd id="stream-probe-bitrate">—</dd></div>
-                <div><dt>Paketabstände</dt><dd id="stream-probe-packet-timing">—</dd></div>
-                <div><dt>Player-Verbindung</dt><dd id="viewer-connection-state">—</dd></div>
-                <div><dt>Player-Netzwerk</dt><dd id="viewer-network">—</dd></div>
-                <div><dt>Verworfene Frames</dt><dd id="viewer-dropped-frames">—</dd></div>
-                <div><dt>Stabil seit</dt><dd id="stream-stable-for">—</dd></div>
-            </dl>
-            <div
-                id="stream-diagnostic-error"
-                class="diagnostic-error"
-                hidden>
-            </div>
-            <div id="system-alerts" class="system-alerts" hidden></div>
-        </section>
-
         <section class="bos-card storage-panel">
             <div class="section-heading">
                 <div>
@@ -293,6 +261,7 @@
                     <div><dt>Hostname</dt><dd id="system-network-hostname">—</dd></div>
                     <div><dt>Schnittstelle</dt><dd id="system-network-interface">—</dd></div>
                     <div><dt>IPv4</dt><dd id="system-network-ipv4">—</dd></div>
+                    <div><dt>IPv6</dt><dd id="system-network-ipv6">—</dd></div>
                     <div><dt>MAC</dt><dd id="system-network-mac">—</dd></div>
                 </dl>
             </article>

@@ -153,12 +153,10 @@ function updateDashboard(data) {
 
         updateStreamDiagnostics(
             data.stream,
-            data.media_storage,
-            data.sources ?? []
+            data.media_storage
         );
 
         updateSourceDiagnostics(data.sources ?? []);
-        updateViewerDiagnostics();
         if (typeof updateTestLogging === "function") {
             updateTestLogging(data);
         }
@@ -182,127 +180,19 @@ function updateDashboard(data) {
 
 }
 
-function updateStreamDiagnostics(stream, storage, sources = []) {
+function updateStreamDiagnostics(stream, storage) {
     const diagnostics = stream?.diagnostics;
 
-    updateValue(
-        "stream-diagnostic-primary",
-        sources[0]?.name || "Keine aktive Drohne"
-    );
-
     if (diagnostics) {
-        updateValue(
-            "stream-diagnostic-mode",
-            diagnostics.mode === "rtmp_copy_repair_low_latency"
-                ? "RTMP Copy-Reparatur · geringe Latenz"
-                : diagnostics.mode === "rtmp_copy_repair"
-                ? "RTMP Copy mit Zeitstempel-Reparatur"
-                : (
-                    diagnostics.mode === "managed_ffmpeg"
-                        ? "Interner FFmpeg-Dienst"
-                        : "MediaMTX direkt"
-                )
-        );
-        updateValue(
-            "stream-diagnostic-input",
-            diagnostics.input || "Nicht konfiguriert"
-        );
-        updateValue(
-            "stream-diagnostic-signal",
-            `${diagnostics.configured_width}×` +
-            `${diagnostics.configured_height} · ` +
-            `${diagnostics.configured_fps} fps · ` +
-            `${diagnostics.configured_format}`
-        );
-        updateValue(
-            "stream-diagnostic-encoder",
-            diagnostics.encoder
-        );
-        updateValue(
-            "stream-diagnostic-output",
-            diagnostics.output
-        );
-        updateValue(
-            "stream-diagnostic-restarts",
-            diagnostics.restart_count_total !==
-                diagnostics.restart_count
-                ? (
-                    `${diagnostics.restart_count} aktuell · ` +
-                    `${diagnostics.restart_count_total} gesamt`
-                )
-                : String(diagnostics.restart_count)
-        );
-        updateValue(
-            "stream-diagnostic-exit",
-            diagnostics.exit_status === null
-                ? "—"
-                : String(diagnostics.exit_status)
-        );
-        updateValue(
-            "stream-diagnostic-mediamtx",
-            stream.ready
-                ? `${stream.codec || "Stream"} · ` +
-                    `${stream.width}×${stream.height} · ` +
-                    `${stream.viewers} Leser`
-                : "Kein Publisher erkannt"
-        );
-
-        const probe = diagnostics.probe;
-        updateValue(
-            "stream-probe-fps",
-            probe?.available
-                ? (
-                    `${probe.average_fps.toFixed(2)} fps ` +
-                    `(nominal ${probe.nominal_fps.toFixed(2)})`
-                )
-                : "Noch keine Messung"
-        );
-        updateValue(
-            "stream-probe-timebase",
-            probe?.time_base || "—"
-        );
-        updateValue(
-            "stream-probe-timestamps",
-            probe?.available
-                ? (
-                    probe.backwards_dts > 0
-                        ? `${probe.backwards_dts} rückwärts`
-                        : `${probe.packets_checked} Pakete geprüft`
-                )
-                : "—"
-        );
-        updateValue(
-            "stream-probe-bitrate",
-            probe?.available
-                ? formatBitsPerSecond(probe.bitrate_bps)
-                : "—"
-        );
-        updateValue(
-            "stream-probe-packet-timing",
-            probe?.available
-                ? (
-                    `${probe.packet_gaps} Lücken · ` +
-                    `${probe.timing_jitter_ms.toFixed(1)} ms Jitter · ` +
-                    `max. ${probe.max_gap_ms.toFixed(0)} ms`
-                )
-                : "—"
-        );
-        updateValue(
-            "stream-stable-for",
-            diagnostics.stable_for_seconds > 0
-                ? formatRecordingDuration(
-                    diagnostics.stable_for_seconds
-                )
-                : "Noch nicht stabil"
-        );
-
         const state =
             document.getElementById(
                 "stream-diagnostic-state"
             );
         if (state) {
+            // Ohne eigenen Streaming-Dienst gibt es keinen Dienststatus.
+            state.hidden = diagnostics.active_state === "external";
             state.textContent =
-                `${diagnostics.active_state} / ` +
+                `Dienst: ${diagnostics.active_state} / ` +
                 diagnostics.sub_state;
             state.classList.toggle(
                 "is-error",
@@ -319,7 +209,8 @@ function updateStreamDiagnostics(stream, storage, sources = []) {
             const details = diagnostics.last_error_details;
             error.hidden = !details;
             error.textContent = details
-                ? `${details.timestamp} · ${details.category}: ` +
+                ? `Streaming-Dienst · ${details.timestamp} · ` +
+                    `${details.category}: ` +
                     `${details.message} — ${details.advice}`
                 : "";
         }
@@ -401,7 +292,10 @@ function updateStreamDiagnostics(stream, storage, sources = []) {
             `${diagnostics.restart_count} Dienstneustarts erkannt.`
         );
     }
-    if ((window.dashboard?.system?.temperature ?? 0) >= 75) {
+    if (
+        window.installationProfile === "local" &&
+        (window.dashboard?.system?.temperature ?? 0) >= 75
+    ) {
         alerts.push("Systemtemperatur ist kritisch hoch.");
     }
     if (storage?.level === "critical") {
@@ -683,39 +577,6 @@ async function runSourceProbe(sourceId) {
     }
 }
 
-function updateViewerDiagnostics() {
-    const diagnostics =
-        window.livePlayer?.diagnostics?.();
-
-    if (!diagnostics) {
-        return;
-    }
-
-    updateValue(
-        "viewer-connection-state",
-        diagnostics.protocol
-            ? `${diagnostics.protocol.toUpperCase()} · ` +
-                diagnostics.connection_state
-            : "Kein Player aktiv"
-    );
-    updateValue(
-        "viewer-network",
-        diagnostics.protocol === "webrtc"
-            ? (
-                `${diagnostics.packets_lost} verloren / ` +
-                `${diagnostics.packets_received} empfangen · ` +
-                `${diagnostics.jitter_ms.toFixed(1)} ms · ` +
-                formatBitsPerSecond(diagnostics.bitrate_bps)
-            )
-            : "Nur für WebRTC verfügbar"
-    );
-    updateValue(
-        "viewer-dropped-frames",
-        `${diagnostics.frames_dropped} von ` +
-        `${diagnostics.frames_decoded}`
-    );
-}
-
 function updateDashboardSystemInfo(info) {
 
     if (!info || !document.getElementById("system-app-name")) {
@@ -785,6 +646,9 @@ function updateDashboardSystemInfo(info) {
 
     document.getElementById("system-network-ipv4").textContent =
         info.network.ipv4;
+
+    document.getElementById("system-network-ipv6").textContent =
+        info.network.ipv6;
 
     document.getElementById("system-network-mac").textContent =
         info.network.mac;

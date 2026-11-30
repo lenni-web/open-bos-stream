@@ -943,6 +943,7 @@ class NetworkInfo(BaseModel):
     hostname: str
     interface: str
     ipv4: str
+    ipv6: str
     mac: str
 
 class ApplicationInfo(BaseModel):

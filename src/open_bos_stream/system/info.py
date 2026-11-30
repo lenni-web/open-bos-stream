@@ -4,6 +4,7 @@ System Information Service
 
 from __future__ import annotations
 
+import ipaddress
 import shutil
 import socket
 from pathlib import Path
@@ -163,6 +164,35 @@ class SystemInfoService:
         except Exception:
             return "Unknown"
 
+    def _ipv6(
+        self,
+        interface: str,
+        table: Path = Path("/proc/net/if_inet6"),
+    ) -> str:
+        """Dauerhafte globale IPv6-Adressen der Schnittstelle."""
+
+        try:
+            lines = table.read_text().splitlines()
+        except OSError:
+            return "Unknown"
+
+        # temporär, DAD fehlgeschlagen, veraltet, noch ungeprüft
+        unusable = 0x01 | 0x08 | 0x20 | 0x40
+        addresses = []
+        for line in lines:
+            fields = line.split()
+            if len(fields) != 6 or fields[5] != interface:
+                continue
+            address, _, _, scope, flags, _ = fields
+            # Scope 00 = global; Link-Local (fe80::) bleibt außen vor.
+            if int(scope, 16) != 0 or int(flags, 16) & unusable:
+                continue
+            addresses.append(ipaddress.IPv6Address(int(address, 16)))
+
+        # Öffentliche Adressen vor lokalen (fd00::/8)
+        addresses.sort(key=lambda item: (item.is_private, item))
+        return ", ".join(str(item) for item in addresses) or "Keine"
+
     def _mac(self, interface: str) -> str:
 
         try:
@@ -213,6 +243,7 @@ class SystemInfoService:
                 hostname=socket.gethostname(),
                 interface=interface,
                 ipv4=self._ipv4(interface),
+                ipv6=self._ipv6(interface),
                 mac=self._mac(interface),
             ),
 

@@ -47,3 +47,21 @@ def test_missing_mediamtx_is_reported_as_unknown() -> None:
     info = SystemInfoService(FailingRunner()).info()
 
     assert info.runtime.mediamtx == "Unknown"
+
+
+def test_ipv6_lists_only_permanent_global_addresses(tmp_path) -> None:
+    table = tmp_path / "if_inet6"
+    table.write_text(
+        # Adresse, Index, Präfix, Scope, Flags, Schnittstelle
+        "fd000000000000000000000000000001 02 40 00 80     eth0\n"
+        "2a0104f8000000000000000000000001 02 40 00 80     eth0\n"
+        "2a0104f800000000000000000000aaaa 02 40 00 01     eth0\n"
+        "2a0104f800000000000000000000bbbb 02 40 00 20     eth0\n"
+        "fe800000000000000000000000000001 02 40 20 80     eth0\n"
+        "2a0104f8000000000000000000000002 03 40 00 80     wlan0\n"
+    )
+    service = SystemInfoService(CountingRunner())
+
+    assert service._ipv6("eth0", table) == "2a01:4f8::1, fd00::1"
+    assert service._ipv6("eth1", table) == "Keine"
+    assert service._ipv6("eth0", tmp_path / "fehlt") == "Unknown"

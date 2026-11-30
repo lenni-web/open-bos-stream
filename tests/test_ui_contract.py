@@ -70,25 +70,12 @@ def test_system_diagnostics_controls_remain_available() -> None:
 
     assert {
         "stream-diagnostic-state",
-        "stream-diagnostic-primary",
         "source-diagnostic-list",
-        "stream-diagnostic-mode",
-        "stream-diagnostic-input",
-        "stream-diagnostic-restarts",
         "stream-diagnostic-error",
         "system-storage-free",
         "system-storage-bar",
         "system-storage-media",
         "system-alerts",
-        "stream-probe-fps",
-        "stream-probe-timebase",
-        "stream-probe-timestamps",
-        "stream-probe-bitrate",
-        "stream-probe-packet-timing",
-        "viewer-connection-state",
-        "viewer-network",
-        "viewer-dropped-frames",
-        "stream-stable-for",
         "stream-log-toggle",
         "stream-log-panel",
         "stream-log-content",
@@ -932,3 +919,23 @@ def test_drones_page_holds_sources_and_dji_devices() -> None:
     assert drones.index("{% if can.drones >= 3 %}") < drones.index('id="source-settings"') < drones.index("    {% else %}\n")
     order = render_sidebar("superadmin")
     assert order.index('id="nav-media"') < order.index('id="nav-drones"') < order.index('id="nav-weather"')
+
+
+def test_temperature_is_only_rendered_for_the_local_profile() -> None:
+    from jinja2 import Environment, FileSystemLoader
+
+    environment = Environment(loader=FileSystemLoader(ROOT / "templates"))
+    environment.globals["icon"] = lambda *_args, **_kwargs: ""
+    user = {"role": "superadmin", "username": "test"}
+
+    for name, marker in (
+        ("components/system_card.html", 'id="system-temp"'),
+        ("components/header.html", 'id="status-temp"'),
+    ):
+        for profile, expected in (("local", True), ("server", False)):
+            html = environment.get_template(name).render(
+                installation_profile=profile,
+                user=user,
+                can={"server_admin": True},
+            )
+            assert (marker in html) is expected, (name, profile)

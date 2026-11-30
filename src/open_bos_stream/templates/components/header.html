@@ -48,10 +48,12 @@
                         <dt>Arbeitsspeicher</dt>
                         <dd id="status-ram">—</dd>
                     </div>
+                    {% if installation_profile == "local" %}
                     <div id="status-temp-row" hidden>
                         <dt>Temperatur</dt>
                         <dd id="status-temp">—</dd>
                     </div>
+                    {% endif %}
                 </dl>
                 <button
                     class="app-popover-link"

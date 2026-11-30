@@ -48,12 +48,12 @@ function updateSystemCard(health) {
         health.system.ram +
         " %";
 
-    document.getElementById(
-        "system-temp"
-    ).textContent =
+    updateValue(
+        "system-temp",
         Number.isFinite(health.system.temperature)
             ? health.system.temperature + " °C"
-            : "Nicht verfügbar";
+            : "Nicht verfügbar"
+    );
 
 }
 
@@ -84,12 +84,12 @@ function updateStatusCard(health) {
         health.system.ram +
         " %";
 
-    document.getElementById(
-        "status-temp"
-    ).textContent =
+    updateValue(
+        "status-temp",
         Number.isFinite(health.system.temperature)
             ? health.system.temperature + " °C"
-            : "Nicht verfügbar";
+            : "Nicht verfügbar"
+    );
 
 }
 
