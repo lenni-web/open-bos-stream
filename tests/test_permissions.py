@@ -446,6 +446,7 @@ GATES = {
         GET /api/incidents/{incident_id}/export; GET /api/incidents/{incident_id}/export.zip
         GET /api/incidents/{incident_id}/map; POST /api/incidents/{incident_id}/map/items
         POST /api/incidents/{incident_id}/map/grid
+        POST /api/incidents/{incident_id}/map/items/from-pilot/{element_id}
         PATCH /api/incidents/{incident_id}/map/items/{item_id}
         DELETE /api/incidents/{incident_id}/map/items/{item_id}
         PUT /api/incidents/{incident_id}/map/position
@@ -486,7 +487,7 @@ GATES = {
     """,
     "server": """
         GET /dashboard/diagnostics; POST /config/test; GET /system/health; GET /system/info
-        GET /system/backup
+        GET /system/backup; GET /system/load-history
         GET /system/stream-log; POST /stream/start; POST /stream/stop
         GET /api/weather/settings; PUT /api/weather/settings
     """,

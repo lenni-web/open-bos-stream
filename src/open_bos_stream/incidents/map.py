@@ -131,6 +131,8 @@ class IncidentMap:
             keyword=incident["keyword"],
             exercise=bool(incident.get("exercise")),
             status=incident["status"],
+            # Ab hier zählen Zeichnungen aus Pilot 2 zum Einsatz.
+            created_at=incident.get("created_at"),
         )
         return state
 

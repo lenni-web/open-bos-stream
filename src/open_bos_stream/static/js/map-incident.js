@@ -636,11 +636,13 @@ function renderIncidentMapPanel() {
                 ? `<p class="incident-map-hint">${incidentMap.canFollowUp
                     ? "Einsatz beendet – Quadrant antippen, um Status und Notiz nachzutragen."
                     : "Einsatz beendet – nur zur Ansicht."}</p>` : ""}
+            <div id="map-pilot-info"></div>
             <div id="map-drone-info"></div>
             ${incidentMap.data && !incidentMap.canEdit && !incidentMap.canFollowUp && !incidentMap.selectedItem
                 ? '<p class="incident-map-hint">Quadrant antippen für Details.</p>' : ""}
         </div>`;
     droneMapRenderInfo();
+    pilotDrawnRenderInfo();
     if (incidentMap.mode === "grid" && incidentMap.gridCorners) {
         incidentMapRenderDraft();
     }

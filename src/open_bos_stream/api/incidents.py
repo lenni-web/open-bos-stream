@@ -29,6 +29,7 @@ from open_bos_stream.auth.permissions import OPERATE, allowed_orgs
 from open_bos_stream.auth.roles import VIEWER
 from open_bos_stream.core.paths import TEMPLATES_DIR
 from open_bos_stream.db.schema import INCIDENT_ROLES, INCIDENT_STATUS
+from open_bos_stream.dji.mapsync import PilotMap
 from open_bos_stream.incidents.export import Entry, log_csv, map_geojson, stream_zip
 from open_bos_stream.incidents.service import IncidentAccessError, IncidentError, parse_time
 from open_bos_stream.incidents.views import IncidentViews
@@ -454,6 +455,17 @@ async def add_map_grid(
     incident_id: int, payload: GridIn, user: Account, incidents: Incidents, incident_map: Map,
 ) -> dict:
     await _call(incident_map.add_grid, user, incident_id, **payload.model_dump())
+    return await _map_response(user, incident_id, incidents, incident_map)
+
+
+@router.post("/{incident_id}/map/items/from-pilot/{element_id}")
+async def take_over_pilot_area(
+    incident_id: int, element_id: str, user: Account, incidents: Incidents, incident_map: Map,
+) -> dict:
+    """In Pilot 2 gezeichnete Fläche als Quadrant übernehmen."""
+
+    pilot_map = PilotMap(deps.incident_service())
+    await _call(pilot_map.take_over, user, element_id, incident_id, incident_map)
     return await _map_response(user, incident_id, incidents, incident_map)
 
 

@@ -498,14 +498,103 @@ function pilotDrawnPopup(event) {
     if (!feature) {
         return;
     }
-    const {name, user_name: userName, updated} = feature.properties;
+    const {id, name, user_name: userName, updated} = feature.properties;
+    const takeOver = feature.geometry.type === "Polygon" && incidentMap.selectedId && incidentMap.canEdit
+        ? `<br><button class="bos-button bos-button-small" type="button" data-element="${escapeHTML(id)}"
+            onclick="pilotDrawnTakeOver(this.dataset.element)">Als Quadrant übernehmen</button>` : "";
     const time = updated ? new Date(Number(updated)).toLocaleString("de-DE", {
         day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "";
     new maplibregl.Popup({maxWidth: "260px"})
         .setLngLat(event.lngLat)
         .setHTML(`<strong>${escapeHTML(name || "Ohne Namen")}</strong><br>
-            <small>Aus Pilot 2${userName ? ` · ${escapeHTML(userName)}` : ""}${time ? ` · ${escapeHTML(time)}` : ""}</small>`)
+            <small>Aus Pilot 2${userName ? ` · ${escapeHTML(userName)}` : ""}${time ? ` · ${escapeHTML(time)}` : ""}</small>
+            ${takeOver}`)
         .addTo(droneMap.map);
+}
+
+// Flächen aus Pilot 2, die zum gewählten Einsatz gehören dürften: seit
+// Einsatzbeginn gezeichnet und nicht weiter als 10 km vom Einsatz entfernt.
+const PILOT_DRAWN_RADIUS_M = 10000;
+
+function pilotDrawnDistance([lon1, lat1], [lon2, lat2]) {
+    const radians = Math.PI / 180;
+    const x = (lon2 - lon1) * radians * Math.cos((lat1 + lat2) / 2 * radians);
+    const y = (lat2 - lat1) * radians;
+    return Math.hypot(x, y) * 6371008.8;
+}
+
+function pilotDrawnAreas() {
+    const data = incidentMap.data;
+    if (!data || !pilotDrawn.data) {
+        return [];
+    }
+    const since = data.created_at ? Date.parse(data.created_at) : 0;
+    const anchors = data.position ? [[data.position.longitude, data.position.latitude]]
+        : (data.items ?? []).map(item => item.geometry.coordinates[0][0]);
+    return pilotDrawn.data.features.filter(feature => {
+        if (feature.geometry?.type !== "Polygon") {
+            return false;
+        }
+        if (since && Number(feature.properties.created) < since) {
+            return false;
+        }
+        const ring = feature.geometry.coordinates[0];
+        return !anchors.length || anchors.some(anchor => pilotDrawnDistance(anchor, ring[0]) <= PILOT_DRAWN_RADIUS_M);
+    }).map(feature => ({
+        id: feature.properties.id,
+        name: feature.properties.name || "Ohne Namen",
+        unit: feature.properties.user_name,
+        area: searchAreaM2(feature.geometry.coordinates[0].slice(0, -1)),
+    }));
+}
+
+// Eigene Zeile im Bedienfeld: Flächen aus Pilot 2 zählen nicht zu den
+// Quadranten, bis jemand sie übernimmt.
+function pilotDrawnRenderInfo() {
+    const root = document.getElementById("map-pilot-info");
+    if (!root) {
+        return;
+    }
+    const areas = pilotDrawnAreas();
+    const editable = incidentMap.canEdit && !incidentMap.guest;
+    const total = areas.reduce((sum, item) => sum + item.area, 0);
+    const html = areas.length ? `
+        <p class="incident-map-hint"><strong>Aus Pilot 2:</strong>
+            ${areas.length} ${areas.length === 1 ? "Fläche" : "Flächen"} · ${escapeHTML(formatSearchArea(total))}
+            – nicht eingerechnet</p>
+        <ul class="map-unit-list">${areas.map(item => `
+            <li><span class="map-unit-name"><strong>${escapeHTML(item.name)}</strong>
+                <span>${escapeHTML([item.unit, formatSearchArea(item.area)].filter(Boolean).join(" · "))}</span></span>
+                ${editable ? `<button class="bos-button bos-button-small" type="button"
+                    data-element="${escapeHTML(item.id)}" onclick="pilotDrawnTakeOver(this.dataset.element)">
+                    Als Quadrant übernehmen</button>` : ""}</li>`).join("")}
+        </ul>` : "";
+    if (root.dataset.html !== html) {
+        root.dataset.html = html;
+        root.innerHTML = html;
+    }
+}
+
+async function pilotDrawnTakeOver(elementId) {
+    const incidentId = incidentMap.selectedId;
+    if (!incidentId) {
+        return;
+    }
+    document.querySelectorAll(".maplibregl-popup").forEach(popup => popup.remove());
+    try {
+        const state = await incidentMapFetch(
+            `/api/incidents/${incidentId}/map/items/from-pilot/${encodeURIComponent(elementId)}`, {method: "POST"});
+        if (pilotDrawn.data) {
+            pilotDrawn.data = {...pilotDrawn.data,
+                features: pilotDrawn.data.features.filter(feature => feature.properties.id !== elementId)};
+            pilotDrawn.text = JSON.stringify(pilotDrawn.data);
+            droneMap.map.getSource("pilot-drawn")?.setData(pilotDrawn.data);
+        }
+        applyIncidentMapState(state);
+        setIncidentMapMessage("Fläche als Quadrant übernommen.");
+    } catch (error) {
+        setIncidentMapMessage(error.message, true);
+    }
 }
 
 async function pilotDrawnPoll() {
@@ -519,6 +608,7 @@ async function pilotDrawnPoll() {
                 pilotDrawn.data = data;
                 pilotDrawnEnsureLayers();
                 droneMap.map.getSource("pilot-drawn")?.setData(data);
+                pilotDrawnRenderInfo();
             }
         } catch (error) {
             console.debug("Pilot-Zeichnungen:", error);

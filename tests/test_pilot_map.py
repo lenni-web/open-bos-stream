@@ -149,6 +149,9 @@ def test_drawn_elements_are_kept_for_the_own_wehr(pilot) -> None:
     drawn = pilot.get("/api/pilot-elements").json()["features"]
     assert [(item["properties"]["name"], item["properties"]["color"]) for item in drawn] == [("Marke 1", "#2D8CF0")]
     assert drawn[0]["geometry"] == DRAWN["resource"]["content"]["geometry"]
+    # Angezeigt wird die Wehr der Fernsteuerung, nicht die Person.
+    assert drawn[0]["properties"]["user_name"] == "Ortsfeuerwehr B"
+    assert groups(pilot, key)[SHARED_GROUP_ID]["elements"][0]["resource"]["user_name"] == "Ortsfeuerwehr B"
     pilot.login("a-admin")
     assert pilot.get("/api/pilot-elements").json()["features"] == []
     pilot.cookies.clear()
@@ -322,3 +325,42 @@ def test_shared_location_shows_its_age(pilot) -> None:
 
     ((_, device),) = participants(pilot, token(pilot)).values()
     assert device["device_callsign"].endswith("Stand vor 4 min")
+
+
+def test_open_polygon_ring_is_closed_for_the_incident_map() -> None:
+    from open_bos_stream.dji.mapsync import _closed
+
+    ring = [[9.0, 53.0], [9.01, 53.0], [9.01, 53.01]]
+    closed = _closed({"type": "Polygon", "coordinates": [ring]})
+    assert closed["coordinates"][0] == [*ring, ring[0]]
+    assert _closed(closed) == closed
+    point = {"type": "Point", "coordinates": [9.0, 53.0]}
+    assert _closed(point) == point
+
+
+def test_pilot_area_becomes_a_quadrant(pilot) -> None:
+    key = token(pilot)
+    created = incident(pilot)
+    headers = {"x-auth-token": key}
+    shared = f"{BASE}/element-groups/{SHARED_GROUP_ID}/elements"
+    open_ring = [[9.02, 53.0], [9.03, 53.0], [9.03, 53.01]]  # Pilot 2 lässt den Endpunkt weg
+    area = {"id": "22222222-2222-3333-4444-555555555555", "name": "B2", "resource": {"type": 2, "content": {
+        "type": "Feature", "properties": {"color": "#FFBB00"},
+        "geometry": {"type": "Polygon", "coordinates": [open_ring]}}}}
+    pilot.cookies.clear()
+    assert pilot.post(shared, json=area, headers=headers).status_code == 200
+    assert pilot.post(shared, json=DRAWN, headers=headers).status_code == 200
+    url = f"/api/incidents/{created['id']}/map/items/from-pilot/"
+
+    pilot.login("a-admin")  # andere Wehr: sieht die Zeichnung nicht
+    assert pilot.post(url + area["id"]).status_code == 404
+    pilot.login("b-zuschauer")  # sieht sie, darf den Einsatz aber nicht bearbeiten
+    assert pilot.post(url + area["id"]).status_code == 403
+    pilot.login("b-team")
+    assert pilot.post(url + DRAWN["id"]).status_code == 422  # Punkt, keine Fläche
+    answer = pilot.post(url + area["id"])
+    assert answer.status_code == 200, answer.text
+    item = next(item for item in answer.json()["items"] if item["name"] == "B2 2")  # B2 gibt es schon
+    assert item["status"] == "open" and item["geometry"]["coordinates"][0] == [*open_ring, open_ring[0]]
+    assert [feature["id"] for feature in pilot.get("/api/pilot-elements").json()["features"]] == [DRAWN["id"]]
+    assert pilot.post(url + area["id"]).status_code == 404  # schon übernommen

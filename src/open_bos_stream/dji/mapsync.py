@@ -42,6 +42,8 @@ SHARED_NAME = "Aus Pilot 2"
 ELEMENT_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 DRAWN_COLOR = "#2D8CF0"
+# Anzeige für Zeichnungen einer Fernsteuerung ohne Wehr.
+SHARED_LABEL = "Open BOS Drohnen"
 MAX_RESOURCE_BYTES = 20_000
 MAX_ELEMENTS_PER_CONTROLLER = 500
 KEEP_DAYS = 30
@@ -58,6 +60,25 @@ SHARED_GROUP_ID = _uuid("pilot-shared")
 
 def group_id(incident_id: int) -> str:
     return _uuid("incident", incident_id)
+
+
+def _closed(geometry: dict) -> dict:
+    """Flächen mit geschlossenem Ring: Pilot 2 lässt den Endpunkt weg, die
+    Einsatzkarte zöge dann die letzte Kante nicht."""
+
+    def close(ring):
+        if isinstance(ring, list) and len(ring) > 2 and ring[0] != ring[-1]:
+            return [*ring, ring[0]]
+        return ring
+
+    coordinates = geometry.get("coordinates")
+    if geometry.get("type") == "Polygon" and isinstance(coordinates, list):
+        return geometry | {"coordinates": [close(ring) for ring in coordinates]}
+    if geometry.get("type") == "MultiPolygon" and isinstance(coordinates, list):
+        return geometry | {"coordinates": [
+            [close(ring) for ring in polygon] if isinstance(polygon, list) else polygon
+            for polygon in coordinates]}
+    return geometry
 
 
 def _millis(value) -> int:
@@ -133,7 +154,21 @@ class PilotMap:
             return True
         return row.organization_id is not None and may(user, "drones", VIEW, row.organization_id)
 
+    def _unit_label(self, organization_id: int | None, cache: dict) -> str:
+        """Kurzname der Wehr, die gezeichnet hat; nie der Name der Person.
+
+        Fernsteuerungen werden geteilt. Wer angemeldet war, steht weiter in
+        ``pilot_elements.user_id``/``user_name``, wird aber nicht angezeigt.
+        """
+
+        if organization_id not in cache:
+            organization = self.incidents.org.organization(organization_id) if organization_id else None
+            cache[organization_id] = (
+                (organization["short_name"] or organization["name"]) if organization else SHARED_LABEL)
+        return cache[organization_id]
+
     def _shared_group(self, user: dict) -> dict:
+        labels: dict = {}
         with self._engine.connect() as connection:
             rows = connection.execute(
                 select(pilot_elements).order_by(pilot_elements.c.created_ms, pilot_elements.c.id)
@@ -148,7 +183,7 @@ class PilotMap:
                 "name": row.name,
                 "create_time": row.created_ms,
                 "update_time": row.updated_ms,
-                "resource": resource | {"user_name": row.user_name},
+                "resource": resource | {"user_name": self._unit_label(row.organization_id, labels)},
                 "serial": row.serial,
             }
         return {"name": SHARED_NAME, "type": GROUP_SHARED, "is_lock": False,
@@ -197,9 +232,10 @@ class PilotMap:
             features.append({
                 "type": "Feature",
                 "id": element["id"],
-                "geometry": geometry,
+                "geometry": _closed(geometry),
                 "properties": {
                     "id": element["id"],
+                    "created": element["create_time"],
                     "name": element["name"],
                     "color": color if isinstance(color, str) and HEX_COLOR.match(color) else DRAWN_COLOR,
                     "user_name": element["resource"].get("user_name") or "",
@@ -285,6 +321,35 @@ class PilotMap:
             connection.execute(update(pilot_elements)
                                .where(pilot_elements.c.id == element_id).values(**values))
         return element_id
+
+    def take_over(self, user: dict, element_id: str, incident_id: int, incident_map) -> int:
+        """Fläche aus Pilot 2 als Quadrant des Einsatzes übernehmen.
+
+        Danach ist sie ein normaler Quadrant (Status, Zuständigkeit, Bericht,
+        in Pilot 2 in der gesperrten Einsatz-Ebene); die Zeichnung entfällt,
+        damit die Fläche nicht doppelt auf der Karte liegt.
+        """
+
+        with self._engine.connect() as connection:
+            row = self._own_row(connection, user, element_id)
+        content = json.loads(row.resource).get("content") or {}
+        geometry = content.get("geometry") or {}
+        if geometry.get("type") != "Polygon":
+            raise IncidentError("Nur Flächen lassen sich als Quadrant übernehmen.")
+        base = " ".join(str(row.name or "").split())[:32] or "Pilot 2"
+        names = {item["name"].casefold() for item in incident_map.items(incident_id)}
+        name = base
+        for number in range(2, 100):
+            if name.casefold() not in names:
+                break
+            name = f"{base} {number}"
+        created = incident_map.add_item(user, incident_id, name=name, geometry=geometry)
+        with self.incidents._lock, self._engine.begin() as connection:
+            connection.execute(delete(pilot_elements).where(pilot_elements.c.id == element_id))
+        self.incidents.record(
+            incident_id, f"Quadrant {name} aus Pilot 2 übernommen ({self._unit_label(row.organization_id, {})})",
+            actor=display_name(user), kind="map")
+        return created["id"]
 
     def remove(self, user: dict, element_id: str) -> str:
         with self.incidents._lock, self._engine.begin() as connection:
