@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.15** (2026-12-01): Intern: 13 weitere Router auf gemeinsame
+  Abhängigkeiten, DJI-Anbindung als eigener Laufzeitdienst
 - **0.28.14** (2026-12-01): Intern: Organisations- und Einsatz-Router auf
   gemeinsame Abhängigkeiten, Verwaltungsregeln in eigenen Diensten
 - **0.28.13** (2026-12-01): Icons und Web-App-Manifest fehlten auf

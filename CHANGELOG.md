@@ -9,6 +9,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.15] - 2026-12-01
+
 ### Changed
 - Intern: Weitere Router holen Person und Dienste über `api/deps.py` statt
   über Importe aus dem Container: Aufnahmen, Snapshots, Medien, Stream,
