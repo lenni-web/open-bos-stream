@@ -258,12 +258,13 @@ async function djiOpenLink() {
     const account = await djiCredentials(config);
     djiLink.live = false;
     djiLink.map = false;
-    if (djiLink.attempt) {
-        try {
-            window.djiBridge.platformUnloadComponent("thing");
-        } catch (error) {
-            djiLog(error.message);
-        }
+    // Immer entladen: Pilot 2 behält das Modul auch über Seitenaufrufe hinweg
+    // und übernähme sonst das neue Passwort nicht. Ist keins geladen, reicht
+    // ein Eintrag im Protokoll.
+    try {
+        window.djiBridge.platformUnloadComponent("thing");
+    } catch (error) {
+        djiLog(`Vorheriges Verbindungsmodul: ${error.message}`);
     }
     const attempt = ++djiLink.attempt;
     const host = djiLink.addresses[djiLink.index];

@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Fixed
+- DJI Pilot 2: Die Anmeldeseite `/dji` entlädt das Verbindungsmodul jetzt vor
+  jedem Verbindungsaufbau. Bisher konnte Pilot 2 ein Modul von einem früheren
+  Aufruf behalten und sich mit dem alten, inzwischen ersetzten Passwort
+  ständig vergeblich am Broker anmelden.
+
 ---
 
 ## [0.28.18] - 2026-12-01
