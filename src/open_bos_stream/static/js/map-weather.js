@@ -147,6 +147,18 @@ async function addWeatherLayers(mapInstance, beforeLayerId = undefined) {
 // Wetteranzeige für die Kartenmitte
 // ----------------------------------------------------------
 
+// Verweis auf die Wetterseite. Der Gastzugang zeigt dieselbe Karte, hat aber
+// keine Wetterseite und bekommt deshalb keinen Verweis.
+function mapWeatherMoreLink() {
+    if (!document.getElementById("page-weather")) {
+        return "";
+    }
+    return `
+        <a class="map-weather-more" href="#"
+            onclick="showPage('weather'); return false;">Mehr zum Wetter</a>
+    `;
+}
+
 // Das Feld bleibt nach dem Start sichtbar, damit die Karte darüber nicht
 // bei jedem Zoomen ihre Höhe ändert.
 function showMapWeatherNote(chip, text) {
@@ -155,6 +167,7 @@ function showMapWeatherNote(chip, text) {
     chip.innerHTML = `
         <span class="map-weather-dot" aria-hidden="true"></span>
         <span><small>${escapeHTML(text)}</small></span>
+        ${mapWeatherMoreLink()}
     `;
     chip.hidden = false;
 }
@@ -178,6 +191,7 @@ function formatMapWeather(report) {
             <small>${escapeHTML(temperature)} °C · ${escapeHTML(rain)} mm/h ·
                 ${escapeHTML(report.assessment?.summary ?? "")}</small>
         </span>
+        ${mapWeatherMoreLink()}
     `;
 }
 

@@ -9,6 +9,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Added
+- Karte: Das Wetterfeld unter der Karte verweist mit „Mehr zum Wetter“ auf die
+  Seite „Wetter“ (nicht im Gastzugang).
+
 ---
 
 ## [0.28.11] - 2026-11-30
