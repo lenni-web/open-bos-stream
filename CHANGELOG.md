@@ -9,6 +9,13 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Fixed
+- Icons und Web-App-Manifest fehlten seit 0.28.12 auf installierten
+  Servern (kein Logo oben links, keine Installation als App). Seit 0.28.12
+  liest der Server statische Dateien aus dem installierten Paket; diese
+  Dateien waren dort nicht enthalten. Ein Test prüft jetzt, dass jede Datei
+  im Paketordner mitinstalliert wird.
+
 ---
 
 ## [0.28.12] - 2026-12-01
