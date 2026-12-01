@@ -9,6 +9,13 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Added
+- Entwicklung: `scripts/check_package.py` baut das Paket wie auf dem Server,
+  installiert es in einen temporären Ordner, startet `uvicorn` daraus und
+  ruft Anmeldeseite, Icons, Manifest, CSS, JavaScript und geschützte Seiten
+  ab. Läuft als eigener Job in der CI und hätte die fehlenden Icons aus
+  0.28.12 erkannt.
+
 ### Changed
 - Dokumentation: Die README enthält nur noch Überblick, Installation in
   Kurzform, ein Verzeichnis der Dokumentation, Projektstruktur und

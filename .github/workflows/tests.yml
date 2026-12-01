@@ -35,6 +35,27 @@ jobs:
           PYTHONPATH: src
         run: python -m pytest -q
 
+  package:
+    name: Installiertes Paket
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Laufzeitabhängigkeiten installieren
+        run: pip install -r requirements.txt
+
+      # Wie auf dem Server: Paket bauen, installieren und daraus starten
+      # (die Testsuite läuft dagegen aus dem Quellbaum).
+      - name: Paket bauen, installieren und starten
+        run: python scripts/check_package.py
+
   frontend:
     name: Frontend-Prüfung
     runs-on: ubuntu-latest

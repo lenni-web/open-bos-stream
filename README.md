@@ -154,11 +154,21 @@ Tests ausführen:
 PYTHONPATH=src python -m pytest -q
 ```
 
+Die Testsuite läuft aus dem Quellbaum. Der Server nutzt dagegen das
+installierte Paket; ob es vollständig ist und startet, prüft:
+
+```bash
+python scripts/check_package.py
+```
+
+Das Skript baut das Paket wie `install-service.sh`, installiert es in einen
+temporären Ordner, startet `uvicorn` daraus und ruft einige Seiten ab.
+
 Auf GitHub laufen bei jedem Push auf `main` und bei Pull Requests automatisch
-die Testsuite, eine Syntax- und Formatprüfung des Frontends
-(`scripts/check-frontend.sh`) sowie eine Syntaxprüfung der Shell-Skripte
-(`.github/workflows/tests.yml`). `requirements.txt` enthält nur die
-Laufzeitpakete, `requirements-dev.txt` zusätzlich die Testwerkzeuge.
+die Testsuite, diese Paketprüfung, eine Syntax- und Formatprüfung des
+Frontends (`scripts/check-frontend.sh`) sowie eine Syntaxprüfung der
+Shell-Skripte (`.github/workflows/tests.yml`). `requirements.txt` enthält nur
+die Laufzeitpakete, `requirements-dev.txt` zusätzlich die Testwerkzeuge.
 
 Die Funktionsübersicht auf der Anmeldeseite
 (`src/open_bos_stream/static/docs/open-bos-stream-funktionsuebersicht.pdf`)
@@ -203,8 +213,8 @@ OPEN_BOS_STREAM_CONFIG=/pfad/zur/demo/stream.yaml PYTHONPATH=src uvicorn open_bo
 - **Dateien:** Alles neben `stream.yaml` (Datenbank, Geheimnisse, Protokoll)
   leitet `core/paths.py` ab; Templates und statische Dateien liegen im Paket.
   Neue Dateien im Paketordner brauchen einen Eintrag unter `package-data` in
-  `pyproject.toml` (sonst fehlen sie auf installierten Servern; ein Test prüft
-  das).
+  `pyproject.toml` (sonst fehlen sie auf installierten Servern; ein Test und
+  `scripts/check_package.py` prüfen das).
 - **Tests:** Dienste lassen sich mit `monkeypatch.setattr(container, "…", …)`
   ersetzen; `tests/service_binding.py` lenkt den Container auf eine
   Test-Datenbank um.
