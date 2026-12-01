@@ -949,3 +949,16 @@ def test_temperature_is_only_rendered_for_the_local_profile() -> None:
                 can={"server_admin": True},
             )
             assert (marker in html) is expected, (name, profile)
+
+
+def test_incident_videos_open_in_a_closable_player() -> None:
+    index = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+    incidents = (ROOT / "static" / "js" / "incidents.js").read_text(encoding="utf-8")
+    css = (ROOT / "static" / "css" / "shell.css").read_text(encoding="utf-8")
+
+    assert 'id="incident-video-dialog"' in index
+    assert 'id="incident-video-player"' in index and "playsinline" in index
+    assert 'onclick="closeIncidentVideo()"' in index
+    assert 'onclick="return openIncidentVideo(event, this)"' in incidents
+    assert "?play=1" in incidents
+    assert ".incident-video-dialog" in css

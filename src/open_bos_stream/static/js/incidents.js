@@ -817,7 +817,9 @@ function renderIncidentMedia(detail) {
                         ? `<li><a href="${url}" target="_blank" rel="noopener">
                             <img src="${url}" alt="Snapshot ${escapeHTML(incidentTime(item.taken_at, false))}" loading="lazy">
                             <span>${escapeHTML(incidentTime(item.taken_at, false))}</span></a></li>`
-                        : `<li class="is-video"><a href="${url}?download=1">
+                        : `<li class="is-video"><a href="${url}?download=1"
+                            data-video-url="${escapeHTML(url)}" data-video-time="${escapeHTML(incidentTime(item.taken_at, false))}"
+                            onclick="return openIncidentVideo(event, this)">
                             <span class="incident-media-icon">▶</span>
                             <span>Video ${escapeHTML(incidentTime(item.taken_at, false))}</span></a></li>`;
                 }).join("")}
@@ -1161,6 +1163,44 @@ document.addEventListener("DOMContentLoaded", () => {
 // ----------------------------------------------------------
 // Einsatzpaket (ZIP für die Ablage)
 // ----------------------------------------------------------
+
+// Videos im eigenen Dialog abspielen: Ein Download öffnet auf iOS in der
+// installierten App eine Dateivorschau ohne Weg zurück.
+function openIncidentVideo(event, link) {
+    const url = link.dataset.videoUrl;
+    const time = link.dataset.videoTime;
+    const dialog = document.getElementById("incident-video-dialog");
+    const video = document.getElementById("incident-video-player");
+    if (!dialog || !video || typeof dialog.showModal !== "function") {
+        return true;
+    }
+    event.preventDefault();
+    const status = document.getElementById("incident-video-status");
+    document.getElementById("incident-video-title").textContent = `Video ${time}`;
+    document.getElementById("incident-video-download").href = `${url}?download=1`;
+    status.textContent = "Video wird geladen … Nach langen Aufnahmen kann das einen Moment dauern.";
+    video.onloadeddata = () => { status.textContent = ""; };
+    video.onerror = () => {
+        status.textContent = "Das Video kann im Browser nicht abgespielt werden. Bitte herunterladen.";
+    };
+    video.src = `${url}?play=1`;
+    dialog.showModal();
+    video.play().catch(() => {});
+    return false;
+}
+
+function closeIncidentVideo() {
+    document.getElementById("incident-video-dialog")?.close();
+}
+
+function stopIncidentVideo() {
+    const video = document.getElementById("incident-video-player");
+    if (video) {
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+    }
+}
 
 const incidentExport = {id: null};
 

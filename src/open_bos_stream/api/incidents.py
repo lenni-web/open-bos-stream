@@ -20,7 +20,9 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from open_bos_stream.api import deps
-from open_bos_stream.api.deps import Account, EventLog, GuestLinks, Incidents, Map, Push, Views
+from open_bos_stream.api.deps import (
+    Account, EventLog, GuestLinks, Incidents, Map, Playback, Push, Views,
+)
 from open_bos_stream.api.weather import default_location
 from open_bos_stream.auth.guest_access import can_use_source
 from open_bos_stream.auth.guest_links import MAX_HOURS, GuestLinkError
@@ -33,6 +35,7 @@ from open_bos_stream.dji.mapsync import PilotMap
 from open_bos_stream.incidents.export import Entry, log_csv, map_geojson, stream_zip
 from open_bos_stream.incidents.service import IncidentAccessError, IncidentError, parse_time
 from open_bos_stream.incidents.views import IncidentViews
+from open_bos_stream.recording.playback import PlaybackPreparationError
 from open_bos_stream.notifications.monitor import Notice
 from open_bos_stream.version import VERSION
 
@@ -402,7 +405,7 @@ async def refresh_weather(incident_id: int, user: Account, incidents: Incidents,
 @router.get("/{incident_id}/media/{name}")
 async def incident_media(
     incident_id: int, name: str, user: Account, incidents: Incidents, views: Views,
-    download: bool = False,
+    playback: Playback, download: bool = False, play: bool = False,
 ):
     incident = await _call(incidents.require, user, incident_id)
     items = await run_in_threadpool(views.media, incident)
@@ -412,6 +415,16 @@ async def incident_media(
     file = views.media_file(item)
     if file is None:
         raise HTTPException(status_code=404, detail="Datei nicht gefunden.")
+    if play and item["type"] != "snapshot":
+        # Wiedergabe im Browser: abgeschlossene, kompatible Kopie (H.264, faststart).
+        try:
+            file = await run_in_threadpool(playback.prepare, file)
+        except PlaybackPreparationError as exc:
+            logger.warning("Aufnahme %s nicht aufbereitet: %s", file.name, exc)
+            raise HTTPException(
+                status_code=422,
+                detail="Das Video konnte für den Browser nicht aufbereitet werden. Bitte herunterladen.",
+            ) from exc
     return FileResponse(
         path=file,
         filename=file.name if download else None,

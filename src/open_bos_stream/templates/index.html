@@ -270,6 +270,19 @@
 {% if user.user_id %}
 {% include "components/push_dialog.html" %}
 {% include "components/account_dialog.html" %}
+<dialog id="incident-video-dialog" class="incident-video-dialog" aria-labelledby="incident-video-title"
+    onclose="stopIncidentVideo()">
+    <div class="incident-video-header">
+        <h2 id="incident-video-title">Video</h2>
+        <button class="bos-button bos-button-small" type="button" onclick="closeIncidentVideo()"
+            aria-label="Video schließen">✕ Schließen</button>
+    </div>
+    <video id="incident-video-player" controls playsinline preload="metadata"></video>
+    <p id="incident-video-status" role="status"></p>
+    <div class="incident-video-actions">
+        <a id="incident-video-download" class="bos-button bos-button-small" href="#" download>Herunterladen</a>
+    </div>
+</dialog>
 <dialog id="incident-export-dialog" class="guest-link-dialog" aria-labelledby="incident-export-title">
     <form method="dialog">
         <div>

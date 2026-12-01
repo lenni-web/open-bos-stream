@@ -120,3 +120,27 @@ def test_large_files_are_streamed_in_pieces(tmp_path) -> None:
 def test_log_has_no_formulas() -> None:
     text = log_csv([{"at": "2026-11-28T10:00:00+01:00", "text": "=1+1", "actor": "@x"}])
     assert "'=1+1;'@x" in text
+
+
+def test_video_plays_from_the_compatible_copy(ended, tmp_path, monkeypatch) -> None:
+    """Im Einsatz öffnet ein Video im Browser statt als Download (iOS-App)."""
+
+    copy = tmp_path / "kompatibel.mp4"
+    copy.write_bytes(b"h264")
+    prepared = []
+
+    class Cache:
+        def prepare(self, file):
+            prepared.append(file.name)
+            return copy
+
+    monkeypatch.setattr(container, "playback_cache", Cache())
+    answer = ended.get(f"{ended.url}/media/{ended.video}?play=1")
+    assert answer.status_code == 200 and answer.content == b"h264"
+    assert answer.headers["content-type"] == "video/mp4"
+    assert "attachment" not in answer.headers.get("content-disposition", "")
+    assert prepared == [ended.video]
+    # Ohne play bleibt es beim Original, Snapshots werden nie aufbereitet.
+    assert ended.get(f"{ended.url}/media/{ended.video}").content == b"video" * 1000
+    assert ended.get(f"{ended.url}/media/{ended.image}?play=1").content == b"bild"
+    assert prepared == [ended.video]

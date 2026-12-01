@@ -3080,6 +3080,60 @@ body {
     font-size: 1.4rem;
 }
 
+.incident-video-dialog {
+    width: min(960px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    padding: 14px;
+    border: 1px solid var(--bos-gray);
+    border-radius: var(--shell-radius);
+    background: var(--bos-white);
+    color: var(--bos-dark);
+    box-shadow: var(--bos-shadow-strong);
+}
+
+.incident-video-dialog[open] {
+    display: grid;
+    gap: 10px;
+}
+
+.incident-video-dialog::backdrop {
+    background: rgba(10, 14, 20, 0.7);
+}
+
+.incident-video-header,
+.incident-video-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.incident-video-actions {
+    justify-content: flex-end;
+}
+
+.incident-video-header h2 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.incident-video-dialog video {
+    width: 100%;
+    max-height: calc(100dvh - 160px);
+    border-radius: 6px;
+    background: #000;
+}
+
+.incident-video-dialog p {
+    margin: 0;
+    color: var(--bos-muted);
+    font-size: 0.86rem;
+}
+
+.incident-video-dialog p:empty {
+    display: none;
+}
+
 .incident-link-result {
     display: flex;
     gap: 6px;

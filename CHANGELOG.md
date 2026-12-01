@@ -9,6 +9,13 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Fixed
+- Einsatz, „Aufnahmen“: Videos öffnen sich jetzt in einem Player direkt in
+  Open BOS (mit „✕ Schließen“ und „Herunterladen“), statt als Download. In der
+  installierten iPhone-App landete man bisher in einer Dateivorschau ohne Weg
+  zurück. Abgespielt wird die browserkompatible Kopie wie auf der Seite
+  „Aufnahmen“.
+
 ---
 
 ## [0.28.26] - 2026-12-01
