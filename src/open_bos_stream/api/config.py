@@ -27,7 +27,7 @@ from open_bos_stream.auth.guest_access import (
     can_admin_source,
     can_list_source,
 )
-from open_bos_stream.auth.permissions import MANAGE, has_server
+from open_bos_stream.auth.permissions import MANAGE, has_server, is_superadmin
 from open_bos_stream.auth.roles import SUPERADMIN, SERVER_ADMIN, need
 
 router = APIRouter(
@@ -123,7 +123,7 @@ def visible_config_sources(user: dict, sources: list[SourceConfig]) -> list[Sour
 @router.get("/")
 async def get_config(user: User, loader: ConfigFiles):
     config = loader.load()
-    if user["role"] != "superadmin":
+    if not is_superadmin(user):
         # Admins dürfen Streaming-Ausgänge weder sehen noch ändern; ihre
         # Ziel-URLs enthalten in der Regel geheime Stream-Schlüssel.
         for output in config.stream_outputs:

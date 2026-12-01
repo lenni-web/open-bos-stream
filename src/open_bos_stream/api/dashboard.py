@@ -19,7 +19,7 @@ from open_bos_stream.auth.guest_access import (
     can_capture_source,
     visible_source_ids,
 )
-from open_bos_stream.auth.permissions import MANAGE, capture_orgs, has_server
+from open_bos_stream.auth.permissions import MANAGE, capture_orgs, has_server, is_superadmin
 from open_bos_stream.auth.roles import GUEST, VIEWER, SERVER_ADMIN, need
 
 router = APIRouter(
@@ -40,7 +40,7 @@ async def status(
         data = filter_status_sources(data, visible)
     data = with_organization_names(data)
     data = with_capture_rights(data, user, config)
-    if user.get("role") == "superadmin":
+    if is_superadmin(user):
         # Das Ereignisprotokoll ist nur für Superadmins. Der Browser fragt
         # nur Einträge nach seinem letzten Stand ab.
         data = {

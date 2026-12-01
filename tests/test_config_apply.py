@@ -275,3 +275,31 @@ def test_removing_last_managed_source_stops_without_restart(
     assert stream.restarts == 0
     assert loader.last_known_good is not None
     assert "0 Drohnen im Direktbetrieb" in message
+
+
+def test_rollback_problems_are_logged_not_swallowed(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Scheitert beim Zurücksetzen das Stoppen des Streamers, bleibt die
+    eigentliche Fehlermeldung erhalten und das Protokoll nennt das Problem."""
+
+    device = tmp_path / "video0"
+    device.touch()
+    runtime = ConfigLoader().load()
+    runtime.source_profile = "rtmp_passthrough"
+    runtime = AppConfig.model_validate(runtime.model_dump())
+
+    class BrokenStop(FakeStream):
+        def stop(self) -> bool:
+            raise RuntimeError("Prozess hängt")
+
+    stream = BrokenStop(runtime)
+    stream.ready = False
+    service = ConfigApplyService(FakeLoader(), runtime, stream, FakeReloadable(), FakePreflight())
+
+    with caplog.at_level("WARNING", logger="open_bos_stream.core.config_apply"):
+        with pytest.raises(ConfigApplyError):
+            service.apply(capture_config(runtime, device))
+
+    record = next(item for item in caplog.records if "nicht gestoppt" in item.getMessage())
+    assert record.exc_info and "Prozess hängt" in str(record.exc_info[1])

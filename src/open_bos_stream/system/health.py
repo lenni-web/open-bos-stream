@@ -4,6 +4,7 @@ System Health Service
 
 from __future__ import annotations
 
+import logging
 import shutil
 
 import psutil
@@ -20,6 +21,8 @@ from open_bos_stream.stream.service import StreamService
 from open_bos_stream.stream.source_manager import (
     SourceManager,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class HealthService:
@@ -118,7 +121,8 @@ class HealthService:
                     return round(max(valid), 1)
 
         except Exception:
-            pass
+            # Ohne Sensor (VM, manche Rechner) normal; nur zur Fehlersuche.
+            logger.debug("CPU-Temperatur nicht lesbar.", exc_info=True)
 
         return None
 

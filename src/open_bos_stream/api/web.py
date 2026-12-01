@@ -47,7 +47,7 @@ def permissions(user: dict) -> dict:
 def role_entries(user: dict) -> list[dict]:
     """Rollen für das Benutzermenü, je Eintrag eine Organisation."""
 
-    if user.get("role") == "superadmin":
+    if is_superadmin(user):
         return [{
             "organization": "Ganzer Server",
             "roles": [{"role": "superadmin", "label": "Superadmin"}],

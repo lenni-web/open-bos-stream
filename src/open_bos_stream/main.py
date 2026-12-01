@@ -201,9 +201,11 @@ async def lifespan(app: FastAPI):
 
     setup_code = container.auth_service.ensure_setup_code()
     if setup_code:
+        # Nur der Ort, nie der Code selbst: Das Journal lesen oft mehr Personen
+        # als den Konfigurationsordner (der Installer zeigt den Code an).
         logger.warning(
-            "Ersteinrichtung ausstehend. Einrichtungscode: %s",
-            setup_code,
+            "Ersteinrichtung ausstehend. Der Einrichtungscode steht in %s.",
+            container.auth_service.setup_code_file,
         )
 
     if container.stream_service.managed:

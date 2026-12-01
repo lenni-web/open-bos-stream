@@ -53,3 +53,41 @@ def test_guest_codes_and_tokens_are_masked_in_logs() -> None:
     SecretPathFilter().filter(record)
     assert "geheimcode" not in record.getMessage()
     assert SystemAdministrationService.redact_log("GET /g/geheimcode 303") == "GET /g/*** 303"
+
+
+def test_setup_code_is_not_written_to_the_log(tmp_path) -> None:
+    """Das Journal nennt nur den Ort des Einrichtungscodes, nie den Code."""
+
+    import os
+    import subprocess
+    import sys
+    import textwrap
+    from pathlib import Path
+
+    from open_bos_stream.core import paths
+
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    fixture = Path(__file__).parent / "fixtures" / "stream.yaml"
+    (config_dir / "stream.yaml").write_bytes(fixture.read_bytes())
+    script = textwrap.dedent("""
+        from fastapi.testclient import TestClient
+        from open_bos_stream.main import app
+        with TestClient(app):
+            pass
+    """)
+    environment = {
+        **os.environ,
+        "OPEN_BOS_STREAM_CONFIG": str(config_dir / "stream.yaml"),
+        "PYTHONPATH": str(paths.PACKAGE_DIR.parent),
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", script], cwd=tmp_path, env=environment,
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    code = (config_dir / "setup.code").read_text(encoding="utf-8").strip()
+    output = result.stdout + result.stderr
+    assert "Ersteinrichtung ausstehend" in output
+    assert "setup.code" in output
+    assert code not in output

@@ -9,6 +9,18 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Security
+- Der Einrichtungscode für den ersten Superadmin steht nicht mehr im
+  Journal, nur noch der Ort der Datei (`config/setup.code`, nur für den
+  Dienstbenutzer lesbar). Wer das Journal lesen konnte, hätte sonst vor dem
+  Betreiber die Ersteinrichtung abschließen können. Der Installer zeigt den
+  Code wie bisher an.
+- Superadmin- und Gast-Prüfungen in Übersicht (Ereignisprotokoll),
+  Konfiguration (maskierte Weiterleitungs-Adressen), Startseite, Anmelde-
+  Middleware und Wetter-Orten laufen über `is_superadmin()` bzw.
+  `is_guest()` statt über den Rollennamen. Für alle heutigen Sitzungsarten
+  ändert sich das Ergebnis nicht.
+
 ### Added
 - Entwicklung: `scripts/check_package.py` baut das Paket wie auf dem Server,
   installiert es in einen temporären Ordner, startet `uvicorn` daraus und
@@ -17,6 +29,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
   0.28.12 erkannt.
 
 ### Changed
+- Fehler beim Zurücksetzen nach einer fehlgeschlagenen Aktivierung
+  (Streamer stoppen bzw. neu starten, lokales Display) werden als Warnung
+  protokolliert statt stillschweigend übergangen; eine nicht lesbare
+  CPU-Temperatur als Debug-Meldung.
 - Dokumentation: Die README enthält nur noch Überblick, Installation in
   Kurzform, ein Verzeichnis der Dokumentation, Projektstruktur und
   Entwicklung samt neuem Abschnitt zum Aufbau des Codes. Die Fachkapitel

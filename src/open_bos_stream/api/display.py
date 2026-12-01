@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, HTTPException
 
 from open_bos_stream.core.config import ConfigLoader
@@ -67,7 +69,9 @@ async def save_display_config(config: DisplayConfig):
             elif container.display_manager.running:
                 container.display_manager.stop()
         except Exception:
-            pass
+            logging.getLogger(__name__).warning(
+                "Display nach fehlgeschlagener Aktivierung nicht zurückgesetzt.", exc_info=True,
+            )
 
         raise HTTPException(
             status_code=409,

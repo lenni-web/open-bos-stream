@@ -14,8 +14,9 @@ Beim ersten Aufruf nach der Installation fordert Open BOS dazu auf, das erste
 Konto (Superadmin) anzulegen. Dafür ist ein einmaliger **Einrichtungscode**
 nötig, damit niemand einen frisch installierten Server vor dem Betreiber
 übernehmen kann. Der Installer zeigt den Code am Ende an; er steht außerdem in
-`config/setup.code` und im Journal (`journalctl -u open-bos-stream`). Nach
-der Einrichtung wird er gelöscht.
+`config/setup.code` (nur für den Dienstbenutzer lesbar, z. B.
+`sudo cat /opt/open-bos-stream/config/setup.code`). Das Journal nennt nur
+den Ort, nicht den Code. Nach der Einrichtung wird er gelöscht.
 
 ## Organisationsbaum
 

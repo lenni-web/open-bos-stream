@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from open_bos_stream.auth import simulation
+from open_bos_stream.auth.permissions import is_guest
 from open_bos_stream.auth.service import AuthService
 from open_bos_stream.display.ticket import TICKET_PARAMETER, ticket_valid
 
@@ -135,7 +136,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
             )
 
         # Gäste haben nur die reduzierte Gastansicht.
-        if user.get("role") == "guest" and path == "/":
+        if is_guest(user) and path == "/":
             return RedirectResponse("/guest", status_code=303)
 
         # Die Rolle prüft jeder Endpunkt selbst (auth/roles.py).

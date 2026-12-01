@@ -6,6 +6,8 @@ Servereinstellungen. Der Gerätestandort kommt allein aus dem Browser.
 
 from __future__ import annotations
 
+from open_bos_stream.auth.permissions import is_guest
+
 
 def _located(item: dict) -> bool:
     return item.get("latitude") is not None and item.get("longitude") is not None
@@ -32,7 +34,7 @@ def weather_places(user: dict, org, incidents, fallback: dict) -> tuple[list[dic
     default = fallback | {"key": "default"}
     if default.get("name") in (None, "", "Kartenmitte"):
         default["name"] = "Standardstandort"
-    if not user or user.get("role") == "guest" or user.get("user_id") is None:
+    if not user or is_guest(user) or user.get("user_id") is None:
         return [default], "default"
 
     organizations = {item["id"]: item for item in org.organizations()}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from threading import RLock
 from typing import Protocol
@@ -19,6 +20,8 @@ from open_bos_stream.core.models import (
     WeatherConfig,
 )
 from open_bos_stream.core.installation import installation_profile
+
+logger = logging.getLogger(__name__)
 
 
 class Reloadable(Protocol):
@@ -150,7 +153,7 @@ class ConfigApplyService:
                 if self._stream.managed:
                     self._stream.stop()
             except Exception:
-                pass
+                logger.warning("Streamer beim Zurücksetzen nicht gestoppt.", exc_info=True)
 
             self._loader.save(previous)
             self._replace_runtime(previous)
@@ -159,7 +162,9 @@ class ConfigApplyService:
                 try:
                     self._stream.restart()
                 except Exception:
-                    pass
+                    logger.warning(
+                        "Streamer nach dem Zurücksetzen nicht neu gestartet.", exc_info=True,
+                    )
 
             if isinstance(exc, ConfigApplyError):
                 raise

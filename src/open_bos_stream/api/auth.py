@@ -55,8 +55,9 @@ async def status(user: OptionalUser, auth: Auth):
 
 @router.post("/setup", dependencies=[PUBLIC])
 async def setup(payload: SetupRequest, request: Request, response: Response, auth: Auth):
-    # Der Einrichtungscode steht im Journal bzw. in config/setup.code und
-    # verhindert, dass ein Fremder einen frisch installierten Server übernimmt.
+    # Der Einrichtungscode steht in config/setup.code (der Installer zeigt ihn
+    # an) und verhindert, dass ein Fremder einen frisch installierten Server
+    # übernimmt.
     try:
         user = auth.complete_setup(
             payload.username,
