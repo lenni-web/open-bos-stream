@@ -28,7 +28,8 @@ RUNNING = ("starting", "live")
 QUALITIES = {0: "Automatisch", 1: "Flüssig", 2: "Standard", 3: "HD", 4: "Ultra-HD"}
 LENSES = {"normal": "Standard", "wide": "Weitwinkel", "zoom": "Zoom", "thermal": "Wärmebild", "ir": "Wärmebild"}
 # Falls die Fernsteuerung keine umschaltbaren Linsen meldet. Wärmebild heißt
-# in der Cloud API "ir".
+# in der Cloud API "ir". Die Linse wählt der Pilot in Pilot 2; das Livebild
+# folgt ihr. live_lens_change beantwortet Pilot 2 nicht (Mavic 3T, 12/2026).
 DEFAULT_LENSES = {(77, 0): ["wide", "zoom"], (77, 1): ["wide", "zoom", "ir"]}
 
 
@@ -36,8 +37,9 @@ class LiveControl:
     def __init__(self) -> None:
         self.capacity: dict[str, dict] = {}
         self.streams: dict[str, dict] = {}
-        # Befehle an laufende Streams, auf deren Antwort gewartet wird.
-        self.pending: dict[str, tuple[str, str, object]] = {}
+        # Qualitätswechsel laufender Streams, auf deren Antwort gewartet wird:
+        # tid -> (Drohne, Zeitpunkt).
+        self.pending: dict[str, tuple[str, datetime]] = {}
 
     def note_capacity(self, controller_serial: str, data: dict) -> None:
         """``live_capacity`` aus der Zustandsmeldung der Fernsteuerung."""
@@ -112,7 +114,7 @@ class LiveControl:
         }, now)
         self.streams[aircraft["serial"]] = {
             "status": "starting", "tid": tid, "at": now, "video_id": video_id,
-            "incident_id": incident_id, "hold": None, "message": "", "lens": None,
+            "incident_id": incident_id, "hold": None, "message": "",
         }
         return topic, payload
 
@@ -131,22 +133,21 @@ class LiveControl:
         }
         return topic, payload
 
-    def change(self, aircraft: dict, what: str, value, now: datetime) -> tuple[str, str]:
-        """Linse (``lens``) oder Qualität (``quality``) des Livebilds umschalten."""
+    def set_quality(self, aircraft: dict, quality: int, now: datetime) -> tuple[str, str]:
+        """Qualität des laufenden Livebilds umschalten."""
 
         if not aircraft["gateway_serial"]:
             raise IncidentError("Zu dieser Drohne ist keine Fernsteuerung bekannt.")
         stream = self.streams.get(aircraft["serial"])
         video_id = stream["video_id"] if stream else self.video_id(aircraft)
-        method, key = {
-            "lens": ("live_lens_change", "video_type"),
-            "quality": ("live_set_quality", "video_quality"),
-        }[what]
         topic, payload, tid = self._command(
-            aircraft["gateway_serial"], method, {"video_id": video_id, key: value}, now)
+            aircraft["gateway_serial"], "live_set_quality",
+            {"video_id": video_id, "video_quality": quality}, now)
         while len(self.pending) >= 100:
             del self.pending[next(iter(self.pending))]
-        self.pending[tid] = (aircraft["serial"], what, value)
+        self.pending[tid] = (aircraft["serial"], now)
+        if stream:
+            stream["message"] = ""
         return topic, payload
 
     def reply(self, message: dict) -> tuple[str, dict] | None:
@@ -156,17 +157,12 @@ class LiveControl:
         result = data.get("result") if isinstance(data, dict) else None
         waiting = self.pending.pop(str(message.get("tid")), None)
         if waiting:
-            serial, what, value = waiting
+            serial, _ = waiting
             stream = self.streams.get(serial)
-            if stream:
-                if result == 0:
-                    stream["message"] = ""
-                    if what == "lens":
-                        stream["lens"] = value
-                else:
-                    label = "Linse" if what == "lens" else "Qualität"
-                    stream["message"] = f"{label} nicht umgeschaltet (Fehler {result})."
-                    logger.warning("%s von %s nicht umgeschaltet (%s): Fehler %s.", label, serial, value, result)
+            if result != 0:
+                logger.warning("Qualität von %s nicht umgeschaltet: Fehler %s.", serial, result)
+                if stream:
+                    stream["message"] = f"Qualität nicht umgeschaltet (Fehler {result})."
             return None
         for serial, stream in self.streams.items():
             if stream["tid"] != message.get("tid") or stream["status"] != "starting":
@@ -186,10 +182,14 @@ class LiveControl:
     def view(self, serial: str, now: datetime) -> dict:
         stream = self.streams.get(serial)
         if stream is None:
-            return {"status": "stopped", "message": "", "lens": None}
+            return {"status": "stopped", "message": ""}
         if stream["status"] == "starting" and now - stream["at"] > timedelta(seconds=ANSWER_SECONDS):
             stream.update(status="error", message="Keine Antwort der Fernsteuerung.")
-        return {"status": stream["status"], "message": stream["message"], "lens": stream.get("lens")}
+        for tid, (pending_serial, sent) in list(self.pending.items()):
+            if pending_serial == serial and now - sent > timedelta(seconds=ANSWER_SECONDS):
+                del self.pending[tid]
+                stream["message"] = "Keine Antwort der Fernsteuerung zur Qualität."
+        return {"status": stream["status"], "message": stream["message"]}
 
     def wants_autostart(self, serial: str, incident_id: int, now: datetime) -> bool:
         stream = self.streams.get(serial)

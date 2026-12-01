@@ -649,3 +649,4 @@ html[data-color-scheme="dark"] .map-layer-legend small {
 .map-video-controls[hidden] { display: none; }
 .map-video-controls .bos-input { width: auto; min-height: 32px; padding: 2px 6px; background: #1b222b; color: #fff; }
 .map-video-controls small { flex-basis: 100%; color: #ff9aa2; }
+.map-video-controls .map-video-hint { flex-basis: auto; flex: 1; min-width: 0; color: inherit; font-size: 12px; opacity: 0.75; }

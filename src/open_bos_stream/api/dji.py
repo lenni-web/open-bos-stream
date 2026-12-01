@@ -254,10 +254,6 @@ class LiveSettings(BaseModel):
     quality: int | None = Field(default=None, ge=0, le=4)
 
 
-class LensIn(BaseModel):
-    lens: str = Field(max_length=16)
-
-
 def _apply_live(dji: DjiRuntime, user: dict, serial: str, changes: dict) -> None:
     service = dji.drones()
     device = service.device(serial)
@@ -316,12 +312,6 @@ async def start_live(serial: str, user: Account, dji: Dji) -> dict:
 @router.post("/api/dji/devices/{serial}/live/stop", dependencies=[VIEWER])
 async def stop_live(serial: str, user: Account, dji: Dji) -> dict:
     await _call(dji.drones().stop_live, user, serial)
-    return await _devices(dji, user)
-
-
-@router.post("/api/dji/devices/{serial}/live/lens", dependencies=[VIEWER])
-async def change_lens(serial: str, payload: LensIn, user: Account, dji: Dji) -> dict:
-    await _call(dji.drones().set_lens, user, serial, payload.lens)
     return await _devices(dji, user)
 
 

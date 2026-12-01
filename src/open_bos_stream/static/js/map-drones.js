@@ -236,7 +236,8 @@ function openMapVideo(sourceId) {
     renderMapVideoControls();
 }
 
-// Linse und Qualität einer bedienbaren DJI-Drohne unter dem Livebild.
+// Qualität einer bedienbaren DJI-Drohne unter dem Livebild. Die Linse wählt
+// der Pilot in Pilot 2; das Livebild folgt ihr.
 function renderMapVideoControls() {
     const video = droneMap.video;
     const root = video?.element.querySelector(".map-video-controls");
@@ -251,9 +252,8 @@ function renderMapVideoControls() {
     const lenses = {normal: "Standard", wide: "Weitwinkel", zoom: "Zoom", thermal: "Wärmebild", ir: "Wärmebild"};
     const qualities = ["Automatisch", "Flüssig", "Standard", "HD", "Ultra-HD"];
     const html = `
-        ${dji.lenses.map(lens => `<button class="bos-button bos-button-small
-            ${dji.lens === lens ? "bos-button-green" : ""}" type="button" data-lens="${escapeHTML(lens)}">
-            ${escapeHTML(lenses[lens] ?? lens)}</button>`).join("")}
+        ${dji.lenses.length ? `<small class="map-video-hint">Kamera in Pilot 2 umschalten:
+            ${dji.lenses.map(lens => escapeHTML(lenses[lens] ?? lens)).join(" · ")}</small>` : ""}
         <select class="bos-input" aria-label="Bildqualität">
             ${qualities.map((label, value) => `<option value="${value}"
                 ${value === dji.quality ? "selected" : ""}>${label}</option>`).join("")}
@@ -265,9 +265,6 @@ function renderMapVideoControls() {
     root.dataset.html = html;
     root.innerHTML = html;
     const base = `/api/dji/devices/${encodeURIComponent(dji.serial)}/live`;
-    root.querySelectorAll("[data-lens]").forEach(button => {
-        button.onclick = () => mapVideoCommand(`${base}/lens`, "POST", {lens: button.dataset.lens});
-    });
     root.querySelector("select").onchange = event => {
         event.target.blur();
         mapVideoCommand(base, "PUT", {quality: Number(event.target.value)});

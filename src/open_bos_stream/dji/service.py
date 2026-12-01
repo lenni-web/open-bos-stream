@@ -644,16 +644,8 @@ class DroneService:
                 connection.execute(
                     update(dji_devices).where(dji_devices.c.serial == serial).values(live_quality=quality))
             if self.live.view(serial, self.clock())["status"] in RUNNING:
-                if not self.publish(*self.live.change(device, "quality", quality, self.clock())):
+                if not self.publish(*self.live.set_quality(device, quality, self.clock())):
                     raise IncidentError("Der Nachrichtendienst ist nicht erreichbar.")
-
-    def set_lens(self, user: dict, serial: str, lens: str) -> None:
-        device = self._operable(user, serial)
-        if lens not in self.live.lenses(device):
-            raise IncidentError("Diese Linse bietet die Drohne nicht an.")
-        with self._lock:
-            if not self.publish(*self.live.change(device, "lens", lens, self.clock())):
-                raise IncidentError("Der Nachrichtendienst ist nicht erreichbar.")
 
     def start_live(self, user: dict, serial: str) -> None:
         device = self._operable(user, serial)

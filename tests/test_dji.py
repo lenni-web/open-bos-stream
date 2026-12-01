@@ -528,7 +528,8 @@ def test_editor_save_keeps_managed_receivers() -> None:
 
 
 def test_lens_and_quality(setup) -> None:  # noqa: F811
-    service = DroneService(setup.incidents)
+    clock = Clock()
+    service = DroneService(setup.incidents, clock)
     _, sent = linked(setup, service)
     team = session(setup.auth, "b-team")
     osd(service)
@@ -540,13 +541,6 @@ def test_lens_and_quality(setup) -> None:  # noqa: F811
     assert sent[-1][1]["data"]["video_quality"] == 1
     reply(service, sent[-1][1])
 
-    service.set_lens(team, DRONE, "ir")
-    command = sent[-1][1]
-    assert command["method"] == "live_lens_change"
-    assert command["data"] == {"video_id": f"{DRONE}/67-0-0/normal-0", "video_type": "ir"}
-    reply(service, command)
-    assert service.devices(team)[0]["live"] == {"status": "live", "message": "", "lens": "ir"}
-
     service.set_quality(team, DRONE, 3)
     assert sent[-1][1]["method"] == "live_set_quality" and sent[-1][1]["data"]["video_quality"] == 3
     reply(service, sent[-1][1], result=7)
@@ -554,11 +548,13 @@ def test_lens_and_quality(setup) -> None:  # noqa: F811
     assert state["status"] == "live" and "Fehler 7" in state["message"]
 
     with pytest.raises(IncidentError):
-        service.set_lens(team, DRONE, "unbekannt")
-    with pytest.raises(IncidentError):
         service.set_quality(team, DRONE, 9)
-    with pytest.raises(IncidentAccessError):
-        service.set_lens(session(setup.auth, "b-zuschauer"), DRONE, "zoom")
+
+    # Ohne Antwort meldet die Seite das nach ANSWER_SECONDS.
+    service.set_quality(team, DRONE, 2)
+    assert service.devices(team)[0]["live"]["message"] == ""
+    clock.tick(seconds=20)
+    assert "Keine Antwort" in service.devices(team)[0]["live"]["message"]
 
     service.live.note_capacity(RC, {"live_capacity": {"device_list": [{"sn": DRONE, "camera_list": [
         {"camera_index": "67-0-0", "video_list": [

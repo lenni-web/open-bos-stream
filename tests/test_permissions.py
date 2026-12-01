@@ -430,7 +430,6 @@ GATES = {
         GET /api/dji/devices; GET /api/dji/live; GET /api/drones/history; GET /api/drones/sources
         PUT /api/dji/devices/{serial}/live
         POST /api/dji/devices/{serial}/live/start; POST /api/dji/devices/{serial}/live/stop
-        POST /api/dji/devices/{serial}/live/lens
         GET /api/incidents; POST /api/incidents; GET /api/incidents/{incident_id}
         PATCH /api/incidents/{incident_id}; DELETE /api/incidents/{incident_id}
         POST /api/incidents/{incident_id}/status
@@ -762,7 +761,6 @@ def _device_rules() -> list:
         rule(f"PUT {device}/live", "/api/dji/devices/DB2/live", who("leitet_b"), {"record": False}, "ändern"),
         rule(f"PUT {device}/live", "/api/dji/devices/DB2/live", who("bedient_b"), {"autostart": True}, "Autostart"),
         rule(f"PUT {device}/live", "/api/dji/devices/DB2/live", who("bedient_b"), {"quality": 2}, "Qualität"),
-        rule(f"POST {device}/live/lens", "/api/dji/devices/DB2/live/lens", who("bedient_b"), {"lens": "zoom"}),
         rule(f"POST {device}/live/start", "/api/dji/devices/DB2/live/start", who("bedient_b")),
         rule(f"POST {device}/live/stop", "/api/dji/devices/DB2/live/stop", who("bedient_b")),
         rule("POST /api/dji/pilot-account", "/api/dji/pilot-account", who("bedient_b"),

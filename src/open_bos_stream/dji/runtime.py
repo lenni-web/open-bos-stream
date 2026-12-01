@@ -129,7 +129,7 @@ class DjiRuntime:
             controls = {
                 item["source_id"]: {
                     "serial": item["serial"], "lenses": item["lenses"],
-                    "lens": item["live"]["lens"], "quality": item["live_quality"],
+                    "quality": item["live_quality"],
                     "message": item["live"]["message"],
                 }
                 for item in drones.devices(user)

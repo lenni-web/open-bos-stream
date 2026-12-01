@@ -185,12 +185,8 @@ function djiLiveHTML(item, profiles) {
             ${options ? `<div class="dji-live-options">${options}</div>` : ""}
             ${controls ? `<div class="dji-live-controls">${controls}</div>` : ""}
             ${state === "live" && item.can_operate && (item.lenses ?? []).length ? `
-                <div class="dji-device-form" role="group" aria-label="Linse">
-                    <small class="is-muted">Linse</small>
-                    ${item.lenses.map(lens => `<button class="bos-button bos-button-small
-                        ${item.live?.lens === lens ? "bos-button-green" : ""}" type="button"
-                        data-lens="${escapeHTML(lens)}" onclick="setDjiLens(this)">${escapeHTML(DJI_LENSES[lens] ?? lens)}</button>`).join("")}
-                </div>` : ""}
+                <small class="is-muted">Kamera in Pilot 2 umschalten:
+                    ${item.lenses.map(lens => escapeHTML(DJI_LENSES[lens] ?? lens)).join(" · ")}</small>` : ""}
         </div>`;
 }
 
@@ -211,15 +207,6 @@ function setDjiLive(element, body) {
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify(body),
     }), "Gespeichert.");
-}
-
-function setDjiLens(button) {
-    const url = `${djiDeviceUrl(button)}/live/lens`;
-    djiDeviceRequest(() => api.request(url, {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({lens: button.dataset.lens}),
-    }), "Befehl gesendet.");
 }
 
 function switchDjiLive(button, start) {
