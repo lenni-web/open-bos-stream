@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.14** (2026-12-01): Intern: Organisations- und Einsatz-Router auf
+  gemeinsame Abhängigkeiten, Verwaltungsregeln in eigenen Diensten
 - **0.28.13** (2026-12-01): Icons und Web-App-Manifest fehlten auf
   installierten Servern seit 0.28.12
 - **0.28.12** (2026-12-01): Link zur Wetterseite unter der Karte,

@@ -9,6 +9,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.14] - 2026-12-01
+
 ### Changed
 - Intern: Die Router für Organisationen und Einsätze holen angemeldete
   Person und Dienste über FastAPI-Abhängigkeiten (`api/deps.py`) statt über
