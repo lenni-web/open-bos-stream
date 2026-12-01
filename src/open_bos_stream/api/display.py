@@ -5,10 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 
 from open_bos_stream.core.config import ConfigLoader
-from open_bos_stream.core.container import (
-    config as runtime_config,
-    display_manager,
-)
+# Zur Laufzeit gelesen: Der Container entsteht erst beim Start.
+from open_bos_stream.core import container
 from open_bos_stream.display.config import DisplayConfig
 from open_bos_stream.auth.roles import SUPERADMIN
 
@@ -23,51 +21,51 @@ loader = ConfigLoader()
 
 @router.get("/status")
 async def display_status():
-    return display_manager.status()
+    return container.display_manager.status()
 
 
 @router.get("/config")
 async def get_display_config():
-    return runtime_config.display
+    return container.config.display
 
 
 @router.put("/config")
 async def save_display_config(config: DisplayConfig):
-    previous = runtime_config.display.model_copy(deep=True)
+    previous = container.config.display.model_copy(deep=True)
 
     try:
         complete_config = loader.load()
         complete_config.display = config
         loader.save(complete_config)
 
-        runtime_config.display = config
-        display_manager.reload(config)
+        container.config.display = config
+        container.display_manager.reload(config)
 
         if config.enabled:
-            if display_manager.running:
-                activated = display_manager.restart()
+            if container.display_manager.running:
+                activated = container.display_manager.restart()
             else:
-                activated = display_manager.start()
+                activated = container.display_manager.start()
 
             if not activated:
                 raise RuntimeError(
                     "Display-Dienst wurde nicht aktiv."
                 )
-        elif display_manager.running:
-            display_manager.stop()
+        elif container.display_manager.running:
+            container.display_manager.stop()
 
     except Exception as exc:
         complete_config = loader.load()
         complete_config.display = previous
         loader.save(complete_config)
-        runtime_config.display = previous
-        display_manager.reload(previous)
+        container.config.display = previous
+        container.display_manager.reload(previous)
 
         try:
             if previous.enabled:
-                display_manager.restart()
-            elif display_manager.running:
-                display_manager.stop()
+                container.display_manager.restart()
+            elif container.display_manager.running:
+                container.display_manager.stop()
         except Exception:
             pass
 
@@ -86,5 +84,5 @@ async def save_display_config(config: DisplayConfig):
             if config.enabled
             else "Display beendet."
         ),
-        "status": display_manager.status(),
+        "status": container.display_manager.status(),
     }

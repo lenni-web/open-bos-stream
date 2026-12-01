@@ -3,10 +3,8 @@
 from fastapi import APIRouter, HTTPException
 
 from open_bos_stream.core.config import ConfigLoader
-from open_bos_stream.core.container import (
-    config as runtime_config,
-    web_access_manager,
-)
+# Zur Laufzeit gelesen: Der Container entsteht erst beim Start.
+from open_bos_stream.core import container
 from open_bos_stream.web_access.config import WebAccessConfig
 from open_bos_stream.auth.roles import SUPERADMIN
 
@@ -18,12 +16,12 @@ loader = ConfigLoader()
 
 @router.get("/status")
 async def web_access_status():
-    return web_access_manager.status()
+    return container.web_access_manager.status()
 
 
 @router.get("/config")
 async def get_web_access_config():
-    return runtime_config.web_access
+    return container.config.web_access
 
 
 @router.put("/config")
@@ -32,8 +30,8 @@ async def save_web_access_config(config: WebAccessConfig):
         complete_config = loader.load()
         complete_config.web_access = config
         loader.save(complete_config)
-        runtime_config.web_access = config
-        web_access_manager.reload(config)
+        container.config.web_access = config
+        container.web_access_manager.reload(config)
     except Exception as exc:
         raise HTTPException(
             status_code=500,
@@ -45,10 +43,10 @@ async def save_web_access_config(config: WebAccessConfig):
 
     try:
         if config.enabled:
-            if not web_access_manager.start():
+            if not container.web_access_manager.start():
                 raise RuntimeError("Standard-Webzugriff wurde nicht aktiv.")
-        elif web_access_manager.running:
-            web_access_manager.stop()
+        elif container.web_access_manager.running:
+            container.web_access_manager.stop()
     except Exception as exc:
         raise HTTPException(
             status_code=409,
@@ -68,5 +66,5 @@ async def save_web_access_config(config: WebAccessConfig):
             if config.enabled
             else "Standard-Webzugriff deaktiviert."
         ),
-        "status": web_access_manager.status(),
+        "status": container.web_access_manager.status(),
     }

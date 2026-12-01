@@ -1,3 +1,5 @@
+from typing import Callable
+
 from fastapi import Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -35,9 +37,27 @@ def secure_cookies(request: Request) -> bool:
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, service: AuthService) -> None:
+    """Setzt ``request.state.user`` aus dem Sitzungs-Cookie.
+
+    ``provider`` liefert den Anmeldedienst bei jeder Anfrage (die App wird
+    angelegt, bevor der Container gebaut ist); Tests übergeben ``service``.
+    """
+
+    def __init__(
+        self,
+        app,
+        service: AuthService | None = None,
+        provider: Callable[[], AuthService] | None = None,
+    ) -> None:
         super().__init__(app)
-        self.service = service
+        if (service is None) == (provider is None):
+            raise ValueError("Entweder service oder provider angeben.")
+        self._service = service
+        self._provider = provider
+
+    @property
+    def service(self) -> AuthService:
+        return self._service if self._service is not None else self._provider()
 
     async def dispatch(self, request: Request, call_next):
         path = request.url.path

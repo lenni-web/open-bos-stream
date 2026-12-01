@@ -19,20 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from open_bos_stream.version import VERSION
 from open_bos_stream.core.paths import STATIC_DIR
 
-from open_bos_stream.core.container import stream_service
-from open_bos_stream.core.container import auth_service
-from open_bos_stream.core.container import fullscreen_relay_manager
-from open_bos_stream.core.container import recording_service
-from open_bos_stream.core.container import media_storage_service
-from open_bos_stream.core.container import playback_cache
-from open_bos_stream.core.container import dashboard_service
-from open_bos_stream.core.container import notification_service
-from open_bos_stream.core.container import push_service
-from open_bos_stream.core.container import guest_link_store
-from open_bos_stream.core.container import server_event_log
-from open_bos_stream.core.container import config_apply_service
-from open_bos_stream.core.container import dji
-from open_bos_stream.core.container import config as runtime_config
+from open_bos_stream.core import container
 from open_bos_stream.notifications.monitor import NotificationMonitor
 from open_bos_stream.core.status_events import StatusEventTracker
 from open_bos_stream.system.backup_status import backup_health
@@ -100,7 +87,7 @@ async def automatic_recording_loop() -> None:
 
     while True:
         try:
-            await asyncio.to_thread(recording_service.maintain)
+            await asyncio.to_thread(container.recording_service.maintain)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -114,15 +101,15 @@ async def storage_protection_loop() -> None:
     while True:
         try:
             available = await asyncio.to_thread(
-                media_storage_service.enforce
+                container.media_storage_service.enforce
             )
-            if not available and recording_service.recording_active:
-                message = media_storage_service.blocked_message()
+            if not available and container.recording_service.recording_active:
+                message = container.media_storage_service.blocked_message()
                 logger.warning(
                     "Laufende Aufnahmen werden wegen Speichermangel beendet."
                 )
                 await asyncio.to_thread(
-                    recording_service.stop_for_storage,
+                    container.recording_service.stop_for_storage,
                     message,
                 )
         except asyncio.CancelledError:
@@ -135,7 +122,7 @@ async def storage_protection_loop() -> None:
 def report_expired_guest_links(previously_active: set[str]) -> set[str]:
     """Meldet Gastlinks, die seit der letzten Prüfung abgelaufen sind."""
 
-    links = guest_link_store.list()
+    links = container.guest_link_store.list()
     active = {link.id for link in links if link.active()}
     for link in links:
         if (
@@ -143,7 +130,7 @@ def report_expired_guest_links(previously_active: set[str]) -> set[str]:
             and link.id not in active
             and link.revoked_at is None
         ):
-            server_event_log.record(
+            container.server_event_log.record(
                 "info",
                 f"🔗 Gastlink „{link.label}“ abgelaufen",
                 organization_id=link.organization_id,
@@ -165,13 +152,13 @@ async def notification_loop() -> None:
     await asyncio.sleep(15)
     while True:
         try:
-            status = await asyncio.to_thread(dashboard_service.status)
+            status = await asyncio.to_thread(container.dashboard_service.status)
             status = status | {"backup": await asyncio.to_thread(backup_health)}
             for notice in monitor.evaluate(status, time.monotonic()):
-                notification_service.enqueue(notice)
-                push_service.enqueue(notice)
+                container.notification_service.enqueue(notice)
+                container.push_service.enqueue(notice)
             for level, message, organization_id in tracker.evaluate_detailed(status):
-                server_event_log.record(
+                container.server_event_log.record(
                     level,
                     message,
                     organization_id=organization_id,
@@ -191,37 +178,38 @@ async def notification_loop() -> None:
 async def lifespan(app: FastAPI):
     """Initialisiert die Anwendung."""
 
-    server_event_log.record(
+    container.server_event_log.record(
         "info",
         f"🚒 Open BOS Drohnen gestartet · Version {VERSION}",
     )
 
+    # Der erste Zugriff auf den Container (oben) baut alle Dienste.
     # Datenbank migrieren, Grundstruktur anlegen, alte Benutzerdatei
     # übernehmen – einmalig hier, bevor die erste Anfrage ankommt; alle
     # Dienste setzen danach eine fertige Datenbank voraus. Bestehende Quellen
     # der Start-Wehr zuordnen (nur beim ersten Start mit 0.21).
-    organizations = auth_service.ready()
-    assigned = config_apply_service.assign_unowned_sources(
+    organizations = container.auth_service.ready()
+    assigned = container.config_apply_service.assign_unowned_sources(
         organizations.default_organization_id()
     )
-    guest_link_store.assign_unowned(organizations.default_organization_id())
+    container.guest_link_store.assign_unowned(organizations.default_organization_id())
     if assigned:
-        server_event_log.record(
+        container.server_event_log.record(
             "info",
             "🏢 Drohnen der Start-Organisation zugeordnet: " + ", ".join(assigned),
         )
 
-    setup_code = auth_service.ensure_setup_code()
+    setup_code = container.auth_service.ensure_setup_code()
     if setup_code:
         logger.warning(
             "Ersteinrichtung ausstehend. Einrichtungscode: %s",
             setup_code,
         )
 
-    if stream_service.managed:
+    if container.stream_service.managed:
         try:
-            if not stream_service.running:
-                stream_service.start()
+            if not container.stream_service.running:
+                container.stream_service.start()
         except Exception:
             logger.exception(
                 "Der interne Streamer konnte nicht gestartet werden."
@@ -229,7 +217,7 @@ async def lifespan(app: FastAPI):
 
     # DJI-Anbindung (nur mit config/dji.yaml).
     try:
-        dji.start()
+        container.dji.start()
     except Exception:
         logger.exception("DJI-Anbindung konnte nicht gestartet werden.")
 
@@ -247,25 +235,25 @@ async def lifespan(app: FastAPI):
             with suppress(asyncio.CancelledError):
                 await task
 
-    dji.stop()
-    server_event_log.record("info", "🚒 Open BOS Drohnen wird beendet")
+    container.dji.stop()
+    container.server_event_log.record("info", "🚒 Open BOS Drohnen wird beendet")
 
     # Vor dem Aufnahmeende, damit beim Beenden keine Umwandlung mehr startet.
-    playback_cache.close()
+    container.playback_cache.close()
 
-    if recording_service.recording_active:
+    if container.recording_service.recording_active:
         try:
-            recording_service.stop_all()
+            container.recording_service.stop_all()
         except Exception:
             logger.exception(
                 "Laufende Aufnahmen konnten nicht sauber beendet werden."
             )
 
-    fullscreen_relay_manager.close()
+    container.fullscreen_relay_manager.close()
 
-    if stream_service.managed:
+    if container.stream_service.managed:
         try:
-            stream_service.stop()
+            container.stream_service.stop()
         except Exception:
             logger.exception(
                 "Der interne Streamer konnte nicht gestoppt werden."
@@ -277,7 +265,7 @@ app = FastAPI(
     version=VERSION,
     lifespan=lifespan,
 )
-app.add_middleware(AuthMiddleware, service=auth_service)
+app.add_middleware(AuthMiddleware, provider=lambda: container.auth_service)
 api_errors.install(app)
 
 # ----------------------------------------------------------

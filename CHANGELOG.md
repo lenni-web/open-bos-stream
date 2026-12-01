@@ -15,6 +15,11 @@ Dieses Projekt orientiert sich an den Empfehlungen von
   `api/deps.py`. Damit sind alle Router umgestellt außer der eingefrorenen
   Kiosk-Anzeige. Die Konfigurationsseite liest `stream.yaml` über einen
   `ConfigLoader` aus dem Container statt über einen eigenen im Router.
+- Intern: Der Container (`core/container.py`) entsteht erst beim Start statt
+  beim Import. Das Laden der Anwendung liest und schreibt damit keine
+  Dateien mehr; Konfiguration, Datenbank und Dienste werden im Start
+  angelegt. `main.py`, die Anmelde-Middleware und die Kiosk-Router greifen
+  zur Laufzeit auf ihn zu.
 
 ---
 

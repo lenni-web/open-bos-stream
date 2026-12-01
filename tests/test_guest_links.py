@@ -414,8 +414,8 @@ def test_expired_guest_links_are_reported_once(tmp_path, monkeypatch) -> None:
 
     store = store_in(tmp_path)
     events = ServerEventLog(None)
-    monkeypatch.setattr(main, "guest_link_store", store)
-    monkeypatch.setattr(main, "server_event_log", events)
+    monkeypatch.setattr(container, "guest_link_store", store)
+    monkeypatch.setattr(container, "server_event_log", events)
     expiring, _ = store.create(
         label="Kurz", source_ids=["q"], hours=1, created_by="admin"
     )
