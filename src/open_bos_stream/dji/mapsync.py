@@ -37,7 +37,8 @@ POSITION_COLOR = "#E23C39"
 # Ebenentypen der Cloud API: eigene bzw. von Pilot geteilte Ebene.
 GROUP_CUSTOM = 0
 GROUP_SHARED = 2
-SHARED_NAME = "Aus Pilot 2"
+# Name der geteilten Ebene in Pilot 2 und auf der Einsatzkarte.
+SHARED_NAME = "Von den Fernsteuerungen"
 
 ELEMENT_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -336,7 +337,7 @@ class PilotMap:
         geometry = content.get("geometry") or {}
         if geometry.get("type") != "Polygon":
             raise IncidentError("Nur Flächen lassen sich als Quadrant übernehmen.")
-        base = " ".join(str(row.name or "").split())[:32] or "Pilot 2"
+        base = " ".join(str(row.name or "").split())[:32] or "Fernsteuerung"
         names = {item["name"].casefold() for item in incident_map.items(incident_id)}
         name = base
         for number in range(2, 100):
@@ -347,7 +348,7 @@ class PilotMap:
         with self.incidents._lock, self._engine.begin() as connection:
             connection.execute(delete(pilot_elements).where(pilot_elements.c.id == element_id))
         self.incidents.record(
-            incident_id, f"Quadrant {name} aus Pilot 2 übernommen ({self._unit_label(row.organization_id, {})})",
+            incident_id, f"Quadrant {name} von der Fernsteuerung übernommen ({self._unit_label(row.organization_id, {})})",
             actor=display_name(user), kind="map")
         return created["id"]
 

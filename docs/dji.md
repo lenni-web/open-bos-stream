@@ -103,13 +103,13 @@ Sekunden an, mit dem Einsatzende verschwindet die Ebene.
 | Fund / Hinweis | Rot |
 
 Die Einsatz-Ebene ist in Pilot 2 schreibgeschützt; Quadranten werden in
-Open BOS bearbeitet. Gezeichnet wird in Pilot 2 in der Ebene „Aus Pilot 2“.
+Open BOS bearbeitet. Gezeichnet wird in Pilot 2 in der Ebene „Von den Fernsteuerungen“.
 Diese Punkte, Linien und Flächen werden 30 Tage gespeichert, an
 Fernsteuerungen der eigenen Wehr weitergegeben und auf der Einsatzkarte als
-Ebene „Aus Pilot 2“ angezeigt (nur lesen, mit Name, Wehr und Uhrzeit).
+Ebene „Von den Fernsteuerungen“ angezeigt (nur lesen, mit Name, Wehr und Uhrzeit).
 
 Flächen aus Pilot 2 zählen nicht zu den Quadranten des Einsatzes. Das
-Bedienfeld der Einsatzkarte führt sie gesondert auf („Aus Pilot 2: … nicht
+Bedienfeld der Einsatzkarte führt sie gesondert auf („Von den Fernsteuerungen: … nicht
 eingerechnet“), sofern sie seit Einsatzbeginn und höchstens 10 km vom Einsatz
 entfernt gezeichnet wurden. „Als Quadrant übernehmen“ (im Bedienfeld oder
 beim Antippen der Fläche) macht daraus einen normalen Quadranten mit Status,

@@ -9,6 +9,13 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Changed
+- Einheitliche Begriffe für DJI: „Fernsteuerung“, wenn es um das Gerät oder
+  die Herkunft von Daten geht, „DJI Pilot 2“ nur noch, wenn in der App etwas
+  zu tun ist. Die Ebene „Aus Pilot 2“ heißt auf der Einsatzkarte und in
+  Pilot 2 jetzt „Von den Fernsteuerungen“; im Einsatztagebuch steht
+  „Quadrant … von der Fernsteuerung übernommen“.
+
 ---
 
 ## [0.29.0] - 2026-12-01

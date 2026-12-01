@@ -484,7 +484,7 @@ function pilotDrawnControl() {
     group.innerHTML = `
         <label>
             <input id="layer-group-pilot-drawn" type="checkbox" checked>
-            <span>Aus Pilot 2<small>In DJI Pilot 2 gezeichnete Punkte, Linien und Flächen</small></span>
+            <span>Von den Fernsteuerungen<small>In DJI Pilot 2 gezeichnete Punkte, Linien und Flächen</small></span>
         </label>`;
     list.appendChild(group);
     group.querySelector("input").addEventListener("change", event => {
@@ -514,7 +514,7 @@ function pilotDrawnPopup(event) {
     new maplibregl.Popup({maxWidth: "260px"})
         .setLngLat(event.lngLat)
         .setHTML(`<strong>${escapeHTML(name || "Ohne Namen")}</strong><br>
-            <small>Aus Pilot 2${userName ? ` · ${escapeHTML(userName)}` : ""}${time ? ` · ${escapeHTML(time)}` : ""}</small>
+            <small>Fernsteuerung${userName ? ` · ${escapeHTML(userName)}` : ""}${time ? ` · ${escapeHTML(time)}` : ""}</small>
             ${takeOver}`)
         .addTo(droneMap.map);
 }
@@ -566,7 +566,7 @@ function pilotDrawnRenderInfo() {
     const editable = incidentMap.canEdit && !incidentMap.guest;
     const total = areas.reduce((sum, item) => sum + item.area, 0);
     const html = areas.length ? `
-        <p class="incident-map-hint"><strong>Aus Pilot 2:</strong>
+        <p class="incident-map-hint"><strong>Von den Fernsteuerungen:</strong>
             ${areas.length} ${areas.length === 1 ? "Fläche" : "Flächen"} · ${escapeHTML(formatSearchArea(total))}
             – nicht eingerechnet</p>
         <ul class="map-unit-list">${areas.map(item => `
