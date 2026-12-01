@@ -57,6 +57,9 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.12** (2026-12-01): Link zur Wetterseite unter der Karte,
+  `OPEN_BOS_STREAM_CONFIG` gilt für alle Konfigurationsdateien,
+  einheitliche Namen im Audit-Protokoll
 - **0.28.11** (2026-11-30): Karte zeigt wieder geöffnete Einsätze sofort,
   Organisation und Benutzer laden beim Öffnen neu
 - **0.28.10** (2026-11-30): Andere Drohnen und geteilte Standorte auf der
