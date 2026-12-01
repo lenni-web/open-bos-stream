@@ -75,7 +75,7 @@ from open_bos_stream.api.checklists import (
     documents_router,
     router as checklists_router,
 )
-from open_bos_stream.logging.logger import setup_logging
+from open_bos_stream.log.logger import setup_logging
 import logging
 
 setup_logging()

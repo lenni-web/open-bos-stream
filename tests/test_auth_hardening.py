@@ -4,7 +4,7 @@ import logging
 
 from open_bos_stream.auth.service import AuthService
 from open_bos_stream.db.database import Database
-from open_bos_stream.logging.logger import SecretPathFilter, redact_secrets
+from open_bos_stream.log.logger import SecretPathFilter, redact_secrets
 from open_bos_stream.system.administration import SystemAdministrationService
 
 PASSWORD = "sicheres-passwort"

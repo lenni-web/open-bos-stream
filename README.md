@@ -129,7 +129,7 @@ stream/ stream_output/ mediamtx/ overlay/   Streaming und Weiterleitungen
 recording/ snapshot/ media/                 Aufnahmen, Snapshots, Speicher
 map/ weather/                               Karte und Wetter
 notifications/                              E-Mail und Web Push
-dashboard/ system/ logging/                 Übersicht, Systemdaten, Protokoll
+dashboard/ system/ log/                     Übersicht, Systemdaten, Protokoll
 display/ web_access/                        lokales Profil (eingefroren)
 templates/ static/                          Oberfläche (Jinja, JavaScript, CSS)
 ```
