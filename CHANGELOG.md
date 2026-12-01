@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.29.2] - 2026-12-01
+
+Einsatzkarte in der Einsatzansicht klarer beschriftet.
+
 ### Changed
 - Einsatzansicht: Der Abschnitt „Einsatzkarte“ zeigt die Zahl der Quadranten
   ausgeschrieben („3 Quadranten: 3 offen“) statt als Zahl neben der Überschrift.

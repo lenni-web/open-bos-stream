@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.29.2** (2026-12-01): Einsatzkarte in der Einsatzansicht nennt die
+  Quadranten ausgeschrieben („3 Quadranten: 3 offen“)
 - **0.29.1** (2026-12-01): Einsatzübersicht als Tabelle mit Filtern und
   Suche, Einsatzansicht mit Kennzahlen und zwei Spalten, Maßstabsleiste auf
   der Karte, einheitlich „Fernsteuerung“ bei DJI-Daten
