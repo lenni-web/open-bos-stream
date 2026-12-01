@@ -26,10 +26,6 @@ class EndpointRoleService:
             return None
         return {"username": token, "role": token}
 
-    @staticmethod
-    def has_role(user: dict | None, minimum: str) -> bool:
-        return AuthService.has_role(user, minimum)
-
 
 def system_admin_client() -> TestClient:
     app = FastAPI()
@@ -130,15 +126,6 @@ def test_roles_and_last_superadmin_are_protected(tmp_path: Path) -> None:
     )
     auth.create_user("operator", "anderes-passwort", "admin")
     auth.create_user("anzeige", "viewer-passwort", "viewer")
-
-    assert AuthService.has_role(
-        {"username": "operator", "role": "admin"},
-        "admin",
-    )
-    assert not AuthService.has_role(
-        {"username": "operator", "role": "admin"},
-        "superadmin",
-    )
 
     auth.delete_user("operator", "leitung")
     with pytest.raises(AuthError):

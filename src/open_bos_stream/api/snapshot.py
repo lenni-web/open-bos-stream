@@ -27,9 +27,7 @@ router = APIRouter(
     tags=["Snapshot"],
 )
 
-# Fehlende Dateien beantworten diese Routen bisher mit 200 und
-# success=False (anders als die Aufnahmen); die Oberfläche erwartet das.
-NOT_FOUND = {"success": False, "error": "Datei nicht gefunden"}
+NOT_FOUND = "Snapshot nicht gefunden."
 
 
 class ProtectionRequest(BaseModel):
@@ -78,7 +76,7 @@ async def download(filename: str, user: User, library: SnapshotFiles, config: Co
     require_media_access(user, filename, config)
     file = library.get_file(filename)
     if file is None:
-        return NOT_FOUND
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
     return FileResponse(path=file, filename=file.name, media_type="image/jpeg")
 
 
@@ -89,7 +87,7 @@ async def view(filename: str, user: User, library: SnapshotFiles, config: Config
     require_media_access(user, filename, config)
     file = library.get_file(filename)
     if file is None:
-        return NOT_FOUND
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
     return FileResponse(path=file, media_type="image/jpeg")
 
 
@@ -117,5 +115,5 @@ async def set_protected(
 
     require_media_access(user, filename, config, level="operate")
     if not library.set_protected(filename, payload.protected):
-        raise HTTPException(status_code=404, detail="Snapshot nicht gefunden.")
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
     return {"success": True, "protected": payload.protected}

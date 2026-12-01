@@ -27,3 +27,21 @@ def test_missing_recording_returns_404(
 
     assert error.value.status_code == 404
     assert error.value.detail == "Aufnahme nicht gefunden."
+
+
+@pytest.mark.parametrize("endpoint", ["download", "view"])
+def test_missing_snapshot_returns_404(endpoint) -> None:
+    """Wie bei den Aufnahmen: fehlende Datei → 404 (früher 200 mit success=False)."""
+
+    from open_bos_stream.api import snapshot
+
+    library = SimpleNamespace(get_file=lambda _filename: None)
+    user = {"username": "x", "role": "superadmin"}
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(getattr(snapshot, endpoint)(
+            "missing.jpg", user=user, library=library, config=container.config,
+        ))
+
+    assert error.value.status_code == 404
+    assert error.value.detail == "Snapshot nicht gefunden."

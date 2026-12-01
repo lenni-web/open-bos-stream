@@ -22,6 +22,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
   Konfigurationen und unbenutzte Importe. Ein UI-Test prüft wieder, dass die
   Organisationsverwaltung nicht mehr in den Einstellungen steckt (die
   Prüfung war beim Umzug auf die eigene Seite verloren gegangen).
+- Fehlende Snapshots beantworten Anzeige und Download mit 404 („Snapshot
+  nicht gefunden.“) wie bei den Aufnahmen, statt mit 200 und
+  `success: false`. Die Oberfläche nutzt beide Adressen nur als Bild bzw.
+  Download und verhält sich gleich.
+- `AuthService.has_role` entfernt; es wurde nur noch in Tests aufgerufen.
+  Die Mindestrolle je Route prüft `auth/roles.py`.
 
 ---
 

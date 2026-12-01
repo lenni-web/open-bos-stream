@@ -754,9 +754,3 @@ class AuthService:
             return current
         except (KeyError, TypeError, simulation.SimulationError):
             return None
-
-    @staticmethod
-    def has_role(user: dict | None, minimum: str) -> bool:
-        if not user:
-            return False
-        return ROLE_LEVEL.get(user["role"], -1) >= ROLE_LEVEL[minimum]
