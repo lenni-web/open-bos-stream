@@ -962,3 +962,24 @@ def test_incident_videos_open_in_a_closable_player() -> None:
     assert 'onclick="return openIncidentVideo(event, this)"' in incidents
     assert "?play=1" in incidents
     assert ".incident-video-dialog" in css
+
+
+def test_incident_overview_is_a_filterable_table_and_detail_has_two_columns() -> None:
+    index = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+    incidents = (ROOT / "static" / "js" / "incidents.js").read_text(encoding="utf-8")
+    css = (ROOT / "static" / "css" / "incidents.css").read_text(encoding="utf-8")
+
+    # Eigene Datei, nach shell.css geladen (überschreibt deren Grundregeln).
+    assert index.index("/static/css/shell.css") < index.index("/static/css/incidents.css")
+    # Übersicht: Tabelle mit Filter und Suche; Suchfeld blockiert die Aktualisierung nicht.
+    assert 'class="incident-table incident-list-table"' in incidents
+    assert 'id="incident-search"' in incidents and 'focused.id !== "incident-search"' in incidents
+    assert "setIncidentFilter(" in incidents
+    # Einsatz: Kennzahlen im Kopf springen zu den Karten.
+    assert "scrollToIncidentSection(" in incidents and 'id="incident-sec-drones"' in incidents
+    assert 'class="incident-main"' in incidents and 'class="incident-side"' in incidents
+    for selector in (".incident-list-table", ".incident-filter.is-active", ".incident-stats",
+                     ".incident-layout", ".incident-section-head"):
+        assert selector in css
+    # Auf dem Handy werden Tabellenzeilen zu Karten.
+    assert "@media (max-width: 760px)" in css

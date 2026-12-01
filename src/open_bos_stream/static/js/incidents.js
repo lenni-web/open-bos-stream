@@ -17,6 +17,17 @@ const incidentState = {
     lastLink: null,
     timer: null,
     active: false,
+    filter: "all",
+    query: "",
+};
+
+// Filter der Übersicht: Beschriftung und Bedingung.
+const INCIDENT_FILTERS = {
+    all: ["Alle", () => true],
+    running: ["Laufend", item => item.status === "running"],
+    ended: ["Nachbearbeitung", item => item.status === "ended"],
+    closed: ["Abgeschlossen", item => item.status === "closed"],
+    exercise: ["Übungen", item => item.exercise],
 };
 
 // ----------------------------------------------------------
@@ -54,12 +65,28 @@ function incidentDuration(start, end) {
         return "";
     }
     const hours = Math.floor(minutes / 60);
+    if (hours >= 48) {
+        return `${Math.floor(hours / 24)} Tage ${hours % 24} h`;
+    }
     return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
 }
 
 function incidentStatusChip(status, label, exercise = false) {
     return `<span class="incident-status is-${escapeHTML(status)}">${escapeHTML(label || status)}</span>${exercise
         ? '<span class="incident-exercise" title="Übung, kein Realeinsatz">Übung</span>' : ""}`;
+}
+
+// Kopf einer Karte: Titel, optional Anzahl, Aktionen rechts.
+function incidentSectionHead(title, {count = null, actions = ""} = {}) {
+    return `
+        <header class="incident-section-head">
+            <h3>${escapeHTML(title)}${count !== null ? ` <span class="incident-count">${escapeHTML(String(count))}</span>` : ""}</h3>
+            ${actions.trim() ? `<div class="incident-section-actions">${actions}</div>` : ""}
+        </header>`;
+}
+
+function scrollToIncidentSection(name) {
+    document.getElementById(`incident-sec-${name}`)?.scrollIntoView({behavior: "smooth", block: "start"});
 }
 
 function incidentOptions(items, selected, valueKey = "id", labelFn = item => item.name) {
@@ -88,8 +115,9 @@ function incidentMessageHTML() {
 function incidentFormBusy() {
     const root = document.getElementById("incidents-root");
     const focused = document.activeElement;
+    // Das Suchfeld blockiert die Aktualisierung nicht (Fokus bleibt erhalten).
     return Boolean(
-        root && focused && root.contains(focused) &&
+        root && focused && root.contains(focused) && focused.id !== "incident-search" &&
         ["INPUT", "TEXTAREA", "SELECT"].includes(focused.tagName)
     ) || incidentState.creating || incidentState.editingAlarm;
 }
@@ -197,27 +225,81 @@ function closeIncident() {
 // Übersicht
 // ----------------------------------------------------------
 
-function incidentCard(item) {
+function incidentSort(a, b) {
+    // Laufende Einsätze zuerst, sonst die jüngste Alarmierung oben.
+    const running = (b.status === "running") - (a.status === "running");
+    return running || String(b.alarm_at).localeCompare(String(a.alarm_at));
+}
+
+function incidentMatches(item, query) {
+    if (!query) {
+        return true;
+    }
+    const haystack = [item.keyword, item.title, item.address, item.code, item.lead_name, item.status_label]
+        .filter(Boolean).join(" ").toLowerCase();
+    return query.toLowerCase().split(/\s+/).filter(Boolean).every(word => haystack.includes(word));
+}
+
+function incidentRow(item) {
     const title = item.keyword || item.title || "Einsatz";
+    const others = item.organization_ids.length - 1;
+    const running = item.status === "running";
     return `
-        <li>
-            <button class="incident-card is-${escapeHTML(item.status)}${item.exercise ? " is-exercise" : ""}" type="button" onclick="openIncident(${Number(item.id)})">
-                <span class="incident-card-head">
-                    ${incidentStatusChip(item.status, item.status_label, item.exercise)}
-                    <span class="incident-code">${escapeHTML(item.code)}</span>
-                </span>
-                <strong>${escapeHTML(title)}</strong>
-                <span class="incident-card-meta">
-                    ${item.address ? `${escapeHTML(item.address)} · ` : ""}${escapeHTML(item.lead_name)}
-                    ${item.organization_ids.length > 1 ? ` + ${item.organization_ids.length - 1} Wehr(en)` : ""}
-                </span>
-                <span class="incident-card-meta">
-                    Alarm ${escapeHTML(incidentTime(item.alarm_at))}
-                    · ${escapeHTML(incidentDuration(item.alarm_at, item.ended_at))}
-                    ${item.status === "running" ? ` · ${item.source_count} Drohne(n)` : ""}
-                </span>
-            </button>
-        </li>`;
+        <tr class="incident-row is-${escapeHTML(item.status)}${item.exercise ? " is-exercise" : ""}"
+            onclick="openIncident(${Number(item.id)})">
+            <td class="incident-cell-status" data-label="Status">${incidentStatusChip(item.status, item.status_label, item.exercise)}</td>
+            <td class="incident-cell-main">
+                <button class="incident-row-link" type="button">${escapeHTML(title)}</button>
+                ${item.title && item.keyword ? `<small>${escapeHTML(item.title)}</small>` : ""}
+                ${item.address ? `<small>${escapeHTML(item.address)}</small>` : ""}
+            </td>
+            <td class="incident-cell-time" data-label="Alarm">
+                <span>${escapeHTML(incidentTime(item.alarm_at))}</span>
+                <small class="incident-code">${escapeHTML(item.code)}</small>
+            </td>
+            <td data-label="Dauer">${running ? '<span class="incident-live-dot" aria-hidden="true"></span>' : ""}${escapeHTML(incidentDuration(item.alarm_at, item.ended_at))}</td>
+            <td data-label="Führung">${escapeHTML(item.lead_name)}${others > 0
+                ? ` <small class="is-muted">+ ${others}</small>` : ""}</td>
+            <td class="is-num" data-label="Drohnen">${running ? escapeHTML(String(item.source_count)) : '<span class="is-muted">–</span>'}</td>
+            <td class="incident-cell-go" aria-hidden="true">›</td>
+        </tr>`;
+}
+
+function renderIncidentRows() {
+    const [, test] = INCIDENT_FILTERS[incidentState.filter] || INCIDENT_FILTERS.all;
+    const rows = incidentState.list
+        .filter(test)
+        .filter(item => incidentMatches(item, incidentState.query))
+        .sort(incidentSort);
+    if (!incidentState.list.length) {
+        return '<p class="incident-empty incident-list-empty">Noch kein Einsatz angelegt.</p>';
+    }
+    if (!rows.length) {
+        return '<p class="incident-empty incident-list-empty">Kein Einsatz passt zu Filter und Suche.</p>';
+    }
+    return `
+        <div class="incident-table-wrap">
+            <table class="incident-table incident-list-table">
+                <thead><tr>
+                    <th>Status</th><th>Einsatz</th><th>Alarm</th><th>Dauer</th>
+                    <th>Führende Wehr</th><th class="is-num">Drohnen</th><th><span class="incident-sr-only">Öffnen</span></th>
+                </tr></thead>
+                <tbody>${rows.map(incidentRow).join("")}</tbody>
+            </table>
+        </div>`;
+}
+
+function setIncidentFilter(filter) {
+    incidentState.filter = INCIDENT_FILTERS[filter] ? filter : "all";
+    renderIncidents();
+}
+
+function searchIncidents(value) {
+    incidentState.query = value.trim();
+    const results = document.getElementById("incident-list-results");
+    if (results) {
+        results.innerHTML = renderIncidentRows();
+    }
 }
 
 function renderIncidentCreateForm() {
@@ -287,28 +369,31 @@ function renderIncidentCreateForm() {
 
 function renderIncidentList() {
     const meta = incidentState.meta;
-    const running = incidentState.list.filter(item => item.status === "running");
-    const done = incidentState.list.filter(item => item.status !== "running");
     const canCreate = Boolean(meta?.lead_options?.length);
+    const counts = Object.fromEntries(Object.entries(INCIDENT_FILTERS)
+        .map(([key, [, test]]) => [key, incidentState.list.filter(test).length]));
+    const filters = Object.entries(INCIDENT_FILTERS)
+        .filter(([key]) => key === "all" || counts[key])
+        .map(([key, [label]]) => `
+            <button class="incident-filter${incidentState.filter === key ? " is-active" : ""}${key === "running" ? " is-running" : ""}"
+                type="button" aria-pressed="${incidentState.filter === key}" onclick="setIncidentFilter('${key}')">
+                ${escapeHTML(label)} <span>${counts[key]}</span></button>`).join("");
     return `
         ${incidentMessageHTML()}
-        <section class="bos-card incident-section">
-            <div class="org-block-header">
-                <h2>Laufende Einsätze</h2>
-                ${canCreate && !incidentState.creating ? `
-                    <button class="bos-button bos-button-red" type="button" onclick="toggleIncidentCreate(true)">
-                        ＋ Neuer Einsatz</button>` : ""}
+        ${incidentState.creating ? `<section class="bos-card incident-section">${renderIncidentCreateForm()}</section>` : ""}
+        <section class="bos-card incident-section incident-list">
+            <div class="incident-toolbar">
+                <div class="incident-filters" role="group" aria-label="Einsätze filtern">${filters}</div>
+                <div class="incident-toolbar-end">
+                    <input id="incident-search" class="bos-input incident-search" type="search"
+                        placeholder="Suchen: Stichwort, Adresse, Kennung …" aria-label="Einsätze durchsuchen"
+                        value="${escapeHTML(incidentState.query)}" oninput="searchIncidents(this.value)">
+                    ${canCreate && !incidentState.creating ? `
+                        <button class="bos-button bos-button-red" type="button" onclick="toggleIncidentCreate(true)">
+                            ＋ Neuer Einsatz</button>` : ""}
+                </div>
             </div>
-            ${renderIncidentCreateForm()}
-            ${running.length
-                ? `<ul class="incident-cards">${running.map(incidentCard).join("")}</ul>`
-                : '<p class="incident-empty">Kein laufender Einsatz.</p>'}
-        </section>
-        <section class="bos-card incident-section">
-            <h2>Beendete Einsätze</h2>
-            ${done.length
-                ? `<ul class="incident-cards is-compact">${done.map(incidentCard).join("")}</ul>`
-                : '<p class="incident-empty">Noch keine beendeten Einsätze.</p>'}
+            <div id="incident-list-results">${renderIncidentRows()}</div>
         </section>`;
 }
 
@@ -353,59 +438,106 @@ async function createIncident(event) {
 // Einsatz im Detail
 // ----------------------------------------------------------
 
+function incidentStats(detail) {
+    const incident = detail.incident;
+    const running = incident.status === "running";
+    // Wie in „Drohnen im Einsatz“: verknüpfte Livebilder zählen bei ihrer DJI-Drohne.
+    const activeDji = (detail.dji_drones || []).filter(item => item.active);
+    const linked = new Set(activeDji.map(item => item.source_id).filter(Boolean));
+    const drones = activeDji.length +
+        detail.sources.filter(item => item.active && !linked.has(item.source_id)).length;
+    const people = detail.participants.filter(person => !person.until_at).length;
+    const lists = detail.checklists || [];
+    const done = lists.reduce((sum, list) => sum + list.done, 0);
+    const total = lists.reduce((sum, list) => sum + list.total, 0);
+    const openRequired = lists.reduce((sum, list) => sum + list.open_required.length, 0);
+    const weather = (incident.weather_history || []).at(-1);
+    const items = detail.map_items || [];
+    const stats = [
+        ["Alarm", incidentTime(incident.alarm_at, false), incidentTime(incident.alarm_at).split(",")[0], "alarm"],
+        [running ? "Läuft seit" : "Dauer", incidentDuration(incident.alarm_at, incident.ended_at),
+            incident.ended_at ? `Ende ${incidentTime(incident.ended_at, false)}` : "", "log"],
+        ["Drohnen", String(drones), running ? "im Einsatz" : "", "drones"],
+        ["Personen", String(people), detail.participants.length > people
+            ? `${detail.participants.length - people} ausgetragen` : "im Einsatz", "people"],
+        ["Checklisten", lists.length ? `${done}/${total}` : "–",
+            openRequired ? `${openRequired} Pflicht offen` : lists.length ? "erledigt" : "keine", "checklists",
+            openRequired ? "is-warning" : ""],
+        ["Karte", String(items.length), items.length === 1 ? "Fläche" : "Flächen", "map"],
+    ];
+    if (weather) {
+        stats.push(["Wetter", weather.assessment?.summary || "erfasst", "", "weather",
+            `is-weather is-${weather.assessment?.level || "unknown"}`]);
+    }
+    return `
+        <div class="incident-stats">
+            ${stats.map(([label, value, note, target, kind = ""]) => `
+                <button class="incident-stat ${kind}" type="button" onclick="scrollToIncidentSection('${target}')">
+                    <span>${escapeHTML(label)}</span>
+                    <strong>${escapeHTML(value)}</strong>
+                    ${note ? `<small>${escapeHTML(note)}</small>` : ""}
+                </button>`).join("")}
+        </div>`;
+}
+
 function renderIncidentHeader(detail) {
     const incident = detail.incident;
     const can = detail.can;
     const title = incident.keyword || incident.title || "Einsatz";
-    const actions = [];
+    const primary = [];
+    const secondary = [];
     if (can.edit && incident.status === "running") {
-        actions.push(`<button class="bos-button bos-button-small bos-button-red" type="button"
+        primary.push(`<button class="bos-button bos-button-small bos-button-red" type="button"
             onclick="setIncidentStatus('ended')">Einsatz beenden</button>`);
     }
     if (can.edit && incident.status === "ended") {
-        actions.push(`<button class="bos-button bos-button-small" type="button"
+        primary.push(`<button class="bos-button bos-button-small" type="button"
             onclick="setIncidentStatus('running')">Wieder aufnehmen</button>`);
     }
     if (can.administer && incident.status === "ended") {
-        actions.push(`<button class="bos-button bos-button-small bos-button-green" type="button"
+        primary.push(`<button class="bos-button bos-button-small bos-button-green" type="button"
             onclick="setIncidentStatus('closed')">Abschließen</button>`);
     }
     if (can.administer && incident.status === "closed") {
-        actions.push(`<button class="bos-button bos-button-small" type="button"
+        primary.push(`<button class="bos-button bos-button-small" type="button"
             onclick="setIncidentStatus('ended')">Zur Nachbearbeitung öffnen</button>`);
     }
-    actions.push(`<a class="bos-button bos-button-small" href="/api/incidents/${incident.id}/report"
+    secondary.push(`<a class="bos-button bos-button-small" href="/api/incidents/${incident.id}/report"
         target="_blank" rel="noopener">Bericht / PDF</a>`);
     if (can.administer && incident.status !== "running") {
-        actions.push(`<button class="bos-button bos-button-small" type="button"
+        secondary.push(`<button class="bos-button bos-button-small" type="button"
             onclick="openIncidentExport(${Number(incident.id)})">Einsatzpaket</button>`);
     }
     if (can.administer) {
-        actions.push(`<button class="bos-button bos-button-small app-logout" type="button"
-            onclick="deleteIncident()">Löschen</button>`);
+        secondary.push(`<button class="bos-button bos-button-small incident-delete" type="button"
+            onclick="deleteIncident()" title="Einsatz löschen">Löschen</button>`);
     }
     return `
         <div class="incident-topline">
             <button class="incident-back" type="button" onclick="closeIncident()">← Alle Einsätze</button>
+            <span class="incident-code">${escapeHTML(incident.code)}</span>
         </div>
         ${incidentMessageHTML()}
         <section class="bos-card incident-head is-${escapeHTML(incident.status)}${incident.exercise ? " is-exercise" : ""}">
-            <div class="incident-head-main">
-                <span class="incident-card-head">
-                    ${incidentStatusChip(incident.status, incident.status_label, incident.exercise)}
-                    <span class="incident-code">${escapeHTML(incident.code)}</span>
-                </span>
-                <h2>${escapeHTML(title)}</h2>
-                ${incident.title && incident.keyword ? `<p>${escapeHTML(incident.title)}</p>` : ""}
-                <p class="incident-card-meta">
-                    ${incident.address ? `${escapeHTML(incident.address)} · ` : ""}
-                    Alarm ${escapeHTML(incidentTime(incident.alarm_at))}
-                    ${incident.ended_at ? ` · Ende ${escapeHTML(incidentTime(incident.ended_at))}` : ""}
-                    · Dauer ${escapeHTML(incidentDuration(incident.alarm_at, incident.ended_at))}
-                </p>
-                <p class="incident-card-meta">Führende Wehr: <strong>${escapeHTML(incident.lead_name)}</strong></p>
+            <div class="incident-head-top">
+                <div class="incident-head-main">
+                    <span class="incident-card-head">
+                        ${incidentStatusChip(incident.status, incident.status_label, incident.exercise)}
+                    </span>
+                    <h2>${escapeHTML(title)}</h2>
+                    ${incident.title && incident.keyword ? `<p>${escapeHTML(incident.title)}</p>` : ""}
+                    <p class="incident-card-meta">
+                        ${incident.address ? `${escapeHTML(incident.address)} · ` : ""}Führung
+                        <strong>${escapeHTML(incident.lead_name)}</strong>${incident.involved.length
+                            ? ` + ${incident.involved.length} Wehr(en)` : ""}
+                    </p>
+                </div>
+                <div class="incident-actions">
+                    ${secondary.join("")}
+                    ${primary.join("")}
+                </div>
             </div>
-            <div class="org-row-actions incident-actions">${actions.join("")}</div>
+            ${incidentStats(detail)}
         </section>`;
 }
 
@@ -414,7 +546,7 @@ function renderIncidentAlarm(detail) {
     const can = detail.can;
     if (incidentState.editingAlarm && can.edit) {
         return `
-            <section class="bos-card incident-section">
+            <section class="bos-card incident-section" id="incident-sec-alarm">
                 <form class="incident-form" onsubmit="saveIncidentAlarm(event)">
                     <h3>Alarmierung bearbeiten</h3>
                     <div class="form-grid">
@@ -479,11 +611,9 @@ function renderIncidentAlarm(detail) {
             : ""],
     ].filter(([, value]) => value);
     return `
-        <section class="bos-card incident-section">
-            <div class="org-block-header">
-                <h3>Alarmierung</h3>
-                ${can.edit ? `<button class="bos-button bos-button-small" type="button" onclick="editIncidentAlarm(true)">Bearbeiten</button>` : ""}
-            </div>
+        <section class="bos-card incident-section" id="incident-sec-alarm">
+            ${incidentSectionHead("Alarmierung", {actions: can.edit
+                ? `<button class="bos-button bos-button-small" type="button" onclick="editIncidentAlarm(true)">Bearbeiten</button>` : ""})}
             <dl class="incident-facts">
                 ${rows.map(([label, value]) => `<dt>${escapeHTML(label)}</dt><dd>${escapeHTML(value)}</dd>`).join("")}
             </dl>
@@ -579,11 +709,9 @@ function renderIncidentSources(detail) {
         activeDji.length ? "Die Daten der DJI-Drohnen werden mit dem Einsatz aufgezeichnet." : "",
     ].filter(Boolean).join(" ");
     return `
-        <section class="bos-card incident-section">
-            <div class="org-block-header">
-                <h3>Drohnen im Einsatz</h3>
-                ${allActive.length ? `<button class="bos-button bos-button-small" type="button" onclick="showPage('streams')">Livebilder</button>` : ""}
-            </div>
+        <section class="bos-card incident-section" id="incident-sec-drones">
+            ${incidentSectionHead("Drohnen im Einsatz", {count: sourceRows.length + djiRows.length, actions: allActive.length
+                ? `<button class="bos-button bos-button-small" type="button" onclick="showPage('streams')">Livebilder</button>` : ""})}
             ${sourceRows.length || djiRows.length
                 ? `<ul class="incident-drone-list">${[...djiRows, ...sourceRows].join("")}</ul>`
                 : '<p class="incident-empty">Keine Drohne zugeordnet.</p>'}
@@ -614,12 +742,9 @@ function renderIncidentMapSection(detail) {
         statusCounts[item.status_label] = (statusCounts[item.status_label] || 0) + 1;
     });
     return `
-        <section class="bos-card incident-section">
-            <div class="org-block-header">
-                <h3>Einsatzkarte</h3>
-                <button class="bos-button bos-button-small" type="button"
-                    onclick="openIncidentMap(${Number(detail.incident.id)})">Karte öffnen</button>
-            </div>
+        <section class="bos-card incident-section" id="incident-sec-map">
+            ${incidentSectionHead("Einsatzkarte", {count: items.length || null, actions: `<button class="bos-button bos-button-small" type="button"
+                onclick="openIncidentMap(${Number(detail.incident.id)})">Karte öffnen</button>`})}
             ${items.length ? `
                 <p class="incident-hint">${Object.entries(statusCounts)
                     .map(([label, count]) => `${count} ${escapeHTML(label)}`).join(" · ")}</p>
@@ -641,8 +766,8 @@ function renderIncidentChecklists(detail) {
     const templates = detail.checklist_templates || [];
     const canAdd = detail.can.edit;
     return `
-        <section class="bos-card incident-section">
-            <h3>Checklisten</h3>
+        <section class="bos-card incident-section" id="incident-sec-checklists">
+            ${incidentSectionHead("Checklisten", {count: lists.length || null})}
             ${lists.length ? `<ul class="org-memberships">
                 ${lists.map(list => `
                     <li>
@@ -694,8 +819,8 @@ function renderIncidentOrganizations(detail) {
     const options = (detail.organizations || []).filter(org => !used.has(org.id));
     const earlier = (detail.organization_history || []).filter(item => item.removed_at);
     return `
-        <section class="bos-card incident-section">
-            <h3>Beteiligte Wehren</h3>
+        <section class="bos-card incident-section" id="incident-sec-organizations">
+            ${incidentSectionHead("Beteiligte Wehren", {count: incident.involved.length + 1})}
             <ul class="org-memberships">
                 <li><span><strong>${escapeHTML(incident.lead_name)}</strong></span>
                     <span class="org-chip">führend</span></li>
@@ -726,8 +851,8 @@ function renderIncidentPeople(detail) {
     const people = detail.participants;
     const candidates = detail.candidates || [];
     return `
-        <section class="bos-card incident-section incident-section-wide">
-            <h3>Personen im Einsatz</h3>
+        <section class="bos-card incident-section" id="incident-sec-people">
+            ${incidentSectionHead("Personen im Einsatz", {count: people.filter(person => !person.until_at).length || null})}
             ${people.length ? `<div class="incident-table-wrap"><table class="incident-table">
                 <thead><tr><th>Name</th><th>Funktion</th><th>Wehr</th><th>Zeitraum</th><th></th></tr></thead>
                 <tbody>
@@ -795,11 +920,9 @@ function renderIncidentWeather(detail) {
             ${renderWeatherSnapshot(weather)}`).reverse().join("");
     }
     return `
-        <section class="bos-card incident-section">
-            <div class="org-block-header">
-                <h3>Wetter</h3>
-                ${can.edit ? `<button class="bos-button bos-button-small" type="button" onclick="refreshIncidentWeather()">Neu erfassen</button>` : ""}
-            </div>
+        <section class="bos-card incident-section" id="incident-sec-weather">
+            ${incidentSectionHead("Wetter", {actions: can.edit
+                ? `<button class="bos-button bos-button-small" type="button" onclick="refreshIncidentWeather()">Neu erfassen</button>` : ""})}
             ${body}
         </section>`;
 }
@@ -808,8 +931,8 @@ function renderIncidentMedia(detail) {
     const media = detail.media;
     const id = detail.incident.id;
     return `
-        <section class="bos-card incident-section">
-            <h3>Aufnahmen</h3>
+        <section class="bos-card incident-section" id="incident-sec-media">
+            ${incidentSectionHead("Aufnahmen", {count: media.length || null})}
             ${media.length ? `<ul class="incident-media">
                 ${media.map(item => {
                     const url = `/api/incidents/${id}/media/${encodeURIComponent(item.name)}`;
@@ -835,8 +958,8 @@ function renderIncidentGuestLinks(detail) {
     const running = detail.incident.status === "running";
     const last = incidentState.lastLink;
     return `
-        <section class="bos-card incident-section">
-            <h3>Einsatz-Gastlinks</h3>
+        <section class="bos-card incident-section" id="incident-sec-guests">
+            ${incidentSectionHead("Einsatz-Gastlinks", {count: links.filter(link => link.active).length || null})}
             <p class="incident-hint">Für externe Stellen (z. B. Leitstelle, Polizei): zeigt alle Drohnen des
                 Einsatzes live und endet spätestens mit dem Einsatz.</p>
             ${last ? `<div class="incident-link-result">
@@ -874,8 +997,8 @@ function renderIncidentSummary(detail) {
         return "";
     }
     return `
-        <section class="bos-card incident-section incident-section-wide">
-            <h3>Lage- und Abschlussbericht</h3>
+        <section class="bos-card incident-section" id="incident-sec-summary">
+            ${incidentSectionHead("Lage- und Abschlussbericht")}
             ${detail.can.edit ? `
                 <form onsubmit="saveIncidentSummary(event)" class="incident-summary-form">
                     <textarea class="bos-input" name="summary" rows="4" maxlength="8000"
@@ -890,10 +1013,10 @@ function renderIncidentSummary(detail) {
 function renderIncidentLog(detail) {
     const entries = [...detail.log].reverse();
     return `
-        <section class="bos-card incident-section incident-section-wide">
-            <h3>Verlauf</h3>
+        <section class="bos-card incident-section" id="incident-sec-log">
+            ${incidentSectionHead("Verlauf", {count: entries.length || null})}
             ${detail.can.edit ? `
-                <form class="org-inline-add" onsubmit="addIncidentNote(event)">
+                <form class="org-inline-add incident-note-form" onsubmit="addIncidentNote(event)">
                     <input class="bos-input" name="text" maxlength="2000" required placeholder="Notiz, Lagemeldung, Funkspruch …">
                     <button class="bos-button bos-button-small" type="submit">Eintragen</button>
                 </form>` : ""}
@@ -913,21 +1036,26 @@ function renderIncidentDetail() {
     if (!detail) {
         return '<p class="service-inline-status">Wird geladen …</p>';
     }
+    // Links der Arbeitsbereich im Einsatz, rechts Lage und Stammdaten.
     return `
         ${renderIncidentHeader(detail)}
-        <div class="incident-grid">
-            ${renderIncidentAlarm(detail)}
-            ${renderIncidentMapSection(detail)}
-            ${renderIncidentChecklists(detail)}
-            ${renderIncidentSources(detail)}
-            ${renderIncidentTelemetry(detail)}
-            ${renderIncidentOrganizations(detail)}
-            ${renderIncidentWeather(detail)}
-            ${renderIncidentPeople(detail)}
-            ${renderIncidentMedia(detail)}
-            ${renderIncidentGuestLinks(detail)}
-            ${renderIncidentSummary(detail)}
-            ${renderIncidentLog(detail)}
+        <div class="incident-layout">
+            <div class="incident-main">
+                ${renderIncidentSources(detail)}
+                ${renderIncidentPeople(detail)}
+                ${renderIncidentChecklists(detail)}
+                ${renderIncidentLog(detail)}
+                ${renderIncidentSummary(detail)}
+            </div>
+            <aside class="incident-side">
+                ${renderIncidentAlarm(detail)}
+                ${renderIncidentMapSection(detail)}
+                ${renderIncidentWeather(detail)}
+                ${renderIncidentOrganizations(detail)}
+                ${renderIncidentTelemetry(detail)}
+                ${renderIncidentMedia(detail)}
+                ${renderIncidentGuestLinks(detail)}
+            </aside>
         </div>`;
 }
 
@@ -936,7 +1064,14 @@ function renderIncidents() {
     if (!root) {
         return;
     }
+    const search = document.activeElement?.id === "incident-search" ? document.activeElement : null;
+    const caret = search ? [search.selectionStart, search.selectionEnd] : null;
     root.innerHTML = incidentState.openId ? renderIncidentDetail() : renderIncidentList();
+    if (caret) {
+        const field = document.getElementById("incident-search");
+        field?.focus();
+        field?.setSelectionRange(...caret);
+    }
     updateIncidentBadge();
 }
 

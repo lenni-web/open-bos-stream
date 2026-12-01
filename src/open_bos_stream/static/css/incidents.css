@@ -1,0 +1,1067 @@
+/* ==========================================================
+   Einsätze: Übersicht (Tabelle) und Einsatzansicht
+   Kopf- und Kartenklassen nutzt auch die Checklisten-Seite.
+   ========================================================== */
+
+.incidents-root {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+
+.incident-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.incident-section {
+    display: grid;
+    /* Lange Einträge in Auswahllisten dürfen die Karte nicht verbreitern. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    align-content: start;
+    min-width: 0;
+}
+
+.incident-section h2,
+.incident-section h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.incident-section h4 {
+    margin: 4px 0 0;
+    color: var(--bos-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+/* Kartenkopf: Titel mit Anzahl, Aktionen rechts */
+.incident-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    min-height: 32px;
+}
+
+.incident-section-head h3 {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.incident-section-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.incident-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--bos-gray-soft);
+    color: var(--bos-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.incident-message {
+    margin: 0;
+    padding: 10px 14px;
+    border: 1px solid var(--shell-success-soft);
+    border-radius: var(--shell-radius-small);
+    background: var(--shell-success-soft);
+    font-size: 0.9rem;
+}
+
+.incident-message.is-error {
+    border-color: var(--shell-danger-border);
+    background: var(--shell-danger-soft);
+}
+
+.incident-empty,
+.incident-hint {
+    margin: 0;
+    color: var(--bos-muted);
+    font-size: 0.85rem;
+}
+
+.incident-warning {
+    color: var(--bos-red);
+    font-size: 0.8rem;
+}
+
+/* Status und Kennung */
+.incident-code {
+    color: var(--bos-muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.incident-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--bos-gray-soft);
+    color: var(--bos-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.incident-status::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.incident-status.is-running {
+    background: var(--shell-danger-soft);
+    color: var(--bos-red);
+}
+
+.incident-status.is-running::before {
+    animation: incident-pulse 1.6s ease-in-out infinite;
+}
+
+.incident-status.is-ended {
+    background: rgba(217, 149, 24, 0.16);
+    color: var(--bos-yellow);
+}
+
+.incident-status.is-closed {
+    background: var(--shell-success-soft);
+    color: var(--bos-green);
+}
+
+@keyframes incident-pulse {
+    50% { opacity: 0.25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .incident-status.is-running::before,
+    .incident-live-dot {
+        animation: none;
+    }
+}
+
+/* Übungen deutlich von Realeinsätzen unterscheiden */
+.incident-exercise {
+    display: inline-flex;
+    padding: 2px 8px;
+    border: 1.5px solid var(--bos-blue);
+    border-radius: 999px;
+    color: var(--bos-blue);
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.is-exercise .incident-status.is-running {
+    background: rgba(36, 107, 206, 0.14);
+    color: var(--bos-blue);
+}
+
+.incident-exercise-toggle {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding: 8px 10px;
+    border: 1px dashed var(--bos-blue);
+    border-radius: var(--shell-radius-small);
+    font-size: 0.88rem;
+}
+
+/* ----------------------------------------------------------
+   Übersicht: Werkzeugleiste und Tabelle
+   ---------------------------------------------------------- */
+
+.incident-list {
+    padding: 0;
+    overflow: hidden;
+}
+
+.incident-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--bos-gray);
+}
+
+.incident-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--bos-gray-soft);
+}
+
+.incident-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--bos-muted);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.incident-filter span {
+    color: var(--bos-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.incident-filter:hover {
+    color: var(--bos-dark);
+}
+
+.incident-filter.is-active {
+    background: var(--bos-white);
+    color: var(--bos-dark);
+    box-shadow: 0 1px 3px rgba(23, 32, 43, 0.12);
+}
+
+.incident-filter.is-running span {
+    color: var(--bos-red);
+}
+
+.incident-toolbar-end {
+    display: flex;
+    flex: 1 1 320px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.incident-search.bos-input {
+    flex: 1 1 220px;
+    max-width: 340px;
+    width: auto;
+    min-width: 0;
+}
+
+.incident-list-empty {
+    padding: 28px 18px;
+    text-align: center;
+}
+
+.incident-table-wrap {
+    overflow-x: auto;
+}
+
+.incident-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+}
+
+.incident-table th,
+.incident-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--bos-gray);
+    text-align: left;
+    vertical-align: top;
+}
+
+.incident-table th {
+    color: var(--bos-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.incident-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.incident-table tr.is-ended {
+    color: var(--bos-muted);
+}
+
+.incident-table .is-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.incident-table-actions {
+    white-space: nowrap;
+    text-align: right;
+}
+
+.incident-list-table th {
+    padding: 10px 12px;
+    background: var(--shell-surface-muted);
+}
+
+.incident-list-table th:first-child,
+.incident-list-table td:first-child {
+    padding-left: 18px;
+}
+
+.incident-list-table td {
+    padding: 12px;
+    vertical-align: middle;
+}
+
+.incident-row {
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+}
+
+.incident-row:hover,
+.incident-row:focus-within {
+    background: var(--shell-surface-muted);
+}
+
+.incident-row td:first-child {
+    box-shadow: inset 3px 0 0 transparent;
+}
+
+.incident-row.is-running td:first-child {
+    box-shadow: inset 3px 0 0 var(--bos-red);
+}
+
+.incident-row.is-running.is-exercise td:first-child {
+    box-shadow: inset 3px 0 0 var(--bos-blue);
+}
+
+.incident-row.is-running {
+    background: color-mix(in srgb, var(--bos-red) 4%, transparent);
+}
+
+.incident-cell-status {
+    width: 1%;
+    white-space: nowrap;
+}
+
+.incident-cell-status .incident-exercise {
+    margin-left: 4px;
+}
+
+.incident-cell-main {
+    display: grid;
+    gap: 2px;
+    min-width: 200px;
+}
+
+.incident-cell-main small,
+.incident-cell-time small {
+    display: block;
+    color: var(--bos-muted);
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+}
+
+.incident-row-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--bos-dark);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.incident-row-link:focus-visible {
+    outline: 2px solid var(--bos-blue);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+.incident-cell-time {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.incident-cell-go {
+    width: 1%;
+    color: var(--bos-muted);
+    font-size: 1.2rem;
+    text-align: right;
+}
+
+.incident-row:hover .incident-cell-go {
+    color: var(--bos-blue);
+}
+
+.incident-live-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--bos-red);
+    vertical-align: 1px;
+    animation: incident-pulse 1.6s ease-in-out infinite;
+}
+
+.is-exercise .incident-live-dot {
+    background: var(--bos-blue);
+}
+
+/* Schmale Bildschirme: jede Zeile als kompakte Karte */
+@media (max-width: 760px) {
+    .incident-toolbar {
+        padding: 12px;
+    }
+
+    .incident-filters {
+        flex-wrap: nowrap;
+        max-width: 100%;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .incident-filter {
+        flex: 0 0 auto;
+    }
+
+    .incident-search.bos-input {
+        max-width: none;
+    }
+
+    .incident-list-table thead {
+        display: none;
+    }
+
+    .incident-list-table,
+    .incident-list-table tbody {
+        display: block;
+    }
+
+    .incident-list-table tr.incident-row {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 0;
+        padding: 12px 36px 12px 14px;
+        border-bottom: 1px solid var(--bos-gray);
+    }
+
+    .incident-list-table tr.incident-row.is-running {
+        box-shadow: inset 3px 0 0 var(--bos-red);
+    }
+
+    .incident-list-table tr.incident-row.is-running.is-exercise {
+        box-shadow: inset 3px 0 0 var(--bos-blue);
+    }
+
+    .incident-list-table tr.incident-row td,
+    .incident-list-table tr.incident-row td:first-child {
+        display: block;
+        width: auto;
+        padding: 0;
+        border: 0;
+        box-shadow: none;
+    }
+
+    .incident-list-table td.incident-cell-status,
+    .incident-list-table td.incident-cell-main {
+        flex: 1 0 100%;
+        min-width: 0;
+    }
+
+    .incident-list-table td.incident-cell-main {
+        margin: 4px 0 2px;
+    }
+
+    /* Alarm, Dauer, Führung, Drohnen als eine Zeile */
+    .incident-list-table td[data-label]:not(.incident-cell-status) {
+        color: var(--bos-muted);
+        font-size: 0.8rem;
+    }
+
+    .incident-list-table td[data-label]:not(.incident-cell-status):not(.incident-cell-time)::before {
+        content: "·";
+        margin: 0 6px;
+    }
+
+    .incident-list-table td[data-label="Drohnen"]::after {
+        content: " Drohne(n)";
+    }
+
+    .incident-list-table td[data-label="Drohnen"]:has(.is-muted) {
+        display: none;
+    }
+
+    .incident-list-table td.is-num {
+        text-align: left;
+    }
+
+    .incident-cell-time small {
+        display: none;
+    }
+
+    .incident-list-table td.incident-cell-go {
+        position: absolute;
+        top: 50%;
+        right: 14px;
+        transform: translateY(-50%);
+    }
+}
+
+/* Karten (Checklisten-Übersicht) */
+.incident-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.incident-card {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--bos-gray);
+    border-radius: var(--shell-radius-small);
+    background: var(--bos-white);
+    color: var(--bos-dark);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.incident-card:hover {
+    border-color: var(--bos-blue);
+    box-shadow: var(--bos-shadow);
+}
+
+.incident-card strong {
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.incident-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.incident-card-meta {
+    margin: 0;
+    color: var(--bos-muted);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+}
+
+/* ----------------------------------------------------------
+   Einsatzansicht: Kopf mit Kennzahlen
+   ---------------------------------------------------------- */
+
+.incident-topline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.incident-back {
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--bos-blue);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.incident-head {
+    --incident-accent: transparent;
+    position: relative;
+    display: grid;
+    gap: 16px;
+    overflow: hidden;
+}
+
+/* Farbleiste oben: laufend rot, Übung blau */
+.incident-head::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3px;
+    background: var(--incident-accent);
+}
+
+.incident-head.is-running {
+    --incident-accent: var(--bos-red);
+}
+
+.incident-head.is-exercise.is-running {
+    --incident-accent: var(--bos-blue);
+}
+
+.incident-head-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 20px;
+}
+
+.incident-head-main {
+    display: grid;
+    flex: 1 1 320px;
+    gap: 6px;
+    min-width: 0;
+}
+
+.incident-head h2 {
+    margin: 0;
+    font-size: 1.45rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.incident-head p {
+    margin: 0;
+}
+
+.incident-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.incident-delete.bos-button {
+    border-color: transparent;
+    background: none;
+    color: var(--bos-red);
+}
+
+.incident-delete.bos-button:hover {
+    border-color: var(--shell-danger-border);
+    background: var(--shell-danger-soft);
+    color: var(--bos-red);
+}
+
+.incident-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 8px;
+}
+
+.incident-stat {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--bos-gray);
+    border-radius: var(--shell-radius-small);
+    background: var(--shell-surface-muted);
+    color: var(--bos-dark);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.12s ease;
+}
+
+.incident-stat:hover {
+    border-color: var(--bos-blue);
+}
+
+.incident-stat span {
+    color: var(--bos-muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.incident-stat strong {
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.incident-stat small {
+    color: var(--bos-muted);
+    font-size: 0.75rem;
+}
+
+.incident-stat.is-warning small {
+    color: var(--bos-red);
+    font-weight: 600;
+}
+
+.incident-stat.is-weather strong {
+    font-size: 0.88rem;
+    line-height: 1.3;
+}
+
+.incident-stat.is-weather.is-green strong { color: var(--bos-green); }
+.incident-stat.is-weather.is-yellow strong { color: var(--bos-yellow); }
+.incident-stat.is-weather.is-red strong { color: var(--bos-red); }
+
+/* Arbeitsbereich links, Lage und Stammdaten rechts */
+.incident-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.incident-main,
+.incident-side {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+
+@media (max-width: 1100px) {
+    .incident-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.incident-section[id] {
+    scroll-margin-top: 80px;
+}
+
+/* ----------------------------------------------------------
+   Inhalte der Karten
+   ---------------------------------------------------------- */
+
+.incident-form {
+    display: grid;
+    gap: 10px;
+}
+
+.incident-sources-pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--bos-gray);
+    border-radius: var(--shell-radius-small);
+    font-size: 0.9rem;
+}
+
+.incident-facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 6px 14px;
+    margin: 0;
+    font-size: 0.88rem;
+}
+
+.incident-facts dt {
+    color: var(--bos-muted);
+}
+
+.incident-facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.incident-facts.is-compact {
+    grid-template-columns: repeat(2, max-content minmax(0, 1fr));
+}
+
+@media (max-width: 480px) {
+    .incident-facts.is-compact {
+        grid-template-columns: max-content minmax(0, 1fr);
+    }
+}
+
+.incident-alarm-text {
+    margin: 0;
+    padding: 10px 12px;
+    border-left: 3px solid var(--bos-gray);
+    border-radius: 0 var(--shell-radius-small) var(--shell-radius-small) 0;
+    background: var(--shell-surface-muted);
+    font-size: 0.88rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.incident-weather-level {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: var(--shell-radius-small);
+    background: var(--shell-surface-muted);
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.incident-weather-level.is-green {
+    background: var(--shell-success-soft);
+}
+
+.incident-weather-level.is-yellow {
+    background: rgba(217, 149, 24, 0.18);
+}
+
+.incident-weather-level.is-red {
+    background: var(--shell-danger-soft);
+}
+
+/* Drohnen im Einsatz: Name und Status oben, Infozeile, Aktionen darunter. */
+.incident-drone-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.incident-drone {
+    display: grid;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1px solid var(--bos-gray);
+    border-radius: var(--shell-radius-small);
+    background: var(--shell-surface-muted);
+}
+
+.incident-drone-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+}
+
+.incident-drone-chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.incident-drone-meta {
+    color: var(--bos-muted);
+}
+
+.incident-drone-meta .is-error {
+    color: var(--bos-red);
+}
+
+.incident-drone-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.incident-drone-earlier summary {
+    cursor: pointer;
+    color: var(--bos-muted);
+    font-size: 0.85rem;
+}
+
+.incident-drone-earlier ul {
+    display: grid;
+    gap: 2px;
+    margin: 6px 0 0;
+    padding-left: 18px;
+    font-size: 0.85rem;
+}
+
+.incident-person-form .bos-input {
+    flex: 1 1 140px;
+    width: auto;
+    min-width: 0;
+}
+
+.incident-media {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.incident-media a {
+    display: grid;
+    gap: 4px;
+    color: inherit;
+    font-size: 0.78rem;
+    text-decoration: none;
+}
+
+.incident-media img,
+.incident-media-icon {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 6px;
+    object-fit: cover;
+    background: var(--shell-surface-muted);
+}
+
+.incident-media-icon {
+    display: grid;
+    place-items: center;
+    font-size: 1.4rem;
+}
+
+.incident-link-result {
+    display: flex;
+    gap: 6px;
+}
+
+.incident-link-result .bos-input {
+    flex: 1;
+    min-width: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.8rem;
+}
+
+.incident-summary-form {
+    display: grid;
+    gap: 8px;
+}
+
+/* Verlauf als Zeitleiste */
+.incident-note-form .bos-input {
+    flex: 1 1 220px;
+}
+
+.incident-log {
+    display: grid;
+    max-height: 460px;
+    margin: 0;
+    padding: 0 4px 0 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.incident-log li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 7px 0 7px 2px;
+    font-size: 0.86rem;
+}
+
+/* Linie und Punkt zwischen Uhrzeit und Text */
+.incident-log li::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 54px;
+    width: 1px;
+    background: var(--bos-gray);
+}
+
+.incident-log li::after {
+    content: "";
+    position: absolute;
+    top: 13px;
+    left: 51px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--bos-muted);
+    box-shadow: 0 0 0 3px var(--bos-white);
+}
+
+.incident-log li.is-note::after {
+    background: var(--bos-blue);
+}
+
+.incident-log li > span {
+    padding-left: 10px;
+    overflow-wrap: anywhere;
+}
+
+.incident-log time {
+    color: var(--bos-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.incident-log small {
+    color: var(--bos-muted);
+    font-size: 0.75rem;
+}
+
+.incident-log li.is-note span {
+    font-weight: 600;
+}
+
+@media (max-width: 480px) {
+    .incident-log li {
+        grid-template-columns: 44px minmax(0, 1fr);
+    }
+
+    .incident-log small {
+        grid-column: 2;
+        padding-left: 10px;
+    }
+}
+
+.incident-quadrants {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.incident-quadrants li {
+    display: grid;
+    padding: 6px 8px;
+    border: 1px solid var(--bos-gray);
+    border-left: 4px solid #5b6b82;
+    border-radius: 6px;
+    font-size: 0.8rem;
+}
+
+.incident-quadrants li span {
+    color: var(--bos-muted);
+    font-size: 0.74rem;
+}
+
+.incident-quadrants li.is-assigned { border-left-color: #d99518; }
+.incident-quadrants li.is-searching { border-left-color: #e0700b; }
+.incident-quadrants li.is-done { border-left-color: #17845b; }
+.incident-quadrants li.is-finding { border-left-color: #c92835; }

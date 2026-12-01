@@ -15,6 +15,16 @@ Dieses Projekt orientiert sich an den Empfehlungen von
   zu tun ist. Die Ebene „Aus Pilot 2“ heißt auf der Einsatzkarte und in
   Pilot 2 jetzt „Von den Fernsteuerungen“; im Einsatztagebuch steht
   „Quadrant … von der Fernsteuerung übernommen“.
+- Einsätze übersichtlicher: Die Übersicht ist eine Tabelle mit Filtern
+  (Laufend, Nachbearbeitung, Abgeschlossen, Übungen) und Suche nach
+  Stichwort, Adresse oder Kennung; laufende Einsätze stehen oben und sind
+  farbig markiert. Auf dem Handy werden die Zeilen zu kompakten Karten.
+- Einsatzansicht neu geordnet: Kopf mit Kennzahlen (Alarm, Dauer, Drohnen,
+  Personen, Checklisten, Karte, Wetter), ein Klick springt zur Karte darunter.
+  Links der Arbeitsbereich (Drohnen, Personen, Checklisten, Verlauf, Bericht),
+  rechts Alarmierung, Einsatzkarte, Wetter, Wehren, Aufnahmen und Gastlinks.
+  Der Verlauf erscheint als Zeitleiste. Lange Einsätze zeigen die Dauer in
+  Tagen.
 
 ### Added
 - Maßstabsleiste unten links auf der Karte, damit sich Flächen und Abstände

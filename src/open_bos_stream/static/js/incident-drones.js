@@ -12,8 +12,8 @@ function renderIncidentTelemetry(detail) {
         return "";
     }
     return `
-        <section class="bos-card incident-section">
-            <h3>Drohnendaten (DJI)</h3>
+        <section class="bos-card incident-section" id="incident-sec-telemetry">
+            ${incidentSectionHead("Drohnendaten (DJI)", {count: summary.length || null})}
             ${summary.length ? `<ul class="org-memberships">${summary.map(item => `
                 <li><span><strong>${escapeHTML(item.name)}</strong>
                     <small class="is-muted">${item.records} Meldungen ·
