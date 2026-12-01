@@ -9,6 +9,15 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Changed
+- Dokumentation: Die README enthält nur noch Überblick, Installation in
+  Kurzform, ein Verzeichnis der Dokumentation, Projektstruktur und
+  Entwicklung samt neuem Abschnitt zum Aufbau des Codes. Die Fachkapitel
+  stehen unverändert in eigenen Dateien unter `docs/` (Installation,
+  Serverprofil, Quellen, Benutzer und Rollen, Aufnahmen, Karte, Wetter,
+  Oberfläche, Betrieb, lokales Profil). Das Passthrough-Beispiel im alten
+  Konfigurationsformat ist als veraltet gekennzeichnet.
+
 ---
 
 ## [0.28.16] - 2026-12-01

@@ -579,7 +579,7 @@ def test_multi_source_test_tools_are_documented_and_keep_tokens_local() -> None:
     publisher = (
         project / "scripts" / "multi-source-test.sh"
     ).read_text(encoding="utf-8")
-    readme = (project / "README.md").read_text(encoding="utf-8")
+    sources_doc = (project / "docs" / "quellen.md").read_text(encoding="utf-8")
     ignore = (project / ".gitignore").read_text(encoding="utf-8")
 
     assert "testsrc2=size=1280x720:rate=25" in generator
@@ -593,7 +593,7 @@ def test_multi_source_test_tools_are_documented_and_keep_tokens_local() -> None:
     assert "-stream_loop -1" in publisher
     assert "-c copy" in publisher
     assert "1|4|8" in publisher
-    assert "Reproduzierbarer Mehrquellen-Dauertest" in readme
+    assert "Reproduzierbarer Mehrquellen-Dauertest" in sources_doc
     assert "testdata/*.mp4" in ignore
     assert "test-results/" in ignore
     assert "test-tokens.env*" in ignore
