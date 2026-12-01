@@ -363,15 +363,18 @@ Schwerpunkt bleiben Drohnen und Drohneneinsätze. Geplante Reihenfolge:
    - 0.27.2: Livebild direkt an der DJI-Drohne ✔
    - 0.27.6: Linse (z. B. Wärmebild) und Qualität wählen ✔
 10. **0.28** Lagebild auf der Fernsteuerung:
-    - 0.28.0: Quadranten mit Status auf der Karte in Pilot 2 (gebaut,
-      Test am Gerät offen)
+    - 0.28.0: Quadranten mit Status auf der Karte in Pilot 2 ✔
     - 0.28.10: andere Drohnen und freiwillig geteilte Standorte in Pilot 2
-      (gebaut, Test am Gerät offen)
-11. **0.29** Quadranten abfliegen: Quadrant als Flugroute in Pilot 2 wählen,
-    Start immer durch den Fernpiloten; danach in Pilot 2 gezeichnete
-    Elemente übernehmen
-12. **1.0** Umbenennung in „Open BOS“ mit Migrationsskript, Dokumenten-Modul
+      (Standorte ✔, andere Drohnen am Gerät noch ungetestet)
+    - in Pilot 2 Gezeichnetes auf der Einsatzkarte und als Quadrant
+      übernehmen ✔
+11. **1.0** Umbenennung in „Open BOS“ mit Migrationsskript, Dokumenten-Modul
     (Ablage je Organisation seit 0.26.9 vorhanden; weiterer Ausbau offen)
+
+Bei Bedarf (zurückgestellt):
+
+- Quadranten abfliegen: Quadrant als Flugroute in Pilot 2 wählen, Start immer
+  durch den Fernpiloten
 
 ---
 
