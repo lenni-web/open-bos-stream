@@ -228,17 +228,17 @@ def api(auth, tmp_path: Path, monkeypatch):  # noqa: F811
     bind_auth(monkeypatch, auth)
     store = GuestLinkStore(tmp_path / "guest_links.json")
     monkeypatch.setattr(real, "guest_links", store)
-    monkeypatch.setattr(incidents_api, "guest_link_store", store)
+    monkeypatch.setattr(container, "guest_link_store", store)
     from open_bos_stream.api import guest as guest_api
 
     monkeypatch.setattr(guest_api, "guest_link_store", store)
     monkeypatch.setattr(guest_api, "server_event_log", ServerEventLog(None))
-    monkeypatch.setattr(incidents_api, "server_event_log", ServerEventLog(None))
+    monkeypatch.setattr(container, "server_event_log", ServerEventLog(None))
     monkeypatch.setattr(incidents_api, "capture_weather", lambda *args, **kwargs: False)
-    monkeypatch.setattr(incidents_api.push_service, "enqueue", lambda notice: True)
+    monkeypatch.setattr(container.push_service, "enqueue", lambda notice: True)
     ids = build(real)
     drone = source("b1", ids["b"])
-    monkeypatch.setattr(incidents_api.config, "sources", [drone])
+    monkeypatch.setattr(container.config, "sources", [drone])
     client = TestClient(app)
 
     def login(username: str) -> None:
@@ -301,10 +301,10 @@ def test_exercise_is_marked_everywhere(setup) -> None:
 
 
 def test_exercise_report_and_push_subject(api, monkeypatch) -> None:
-    from open_bos_stream.api import incidents as incidents_api
+    from open_bos_stream.core import container
 
     sent = []
-    monkeypatch.setattr(incidents_api.push_service, "enqueue", sent.append)
+    monkeypatch.setattr(container.push_service, "enqueue", sent.append)
     api.login("b-team")
     created = api.post("/api/incidents", json={
         "lead_organization_id": api.ids["b"], "keyword": "Flächensuche", "exercise": True,

@@ -265,7 +265,7 @@ def api(auth: AuthService, tmp_path: Path, monkeypatch):
 
     real = container.auth_service
     bind_auth(monkeypatch, auth)
-    monkeypatch.setattr(organizations_api, "server_event_log", ServerEventLog(None))
+    monkeypatch.setattr(container, "server_event_log", ServerEventLog(None))
     ids = build(real)
     client = TestClient(app)
 
@@ -689,15 +689,13 @@ def test_several_roles_in_one_organisation(auth: AuthService) -> None:
 
 
 def test_organisation_list_names_drones_only_within_view(api, monkeypatch) -> None:
-    from types import SimpleNamespace
-
-    from open_bos_stream.api import organizations as organizations_api
+    from open_bos_stream.core import container
 
     ids = api.ids
-    monkeypatch.setattr(organizations_api, "runtime_config", SimpleNamespace(sources=[
+    monkeypatch.setattr(container.config, "sources", [
         source("a1", ids["a"]).model_copy(update={"drone_type": "DJI Mavic 3T"}),
         source("b1", ids["b"]),
-    ]))
+    ])
 
     def listed(organization_id: int) -> dict:
         items = api.get("/api/org/organizations").json()["organizations"]
@@ -792,3 +790,18 @@ def test_migration_keeps_roles_and_allows_a_second_one(tmp_path: Path) -> None:
         assert connection.execute(text("SELECT role FROM memberships")).scalars().all() == [
             "ortsbrandmeister"
         ]
+
+
+def test_service_errors_become_http_status(api) -> None:
+    """Fachliche Fehler aus org/access.py und OrgService (api/errors.py)."""
+
+    api.login("betreiber")
+    missing = api.patch("/api/org/users/99999", json={"nickname": "x"})
+    assert missing.status_code == 404
+    assert missing.json()["detail"] == "Konto nicht gefunden."
+    assert api.delete("/api/org/organizations/99999").status_code == 404
+
+    api.login("a-admin")
+    refused = api.post("/api/org/organizations", json={"name": "Neu oben", "kind": "landkreis"})
+    assert refused.status_code == 403
+    assert refused.json()["detail"] == "Eine oberste Organisation legt nur ein Superadmin an."

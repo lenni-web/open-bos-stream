@@ -9,6 +9,20 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Changed
+- Intern: Die Router für Organisationen und Einsätze holen angemeldete
+  Person und Dienste über FastAPI-Abhängigkeiten (`api/deps.py`) statt über
+  Importe aus dem Container. Die Verwaltungsregeln für Organisationen,
+  Konten und Rollen stehen in `org/access.py`, Kartenrechte und -stand in
+  `IncidentMap`, die Regeln für Einsatzpaket und Gastlinks in
+  `IncidentService`, die Einsatzansichten in `incidents/views.py`. Die
+  übrigen Router folgen schrittweise.
+- Fachliche Fehler der Organisationsverwaltung werden zentral zu
+  HTTP-Antworten (`api/errors.py`): fehlende Rechte 403, unbekannte Konten
+  und Organisationen 404, Konflikte 409. Das gilt app-weit: Ein Konflikt
+  (`OrgError`, `AuthError`), den ein anderer Router nicht selbst abfängt,
+  wird ebenfalls 409 statt eines Serverfehlers.
+
 ---
 
 ## [0.28.13] - 2026-12-01

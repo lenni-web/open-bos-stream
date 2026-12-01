@@ -29,6 +29,7 @@ import fastapi.routing
 import pytest
 
 from open_bos_stream.incidents.service import IncidentService
+from open_bos_stream.incidents.views import IncidentViews
 from fastapi.responses import Response
 from fastapi.testclient import TestClient
 from sqlalchemy import insert, update
@@ -278,8 +279,8 @@ def _fake_hardware(monkeypatch, directory: Path) -> None:
     monkeypatch.setattr(container.fullscreen_relay_manager, "release", lambda *args: None)
     monkeypatch.setattr(container.push_service, "enqueue", lambda notice: True)
     monkeypatch.setattr(incidents_api, "capture_weather", lambda *args, **kwargs: True)
-    monkeypatch.setattr(incidents_api, "_incident_media",
-                        lambda incident: [{"name": files[3], "type": "snapshot"}])
+    monkeypatch.setattr(IncidentViews, "media",
+                        lambda self, incident: [{"name": files[3], "type": "snapshot"}])
     monkeypatch.setattr(dji_api, "load_config", lambda: SimpleNamespace(
         licensed=True, app_id="1", app_key="k", license="l", platform_name="p",
         workspace=lambda: "w", public_address=lambda host: host,
@@ -318,8 +319,9 @@ def world(template: Path, tmp_path: Path, monkeypatch):
     ))
     counter = iter(range(100_000))
 
-    for module in (config_api, dashboard, dji_api, guest_api, incidents_api,
-                   organizations_api, recording, snapshot):
+    # Umgestellte Router lesen das Protokoll aus dem Container (api/deps.py).
+    monkeypatch.setattr(container, "server_event_log", ServerEventLog(None))
+    for module in (config_api, dashboard, dji_api, guest_api, recording, snapshot):
         monkeypatch.setattr(module, "server_event_log", ServerEventLog(None))
     sources = _sources(ids)
     monkeypatch.setattr(container.config, "sources", sources)
@@ -346,7 +348,7 @@ def world(template: Path, tmp_path: Path, monkeypatch):
         monkeypatch.setattr(real, "_revoked_cache", None, raising=False)
         links = GuestLinkStore(directory / "guest_links.json")
         monkeypatch.setattr(real, "guest_links", links)
-        monkeypatch.setattr(incidents_api, "guest_link_store", links)
+        monkeypatch.setattr(container, "guest_link_store", links)
         monkeypatch.setattr(guest_api, "guest_link_store", links)
         monkeypatch.setattr(checklists_api, "documents_directory", directory / "documents")
         result.auth = real

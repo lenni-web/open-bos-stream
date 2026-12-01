@@ -259,6 +259,24 @@ class IncidentService:
             )
         return incident
 
+    def require_exportable(self, user: dict, incident_id: int) -> dict:
+        """Einsatzpaket: nur Admins der führenden Wehr, nur nach dem Einsatzende."""
+
+        incident = self.require(user, incident_id)
+        if not self.can_administer(user, incident):
+            raise IncidentAccessError("Das Einsatzpaket laden nur Admins der führenden Wehr.")
+        if incident["status"] == "running":
+            raise IncidentError("Das Einsatzpaket gibt es nach dem Einsatzende.")
+        return incident
+
+    @staticmethod
+    def can_manage_guest_links(user: dict, incident: dict) -> bool:
+        return may_any(user, "guestlinks", OPERATE, incident["organization_ids"])
+
+    def require_guest_links(self, user: dict, incident: dict) -> None:
+        if not self.can_manage_guest_links(user, incident):
+            raise IncidentAccessError("Dafür fehlt das Recht Gastlinks (Bedienen).")
+
     def running_source_ids(self, scope: dict) -> list[str]:
         """Drohnen laufender Einsätze, die dieses Konto sehen darf."""
 

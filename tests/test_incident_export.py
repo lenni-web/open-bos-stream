@@ -10,7 +10,7 @@ from datetime import datetime
 
 import pytest
 
-from open_bos_stream.api import incidents as incidents_api
+from open_bos_stream.core import container
 from open_bos_stream.incidents.export import Entry, log_csv, stream_zip
 from open_bos_stream.media.library import MediaLibrary
 from open_bos_stream.recording.library import RecordingLibrary
@@ -32,9 +32,9 @@ def unpack(data: bytes) -> dict[str, bytes]:
 def ended(api, tmp_path, monkeypatch):  # noqa: F811
     recordings = RecordingLibrary(str(tmp_path / "recordings"))
     snapshots = SnapshotLibrary(str(tmp_path / "snapshots"))
-    monkeypatch.setattr(incidents_api, "recording_library", recordings)
-    monkeypatch.setattr(incidents_api, "snapshot_library", snapshots)
-    monkeypatch.setattr(incidents_api, "media_library", MediaLibrary(recordings, snapshots))
+    monkeypatch.setattr(container, "recording_library", recordings)
+    monkeypatch.setattr(container, "snapshot_library", snapshots)
+    monkeypatch.setattr(container, "media_library", MediaLibrary(recordings, snapshots))
     api.login("b-team")
     created = api.post("/api/incidents", json={
         "lead_organization_id": api.ids["b"], "keyword": "Suche", "latitude": 53.0, "longitude": 9.0,

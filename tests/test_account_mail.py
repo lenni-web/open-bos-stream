@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from open_bos_stream.api import auth as auth_api, organizations as organizations_api
+from open_bos_stream.api import auth as auth_api
 from open_bos_stream.auth.password_links import INVITE, RESET
 from open_bos_stream.auth.rate_limit import LoginRateLimiter
 from open_bos_stream.core import container
@@ -65,10 +65,12 @@ def world(tmp_path: Path, monkeypatch):
     )
     clock = Clock()
     service.links._clock = clock
-    for module in (auth_api, organizations_api):
+    # api/auth.py importiert noch aus dem Container, api/organizations.py
+    # liest über api/deps.py zur Laufzeit aus ihm.
+    for module in (auth_api, container):
         monkeypatch.setattr(module, "account_mail_service", service)
         monkeypatch.setattr(module, "login_rate_limiter", LoginRateLimiter())
-    monkeypatch.setattr(organizations_api, "server_event_log", ServerEventLog(None))
+    monkeypatch.setattr(container, "server_event_log", ServerEventLog(None))
 
     real.create_user("betreiber", PASSWORD, "superadmin", initial=True)
     user_id = real.create_user("mara", PASSWORD, "viewer", email=ADDRESS)["user_id"]

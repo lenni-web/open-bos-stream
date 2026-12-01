@@ -111,6 +111,38 @@ class IncidentMap:
             "statuses": MAP_ITEM_STATUS,
         }
 
+    def snapshot(self, incident: dict, since: int | None = None) -> dict:
+        """Kartenstand für den Abgleich; ohne Änderung seit ``since`` nur kurz."""
+
+        revision = self.revision(incident["id"]) or 0
+        if since is not None and since == revision:
+            # Nichts geändert: kleine Antwort für den Abgleich alle paar Sekunden.
+            # Der Status gehört dazu: Das Einsatzende zählt die Revision nicht hoch.
+            return {
+                "incident_id": incident["id"],
+                "revision": revision,
+                "changed": False,
+                "status": incident["status"],
+            }
+        state = self.state(incident)
+        state.update(
+            changed=True,
+            code=incident["code"],
+            keyword=incident["keyword"],
+            exercise=bool(incident.get("exercise")),
+            status=incident["status"],
+        )
+        return state
+
+    def rights(self, user: dict, incident: dict) -> dict:
+        """Zeichnen nur im laufenden Einsatz, Nachträge nur, solange er „beendet“ ist."""
+
+        can_edit = self.incidents.can_edit(user, incident)
+        return {
+            "can_edit": can_edit and incident["status"] == "running",
+            "can_follow_up": can_edit and incident["status"] == "ended",
+        }
+
     # -----------------------------------------------------
 
     @staticmethod

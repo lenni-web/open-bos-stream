@@ -11,7 +11,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from open_bos_stream.api.deps import incident_service
+from open_bos_stream.api.deps import incident_map, incident_service
 from open_bos_stream.core.paths import TEMPLATES_DIR
 from open_bos_stream.auth.guest_access import (
     can_use_source,
@@ -307,15 +307,13 @@ async def guest_status(request: Request) -> dict:
 async def guest_incident_map(request: Request, since: int | None = None) -> dict:
     """Einsatzkarte für Einsatz-Gastlinks (nur lesen)."""
 
-    from open_bos_stream.api.incidents import map_state
-
     user = request.state.user
     if not is_guest(user) or not user.get("incident_id"):
         raise HTTPException(404, "Kein Einsatz zu diesem Gastzugang.")
     incident = await run_in_threadpool(incident_service().get, user["incident_id"])
     if incident is None:
         raise HTTPException(404, "Einsatz nicht gefunden.")
-    state = await run_in_threadpool(map_state, incident, since)
+    state = await run_in_threadpool(incident_map().snapshot, incident, since)
     state["can_edit"] = False
     return state
 
