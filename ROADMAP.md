@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.13** (2026-12-01): Icons und Web-App-Manifest fehlten auf
+  installierten Servern seit 0.28.12
 - **0.28.12** (2026-12-01): Link zur Wetterseite unter der Karte,
   `OPEN_BOS_STREAM_CONFIG` gilt für alle Konfigurationsdateien,
   einheitliche Namen im Audit-Protokoll

@@ -9,6 +9,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.13] - 2026-12-01
+
 ### Fixed
 - Icons und Web-App-Manifest fehlten seit 0.28.12 auf installierten
   Servern (kein Logo oben links, keine Installation als App). Seit 0.28.12
