@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.27** (2026-12-01): Videos im Einsatz im eigenen Player mit
+  Schließen-Knopf statt als Download (iPhone-App)
 - **0.28.26** (2026-12-01): Akkustand der Fernsteuerung, übersichtlichere
   Darstellung „Drohnen im Einsatz“
 - **0.28.25** (2026-12-01): Verlauf von CPU und Arbeitsspeicher der letzten

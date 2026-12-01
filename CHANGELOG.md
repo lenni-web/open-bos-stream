@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.27] - 2026-12-01
+
+Videos im Einsatz direkt in Open BOS abspielen.
+
 ### Fixed
 - Einsatz, „Aufnahmen“: Videos öffnen sich jetzt in einem Player direkt in
   Open BOS (mit „✕ Schließen“ und „Herunterladen“), statt als Download. In der
