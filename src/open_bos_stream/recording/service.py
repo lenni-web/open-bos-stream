@@ -393,6 +393,16 @@ class RecordingService:
         if was_running:
             self._report_outcome(channel, actor)
 
+    def active_recordings(self) -> list[tuple[str, bool]]:
+        """Laufende Aufnahmen: (Quelle, automatisch gestartet)."""
+
+        with self._control_lock:
+            return [
+                (channel.source_id, channel.started_automatically)
+                for channel in self._channels.values()
+                if channel.manager.running
+            ]
+
     def stop_all(self) -> None:
         """Alle laufenden Aufnahmen sauber abschließen (z. B. beim Beenden)."""
 

@@ -92,6 +92,10 @@ class DroneService:
         self.source_lookup = lambda source_id: None
         self.rtmp_host = lambda: ""
         self.publish = lambda topic, payload: False
+        # Kommt auf diesem MediaMTX-Pfad gerade ein Bild an?
+        self.media_ready = lambda path: False
+        # Nach dem Start einmal je Drohne geprüft, ob ihr Livebild schon läuft.
+        self._live_checked: set[str] = set()
 
     @property
     def _engine(self):
@@ -708,6 +712,8 @@ class DroneService:
                 active = self._active(connection, [serial])
             incident_id = active[-1].incident_id if active else None
             stream = self.live.streams.get(serial)
+            if stream is None:
+                stream = self._recover_live(target, incident_id, now)
             if stream and stream["status"] in RUNNING and stream["incident_id"] not in (None, incident_id):
                 command = self.live.stop(target, now=now)
                 if command:
@@ -726,6 +732,26 @@ class DroneService:
             except IncidentError as exc:
                 logger.info("Autostart des Livebilds von %s: %s", serial, exc)
         return commands
+
+    def _recover_live(self, aircraft: dict, incident_id: int | None, now: datetime) -> dict | None:
+        """Nach einem Neustart: sendet die Drohne schon, das Livebild übernehmen
+        statt es (per Autostart) ein zweites Mal zu starten."""
+
+        serial = aircraft["serial"]
+        if serial in self._live_checked or not aircraft["source_id"]:
+            return None
+        self._live_checked.add(serial)
+        source = self.source_lookup(aircraft["source_id"])
+        if source is None or not source.enabled:
+            return None
+        try:
+            ready = self.media_ready(source.id)
+        except Exception:  # noqa: BLE001 – ohne Videodienst wie bisher
+            ready = False
+        if not ready:
+            return None
+        logger.info("Livebild von %s läuft bereits und wird übernommen.", serial)
+        return self.live.adopt(aircraft, incident_id=incident_id, now=now)
 
     # -----------------------------------------------------
     # Konten der Fernsteuerungen

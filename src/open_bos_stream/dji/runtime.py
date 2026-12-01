@@ -27,8 +27,10 @@ class DjiRuntime:
         config,
         config_apply,
         incidents: Callable[[], IncidentService],
+        media_ready: Callable[[str], bool] = lambda path: False,
     ) -> None:
         self.config = config
+        self.media_ready = media_ready
         self.config_apply = config_apply
         # Bei jedem Zugriff gelesen: Tests tauschen den Einsatzdienst aus.
         self._incidents = incidents
@@ -50,6 +52,7 @@ class DjiRuntime:
                 (item for item in self.config.sources if item.id == source_id), None)
             service.rtmp_host = lambda: self.load_config().public_host
             service.publish = self.publish
+            service.media_ready = self.media_ready
             self._drones = service
         return self._drones
 

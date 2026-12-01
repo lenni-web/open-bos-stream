@@ -395,6 +395,23 @@ def test_autostart_only_when_switched_on_and_in_incident(setup) -> None:  # noqa
     assert [item["method"] for item in stopped] == ["live_stop_push"]
 
 
+def test_running_live_is_taken_over_after_restart(setup) -> None:  # noqa: F811
+    """Nach einem Neustart sendet die Drohne weiter: nicht erneut starten."""
+
+    service = DroneService(setup.incidents, Clock())
+    video, _ = linked(setup, service)
+    team = session(setup.auth, "b-team")
+    create(setup, alarm_at=None)
+    service.set_live(team, DRONE, autostart=True)
+    asked: list = []
+    service.media_ready = lambda path: asked.append(path) or True
+
+    assert not [item for item in osd(service) if item[0].endswith("/services")]
+    assert service.devices(team)[0]["live"]["status"] == "live"
+    osd(service)
+    assert asked == [video.id]  # nur einmal nachgefragt
+
+
 def test_live_link_and_controller_account_rules(setup) -> None:  # noqa: F811
     service = DroneService(setup.incidents)
     with pytest.raises(IncidentError, match="derselben Wehr"):
@@ -606,3 +623,25 @@ def test_flight_track_stays_small(setup) -> None:  # noqa: F811
         service._trace(DRONE, {"longitude": 9.0, "latitude": 53 + step / 1e6}, utc_now())
     track = service.flight(DRONE)["track"]
     assert len(track) <= TRACK_LIMIT and track[-1][1] == 53 + (TRACK_LIMIT * 3 - 1) / 1e6
+
+
+def test_restart_notes_interrupted_recording_in_incident(setup) -> None:  # noqa: F811
+    """Beim Beenden erklärt das Protokoll, warum es zwei Aufnahmedateien gibt."""
+
+    from open_bos_stream.main import note_interrupted_recordings
+
+    service = DroneService(setup.incidents, Clock())
+    video, _ = linked(setup, service)
+    incident = create(setup, alarm_at=None)
+    osd(service)  # Drohne kommt in den laufenden Einsatz
+    assert setup.incidents.running_ids_with_source(video.id) == [incident["id"]]
+
+    class Recordings:
+        @staticmethod
+        def active_recordings():
+            return [(video.id, True), ("andere", False)]
+
+    note_interrupted_recordings(Recordings(), setup.incidents, [video])
+    texts = [entry["text"] for entry in setup.incidents.log(incident["id"])]
+    assert any("durch Neustart des Servers unterbrochen" in text and video.name in text for text in texts)
+    assert not any("andere" in text for text in texts)

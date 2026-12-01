@@ -802,6 +802,21 @@ class IncidentService:
             ).all()
         return [dict(row._mapping) | {"active": row.removed_at is None} for row in rows]
 
+    def running_ids_with_source(self, source_id: str) -> list[int]:
+        """Laufende Einsätze, denen diese Drohne gerade zugeordnet ist."""
+
+        with self._engine.connect() as connection:
+            rows = connection.execute(
+                select(incident_sources.c.incident_id)
+                .join(incidents, incidents.c.id == incident_sources.c.incident_id)
+                .where(
+                    incidents.c.status == "running",
+                    incident_sources.c.source_id == source_id,
+                    incident_sources.c.removed_at.is_(None),
+                )
+            ).all()
+        return sorted({row.incident_id for row in rows})
+
     def active_source_ids(self, incident_id: int) -> list[str]:
         return [item["source_id"] for item in self.sources(incident_id) if item["active"]]
 

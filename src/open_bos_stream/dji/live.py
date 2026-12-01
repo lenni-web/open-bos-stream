@@ -118,6 +118,20 @@ class LiveControl:
         }
         return topic, payload
 
+    def adopt(self, aircraft: dict, *, incident_id: int | None, now: datetime) -> dict | None:
+        """Ein schon laufendes Livebild übernehmen (nach einem Neustart des
+        Servers sendet die Fernsteuerung weiter, der Speicher ist aber leer)."""
+
+        try:
+            video_id = self.video_id(aircraft)
+        except IncidentError:
+            return None
+        stream = self.streams[aircraft["serial"]] = {
+            "status": "live", "tid": None, "at": now, "video_id": video_id,
+            "incident_id": incident_id, "hold": None, "message": "",
+        }
+        return stream
+
     def stop(self, aircraft: dict, *, now: datetime, hold: int | None = None) -> tuple[str, str] | None:
         """``hold``: Einsatz, in dem der Autostart nicht erneut starten soll."""
 

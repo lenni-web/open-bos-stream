@@ -359,7 +359,25 @@ fi
 
 sudo systemctl enable open-bos-stream.service
 sudo systemctl restart open-bos-stream.service
-sudo systemctl restart mediamtx.service
+
+# MediaMTX nur neu starten, wenn sich Programm, Dienst oder Konfiguration
+# geändert haben: Ein Neustart trennt laufende Livebilder (DJI Pilot 2 baut
+# die Verbindung nicht von selbst wieder auf).
+MEDIAMTX_STAMP="${PROFILE_DIR}/mediamtx.started.sha256"
+MEDIAMTX_FINGERPRINT="$(
+    sudo sha256sum \
+        /usr/local/bin/mediamtx \
+        "${TARGET_MEDIAMTX_SERVICE_FILE}" \
+        "${TARGET_MEDIAMTX_CONFIG}" |
+        awk '{print $1}' | sha256sum | awk '{print $1}'
+)"
+if ! systemctl is-active --quiet mediamtx.service ||
+    [ "$(sudo cat "${MEDIAMTX_STAMP}" 2>/dev/null || true)" != "${MEDIAMTX_FINGERPRINT}" ]; then
+    sudo systemctl restart mediamtx.service
+    echo "${MEDIAMTX_FINGERPRINT}" | sudo tee "${MEDIAMTX_STAMP}" >/dev/null
+else
+    echo "MediaMTX unverändert: läuft weiter, Livebilder bleiben verbunden."
+fi
 
 echo
 echo "Service wurde installiert und neu gestartet."

@@ -32,6 +32,11 @@ bewusst über das Update-Skript geändert werden:
   --firewall configure
 ```
 
+Ein Update startet Open BOS neu; laufende Aufnahmen enden dabei und setzen
+automatisch in einer neuen Datei fort (Eintrag im Einsatzprotokoll).
+MediaMTX startet nur neu, wenn sich Programm, Dienst oder Konfiguration
+geändert haben – sonst bleiben Livebilder, etwa aus DJI Pilot 2, verbunden.
+
 Oder unabhängig von einem Update:
 
 ```bash

@@ -95,6 +95,28 @@ async def automatic_recording_loop() -> None:
         await asyncio.sleep(1)
 
 
+def note_interrupted_recordings(recordings, incidents, sources) -> None:
+    """Beim Beenden ins Einsatzprotokoll schreiben, warum eine Aufnahme endet.
+
+    FFmpeg gehört zum Dienst und endet mit ihm; die Datei bis hierher bleibt.
+    Automatische Aufnahmen setzt der neu gestartete Dienst in einer neuen
+    Datei fort, so erklären sich zwei Dateien im Einsatz.
+    """
+
+    names = {source.id: source.name for source in sources}
+    for source_id, automatic in recordings.active_recordings():
+        name = names.get(source_id, source_id)
+        text = (
+            f"Aufnahme von „{name}“ durch Neustart des Servers unterbrochen; "
+            "sie wird danach in einer neuen Datei fortgesetzt."
+            if automatic else
+            f"Aufnahme von „{name}“ durch Neustart des Servers beendet; "
+            "bei Bedarf neu starten."
+        )
+        for incident_id in incidents.running_ids_with_source(source_id):
+            incidents.record(incident_id, text, kind="source")
+
+
 async def storage_protection_loop() -> None:
     """Überwacht den freien Speicher und bereinigt bei Bedarf."""
 
@@ -117,6 +139,20 @@ async def storage_protection_loop() -> None:
         except Exception:
             logger.exception("Speicherüberwachung fehlgeschlagen.")
         await asyncio.sleep(30)
+
+
+async def load_history_loop() -> None:
+    """Misst CPU und Arbeitsspeicher für den Verlauf auf der Systemseite."""
+
+    history = container.load_history
+    while True:
+        try:
+            await asyncio.to_thread(history.sample)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Auslastungsverlauf konnte nicht gemessen werden.")
+        await asyncio.sleep(history.interval)
 
 
 def report_expired_guest_links(previously_active: set[str]) -> set[str]:
@@ -226,11 +262,12 @@ async def lifespan(app: FastAPI):
     recording_task = asyncio.create_task(automatic_recording_loop())
     storage_task = asyncio.create_task(storage_protection_loop())
     notification_task = asyncio.create_task(notification_loop())
+    load_history_task = asyncio.create_task(load_history_loop())
 
     try:
         yield
     finally:
-        tasks = (recording_task, storage_task, notification_task)
+        tasks = (recording_task, storage_task, notification_task, load_history_task)
         for task in tasks:
             task.cancel()
         for task in tasks:
@@ -244,6 +281,14 @@ async def lifespan(app: FastAPI):
     container.playback_cache.close()
 
     if container.recording_service.recording_active:
+        try:
+            note_interrupted_recordings(
+                container.recording_service,
+                container.incident_service,
+                container.config.sources,
+            )
+        except Exception:
+            logger.exception("Unterbrochene Aufnahmen nicht im Einsatzprotokoll vermerkt.")
         try:
             container.recording_service.stop_all()
         except Exception:
