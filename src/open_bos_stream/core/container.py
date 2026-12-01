@@ -32,6 +32,9 @@ from open_bos_stream.media.library import (
 )
 from open_bos_stream.media.storage import MediaStorageService
 from open_bos_stream.auth.service import AuthService
+from open_bos_stream.db.database import Database
+from open_bos_stream.incidents.service import IncidentService
+from open_bos_stream.org.service import OrgService
 from open_bos_stream.auth.guest_links import GuestLinkStore
 from open_bos_stream.core.event_log import ServerEventLog
 from open_bos_stream.notifications.account_mail import AccountMailService
@@ -53,7 +56,13 @@ from open_bos_stream.system.administration import (
 # ---------------------------------------------------------
 
 config = ConfigLoader().load()
-auth_service = AuthService()
+
+# Eine Datenbank für Organisationen, Konten, Einsätze, Checklisten und DJI.
+# Migration und Grundanlage einmalig beim Start (main.lifespan).
+database = Database(config_path("open-bos.db"))
+org_service = OrgService(database)
+incident_service = IncidentService(org_service)
+auth_service = AuthService(org=org_service, incidents=incident_service)
 guest_link_store = GuestLinkStore()
 # Alle Dateien neben stream.yaml (core/paths.py; Tests: temporäres Verzeichnis).
 server_event_log = ServerEventLog(config_path("event_log.jsonl"))
@@ -157,10 +166,9 @@ media_storage_service = MediaStorageService(
 )
 
 def _incident_recording_sources() -> set[str]:
-    auth_service.ready()
     # Drohnen mit abgeschalteter Einsatzaufnahme auslassen.
     excluded = {item.id for item in config.sources if not item.incident_recording}
-    return auth_service.incidents.recording_source_ids() - excluded
+    return incident_service.recording_source_ids() - excluded
 
 
 recording_service = RecordingService(

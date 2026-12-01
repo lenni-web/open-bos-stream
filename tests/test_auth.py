@@ -57,10 +57,12 @@ def basic(user: dict | None) -> dict | None:
 
 
 def service(tmp_path: Path) -> AuthService:
-    return AuthService(
+    auth = AuthService(
         str(tmp_path / "users.yaml"),
         str(tmp_path / "auth.secret"),
     )
+    auth.ready()
+    return auth
 
 
 def test_login_rate_limit_locks_and_recovers() -> None:

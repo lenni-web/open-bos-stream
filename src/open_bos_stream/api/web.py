@@ -2,6 +2,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 
+from open_bos_stream.api.deps import org_service
 from open_bos_stream.version import VERSION
 from open_bos_stream.auth.permissions import (
     MANAGE,
@@ -56,7 +57,7 @@ def role_entries(user: dict) -> list[dict]:
         role = user.get("role", "")
         label = {"viewer": "Zuschauer", "admin": "Admin"}.get(role)
         return [{"organization": "", "roles": [{"role": role, "label": label}]}] if label else []
-    org = auth_service.ready()
+    org = org_service()
     names = {
         item["id"]: item["short_name"] or item["name"]
         for item in org.organizations()

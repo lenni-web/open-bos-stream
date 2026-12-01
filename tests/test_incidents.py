@@ -7,17 +7,18 @@ import pytest
 
 from open_bos_stream.auth.guest_access import can_see_source
 from open_bos_stream.auth.guest_links import GuestLinkStore
-from open_bos_stream.incidents.service import IncidentAccessError, IncidentError
+from open_bos_stream.incidents.service import IncidentService, IncidentAccessError, IncidentError
 from open_bos_stream.notifications.monitor import Notice
 from open_bos_stream.notifications.push_service import PushService
 from open_bos_stream.org.service import OrgError
 from tests.test_organizations import PASSWORD, auth, build, session, source  # noqa: F401
+from tests.service_binding import bind_auth
 
 
 @pytest.fixture
 def setup(auth):  # noqa: F811
     ids = build(auth)
-    return SimpleNamespace(auth=auth, ids=ids, incidents=auth.incidents)
+    return SimpleNamespace(auth=auth, ids=ids, incidents=IncidentService(auth.org))
 
 
 def create(setup, username: str = "b-team", **extra):
@@ -224,8 +225,7 @@ def api(auth, tmp_path: Path, monkeypatch):  # noqa: F811
     from open_bos_stream.main import app
 
     real = container.auth_service
-    for name in ("org", "_ready", "users_file", "secret_file", "revoked_file", "_secret_cache", "_incidents"):
-        monkeypatch.setattr(real, name, getattr(auth, name))
+    bind_auth(monkeypatch, auth)
     store = GuestLinkStore(tmp_path / "guest_links.json")
     monkeypatch.setattr(real, "guest_links", store)
     monkeypatch.setattr(incidents_api, "guest_link_store", store)
@@ -389,7 +389,9 @@ def test_weather_capture_keeps_earlier_values(api) -> None:
         "lead_organization_id": api.ids["b"],
         "keyword": "F Wald",
     }).json()["incident"]["id"]
-    service = incidents_api._service()
+    from open_bos_stream.core import container
+
+    service = container.incident_service
 
     for wind, time in ((3.5, "2026-11-26T14:35"), (9.0, "2026-11-26T16:10")):
         service.set_weather(incident_id, {
@@ -570,3 +572,26 @@ def test_migration_keeps_involved_wehren(tmp_path: Path) -> None:
     assert rows() == expected
     run(command.downgrade, "0008_multiple_roles")
     assert rows() == expected
+
+
+def test_audit_log_names_accounts_by_username(setup) -> None:
+    """Audit-Protokoll: immer der Benutzername, auch bei gesetztem Anzeigenamen.
+
+    Einsatztagebuch und Dokumente zeigen weiter den Anzeigenamen.
+    """
+
+    from open_bos_stream.checklists.service import ChecklistService
+
+    org = setup.auth.org
+    kreis = org.user_by_username("kreis")
+    org.update_user(kreis["id"], display_name="Kreisbrandmeister Muster")
+    admin = session(setup.auth, "kreis")
+    assert admin["display_name"] == "Kreisbrandmeister Muster"
+
+    ChecklistService(setup.incidents).create_template(admin, title="Vor dem Start")
+    incident = create(setup)
+    setup.incidents.delete(admin, incident["id"])
+
+    entries = {item["action"]: item for item in org.audit_entries()}
+    assert entries["Checklisten-Vorlage angelegt"]["actor"] == "kreis"
+    assert entries["Einsatz gelöscht"]["actor"] == "kreis"

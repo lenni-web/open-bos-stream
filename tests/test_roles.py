@@ -19,6 +19,7 @@ from open_bos_stream.auth.service import AuthService
 from open_bos_stream.db.database import Database, MIGRATIONS
 from open_bos_stream.org.service import OrgError
 from tests.test_organizations import PASSWORD, build
+from tests.service_binding import bind_auth
 
 
 @pytest.fixture
@@ -145,8 +146,7 @@ def http(tmp_path, monkeypatch):
     real.create_user("b-admin", PASSWORD, "admin", organization_id=ids["b"])
 
     auth = container.auth_service
-    for name in ("org", "_ready", "users_file", "secret_file", "revoked_file", "_secret_cache", "_incidents"):
-        monkeypatch.setattr(auth, name, getattr(real, name))
+    bind_auth(monkeypatch, real)
 
     def client(username: str) -> TestClient:
         browser = TestClient(app)

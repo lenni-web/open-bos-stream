@@ -10,18 +10,18 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from open_bos_stream.auth.identity import display_name
+from open_bos_stream.api.deps import current_account, incident_service
 from open_bos_stream.core.paths import TEMPLATES_DIR
 from open_bos_stream.auth.permissions import (
     MANAGE,
     OPERATE,
     VIEW,
     allowed_orgs,
-    is_guest,
     may,
 )
 from open_bos_stream.auth.roles import PUBLIC, VIEWER, need
 from open_bos_stream.core.container import (
-    auth_service,
     config,
     config_apply_service,
     server_event_log,
@@ -47,9 +47,9 @@ _broker: BrokerClient | None = None
 
 def drone_service() -> DroneService:
     global _instance
-    auth_service.ready()
-    if _instance is None or _instance.incidents is not auth_service.incidents:
-        _instance = DroneService(auth_service.incidents)
+    incidents = incident_service()
+    if _instance is None or _instance.incidents is not incidents:
+        _instance = DroneService(incidents)
         _instance.source_lookup = lambda source_id: next(
             (item for item in config.sources if item.id == source_id), None)
         _instance.rtmp_host = lambda: load_config().public_host
@@ -117,13 +117,6 @@ async def _call(function, *args, **kwargs):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-def _user(request: Request) -> dict:
-    user = request.state.user
-    if is_guest(user):
-        raise HTTPException(status_code=403, detail="Nur für angemeldete Konten.")
-    return user
-
-
 # ----------------------------------------------------------------------
 # Anmeldung der Fernsteuerung
 # ----------------------------------------------------------------------
@@ -140,7 +133,7 @@ async def pilot_page(request: Request):
 
 @router.get("/api/dji/pilot-config", dependencies=[need(("drones", OPERATE))])
 async def pilot_config(request: Request):
-    user = _user(request)
+    user = current_account(request)
     dji = load_config()
     if not dji.licensed:
         raise HTTPException(
@@ -160,7 +153,7 @@ async def pilot_config(request: Request):
             "license": dji.license,
             "platform_name": dji.platform_name,
             "workspace_id": dji.workspace(),
-            "workspace_name": user.get("display_name") or user["username"],
+            "workspace_name": display_name(user),
             "mqtt": {
                 "hosts": public_addresses(dji, request.url.hostname or ""),
                 "per_device": per_device,
@@ -179,7 +172,7 @@ class AccountRequest(BaseModel):
 async def pilot_account(payload: AccountRequest, request: Request):
     """Broker-Konto dieser Fernsteuerung; jede Anmeldung erneuert das Passwort."""
 
-    user = _user(request)
+    user = current_account(request)
     serial = payload.serial.strip()
     if not getattr(load_config(), "device_accounts", False) or not accounts.SERIAL.match(serial):
         raise HTTPException(status_code=422, detail="Für diese Fernsteuerung gibt es kein eigenes Konto.")
@@ -222,7 +215,7 @@ def _visible_sources(user: dict) -> list:
 async def own_sources(request: Request) -> dict:
     """Name, Typ und Wehr – bewusst ohne Adressen und Sende-Schlüssel."""
 
-    user = _user(request)
+    user = current_account(request)
     service = drone_service().incidents
     return {
         "sources": [
@@ -246,7 +239,7 @@ async def own_sources(request: Request) -> dict:
 async def history(request: Request) -> dict:
     """Einsätze je Drohne mit Datum und beteiligten Personen."""
 
-    user = _user(request)
+    user = current_account(request)
     sources = [source.id for source in _visible_sources(user)]
 
     def load() -> dict:
@@ -302,12 +295,12 @@ async def _devices(user: dict) -> dict:
 
 @router.get("/api/dji/devices", dependencies=[VIEWER])
 async def list_devices(request: Request) -> dict:
-    return await _devices(_user(request))
+    return await _devices(current_account(request))
 
 
 @router.patch("/api/dji/devices/{serial}", dependencies=[need(("drones", MANAGE))])
 async def update_device(serial: str, payload: DeviceUpdate, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     await _call(drone_service().update_device, user, serial, **payload.model_dump(exclude_unset=True))
     if payload.blocked:
         await _drop_account(serial)
@@ -317,7 +310,7 @@ async def update_device(serial: str, payload: DeviceUpdate, request: Request) ->
 
 @router.delete("/api/dji/devices/{serial}", dependencies=[need(("drones", MANAGE))])
 async def delete_device(serial: str, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     device = await run_in_threadpool(drone_service().device, serial)
     await _call(drone_service().delete_device, user, serial)
     await _drop_account(serial)
@@ -383,28 +376,28 @@ def _apply_live(user: dict, serial: str, changes: dict) -> None:
 
 @router.put("/api/dji/devices/{serial}/live", dependencies=[VIEWER])
 async def live_settings(serial: str, payload: LiveSettings, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     await _call(_apply_live, user, serial, payload.model_dump(exclude_unset=True))
     return await _devices(user)
 
 
 @router.post("/api/dji/devices/{serial}/live/start", dependencies=[VIEWER])
 async def start_live(serial: str, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     await _call(drone_service().start_live, user, serial)
     return await _devices(user)
 
 
 @router.post("/api/dji/devices/{serial}/live/stop", dependencies=[VIEWER])
 async def stop_live(serial: str, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     await _call(drone_service().stop_live, user, serial)
     return await _devices(user)
 
 
 @router.post("/api/dji/devices/{serial}/live/lens", dependencies=[VIEWER])
 async def change_lens(serial: str, payload: LensIn, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     await _call(drone_service().set_lens, user, serial, payload.lens)
     return await _devices(user)
 
@@ -414,7 +407,7 @@ async def live_drones(request: Request, after: int = 0) -> dict:
     """Aktuell sendende Drohnen für die Karte ohne gewählten Einsatz."""
 
     service = drone_service()
-    devices = await run_in_threadpool(service.devices, _user(request))
+    devices = await run_in_threadpool(service.devices, current_account(request))
     drones = [
         {"serial": item["serial"], "name": item["name"] or item["model"], "state": item["state"]}
         | service.flight(item["serial"], max(0, after))
@@ -471,19 +464,19 @@ def _incident_drones(user: dict, incident_id: int) -> dict:
 
 @router.get("/api/incidents/{incident_id}/drones", dependencies=[VIEWER])
 async def incident_drone_list(incident_id: int, request: Request) -> dict:
-    return await _call(_incident_drones, _user(request), incident_id)
+    return await _call(_incident_drones, current_account(request), incident_id)
 
 
 @router.post("/api/incidents/{incident_id}/drones/{serial}", dependencies=[VIEWER])
 async def assign_drone(incident_id: int, serial: str, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     await _call(drone_service().assign, user, incident_id, serial)
     return await _call(_incident_drones, user, incident_id)
 
 
 @router.delete("/api/incidents/{incident_id}/drones/{serial}", dependencies=[VIEWER])
 async def release_drone(incident_id: int, serial: str, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     await _call(drone_service().release, user, incident_id, serial)
     return await _call(_incident_drones, user, incident_id)
 
@@ -518,7 +511,7 @@ def incident_streams(incident: dict, user: dict | None = None) -> list[dict]:
 @router.get("/api/incidents/{incident_id}/positions", dependencies=[VIEWER])
 async def incident_positions(incident_id: int, request: Request, after: int = 0) -> dict:
     service = drone_service()
-    user = _user(request)
+    user = current_account(request)
     incident = await _call(service.incidents.require, user, incident_id)
     return await run_in_threadpool(
         lambda: service.positions(incident, after=max(0, after))
@@ -528,7 +521,7 @@ async def incident_positions(incident_id: int, request: Request, after: int = 0)
 @router.put("/api/incidents/{incident_id}/location", dependencies=[VIEWER])
 async def share_location(incident_id: int, payload: LocationIn, request: Request) -> dict:
     await _call(
-        drone_service().share_location, _user(request), incident_id,
+        drone_service().share_location, current_account(request), incident_id,
         payload.latitude, payload.longitude, payload.accuracy, payload.age,
     )
     return {"success": True}
@@ -536,13 +529,13 @@ async def share_location(incident_id: int, payload: LocationIn, request: Request
 
 @router.delete("/api/incidents/{incident_id}/location", dependencies=[VIEWER])
 async def stop_location(incident_id: int, request: Request) -> dict:
-    drone_service().stop_sharing(_user(request), incident_id)
+    drone_service().stop_sharing(current_account(request), incident_id)
     return {"success": True}
 
 
 async def _export(incident_id: int, request: Request, kind: str) -> StreamingResponse:
     service = drone_service()
-    incident = await _call(service.incidents.require, _user(request), incident_id)
+    incident = await _call(service.incidents.require, current_account(request), incident_id)
     rows, media_type = (
         (service.export_csv, "text/csv; charset=utf-8") if kind == "csv"
         else (service.export_jsonl, "application/x-ndjson")

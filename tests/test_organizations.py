@@ -18,6 +18,7 @@ from open_bos_stream.auth.service import AuthError, AuthService
 from open_bos_stream.core.models import SourceConfig
 from open_bos_stream.db.database import Database
 from open_bos_stream.org.service import OrgError, OrgService
+from tests.service_binding import bind_auth
 
 
 PASSWORD = "sicheres-passwort"
@@ -107,6 +108,7 @@ def test_legacy_users_are_imported_and_file_kept(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     auth = AuthService(str(users_file), str(tmp_path / "auth.secret"), database=Database(None))
+    auth.ready()  # übernimmt die alte Datei beim Start
 
     leitung = auth.authenticate("leitung", PASSWORD)
     verwalter = auth.authenticate("verwalter", PASSWORD)
@@ -262,8 +264,7 @@ def api(auth: AuthService, tmp_path: Path, monkeypatch):
     from open_bos_stream.main import app
 
     real = container.auth_service
-    for name in ("org", "_ready", "users_file", "secret_file", "revoked_file", "_secret_cache"):
-        monkeypatch.setattr(real, name, getattr(auth, name))
+    bind_auth(monkeypatch, auth)
     monkeypatch.setattr(organizations_api, "server_event_log", ServerEventLog(None))
     ids = build(real)
     client = TestClient(app)

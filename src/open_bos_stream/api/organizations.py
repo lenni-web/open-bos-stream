@@ -18,6 +18,8 @@ from datetime import date
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from open_bos_stream.auth.identity import audit_name
+from open_bos_stream.api.deps import current_user, org_service
 from open_bos_stream.auth.middleware import secure_cookies
 from open_bos_stream.auth.password_links import INVITE, RESET
 from open_bos_stream.auth.permissions import (
@@ -126,26 +128,18 @@ class QualificationCreate(BaseModel):
 # Hilfen
 # ---------------------------------------------------------
 
-def _org():
-    return auth_service.ready()
-
-
-def _user(request: Request) -> dict:
-    return request.state.user
-
-
 def _actor(request: Request) -> str:
-    return _user(request).get("username", "")
+    return audit_name(current_user(request))
 
 
 def _is_platform_admin(request: Request) -> bool:
-    return is_superadmin(_user(request))
+    return is_superadmin(current_user(request))
 
 
 def _require_manage(request: Request, module: str, organization_id: int | None) -> None:
     if _is_platform_admin(request):
         return
-    if organization_id is None or not may(_user(request), module, MANAGE, organization_id):
+    if organization_id is None or not may(current_user(request), module, MANAGE, organization_id):
         raise HTTPException(
             status_code=403,
             detail=f"Dafür fehlt das Recht „{MODULES[module]['label']} verwalten“ "
@@ -156,10 +150,10 @@ def _require_manage(request: Request, module: str, organization_id: int | None) 
 def _missing_rights(request: Request, role_key: str, organization_id: int) -> list[str]:
     """Rechte der Rolle an dieser Stelle, die dem Handelnden selbst fehlen."""
 
-    user = _user(request)
+    user = current_user(request)
     if _is_platform_admin(request):
         return []
-    org = _org()
+    org = org_service()
     role = org.role(role_key)
     if role is None:
         return []
@@ -181,7 +175,7 @@ def _require_grantable(request: Request, role_keys, organization_id: int) -> Non
     for key in role_keys:
         missing = _missing_rights(request, key, organization_id)
         if missing:
-            name = _org().role_names().get(key, key)
+            name = org_service().role_names().get(key, key)
             raise HTTPException(
                 status_code=403,
                 detail=f"Die Rolle {name} enthält Rechte, die Ihnen hier fehlen: "
@@ -194,8 +188,8 @@ def _manage_refusal(request: Request, target: dict) -> str:
 
     if _is_platform_admin(request):
         return ""
-    own = _org().memberships(target["id"])
-    scope = allowed_orgs(_user(request), "users", MANAGE) or set()
+    own = org_service().memberships(target["id"])
+    scope = allowed_orgs(current_user(request), "users", MANAGE) or set()
     if target["platform_admin"] or not own or any(
         item["organization_id"] not in scope for item in own
     ):
@@ -209,7 +203,7 @@ def _manage_refusal(request: Request, target: dict) -> str:
 
 
 def _require_account(request: Request, user_id: int) -> dict:
-    target = _org().user_by_id(user_id)
+    target = org_service().user_by_id(user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Konto nicht gefunden.")
     refusal = _manage_refusal(request, target)
@@ -223,7 +217,7 @@ def _org_error(exc: Exception) -> HTTPException:
 
 
 def _public_user(request: Request, user: dict) -> dict:
-    org = _org()
+    org = org_service()
     refusal = _manage_refusal(request, user)
     return {
         "id": user["id"],
@@ -242,7 +236,7 @@ def _public_user(request: Request, user: dict) -> dict:
             {
                 "organization_id": item["organization_id"],
                 "role": item["role"],
-                "editable": may(_user(request), "users", MANAGE, item["organization_id"])
+                "editable": may(current_user(request), "users", MANAGE, item["organization_id"])
                 and not _missing_rights(request, item["role"], item["organization_id"]),
             }
             for item in org.memberships(user["id"])
@@ -257,7 +251,7 @@ def _public_user(request: Request, user: dict) -> dict:
 
 @router.get("/meta", dependencies=[VIEWER])
 def meta() -> dict:
-    roles = _org().roles()
+    roles = org_service().roles()
     return {
         "organization_kinds": ORGANIZATION_KINDS,
         "parent_kinds": ORGANIZATION_PARENT_KINDS,
@@ -275,7 +269,7 @@ def meta() -> dict:
 # ---------------------------------------------------------
 
 def _role_data() -> dict:
-    org = _org()
+    org = org_service()
     usage = org.role_usage()
     return {
         "roles": [role | {"accounts": usage.get(role["key"], 0)} for role in org.roles()],
@@ -303,7 +297,7 @@ def list_roles() -> dict:
 @router.post("/roles", dependencies=[SUPERADMIN])
 def create_role(payload: RoleCreate, request: Request) -> dict:
     try:
-        created = _org().create_role(
+        created = org_service().create_role(
             name=payload.name,
             organization_kind=payload.organization_kind,
             permissions=payload.permissions,
@@ -318,7 +312,7 @@ def create_role(payload: RoleCreate, request: Request) -> dict:
 @router.patch("/roles/{role_key}", dependencies=[SUPERADMIN])
 def update_role(role_key: str, payload: RoleUpdate, request: Request) -> dict:
     try:
-        updated = _org().update_role(
+        updated = org_service().update_role(
             role_key, actor=_actor(request), **payload.model_dump(exclude_unset=True)
         )
     except OrgError as exc:
@@ -329,9 +323,9 @@ def update_role(role_key: str, payload: RoleUpdate, request: Request) -> dict:
 
 @router.delete("/roles/{role_key}", dependencies=[SUPERADMIN])
 def delete_role(role_key: str, request: Request) -> dict:
-    name = _org().role_names().get(role_key, role_key)
+    name = org_service().role_names().get(role_key, role_key)
     try:
-        _org().delete_role(role_key, actor=_actor(request))
+        org_service().delete_role(role_key, actor=_actor(request))
     except OrgError as exc:
         raise _org_error(exc) from exc
     server_event_log.record("info", f"🔑 Rolle gelöscht: {name}", actor=_actor(request))
@@ -340,8 +334,8 @@ def delete_role(role_key: str, request: Request) -> dict:
 
 @router.get("/organizations", dependencies=[VIEWER])
 def list_organizations(request: Request) -> dict:
-    org = _org()
-    user = _user(request)
+    org = org_service()
+    user = current_user(request)
     platform = _is_platform_admin(request)
     # Konten zählen, nicht Rollen.
     members: dict[int, set[int]] = {}
@@ -397,7 +391,7 @@ def create_organization(payload: OrganizationCreate, request: Request) -> dict:
     else:
         _require_manage(request, "organization", payload.parent_id)
     try:
-        created = _org().create_organization(
+        created = org_service().create_organization(
             name=payload.name,
             short_name=payload.short_name,
             kind=payload.kind,
@@ -424,7 +418,7 @@ def update_organization(
     payload: OrganizationUpdate,
     request: Request,
 ) -> dict:
-    org = _org()
+    org = org_service()
     current = org.organization(organization_id)
     if current is None:
         raise HTTPException(status_code=404, detail="Organisation nicht gefunden.")
@@ -451,7 +445,7 @@ def update_organization(
 
 @router.delete("/organizations/{organization_id}", dependencies=[need(("organization", MANAGE))])
 def delete_organization(organization_id: int, request: Request) -> dict:
-    org = _org()
+    org = org_service()
     current = org.organization(organization_id)
     if current is None:
         raise HTTPException(status_code=404, detail="Organisation nicht gefunden.")
@@ -480,9 +474,9 @@ def delete_organization(organization_id: int, request: Request) -> dict:
 
 @router.get("/users", dependencies=[need(("users", MANAGE))])
 def list_users(request: Request) -> dict:
-    org = _org()
+    org = org_service()
     platform = _is_platform_admin(request)
-    scope = allowed_orgs(_user(request), "users", MANAGE) or set()
+    scope = allowed_orgs(current_user(request), "users", MANAGE) or set()
     visible = []
     for user in org.users():
         own = {item["organization_id"] for item in org.memberships(user["id"])}
@@ -494,7 +488,7 @@ def list_users(request: Request) -> dict:
 @router.post("/users", dependencies=[need(("users", MANAGE))])
 def create_user(payload: UserCreate, request: Request) -> dict:
     _require_manage(request, "users", payload.organization_id)
-    if _org().role(payload.role) is None:
+    if org_service().role(payload.role) is None:
         raise HTTPException(status_code=422, detail="Unbekannte Rolle.")
     _require_grantable(request, [payload.role], payload.organization_id)
     password = payload.password
@@ -539,7 +533,7 @@ def create_user(payload: UserCreate, request: Request) -> dict:
         "success": True,
         "invited": payload.invite and not mail_error,
         "mail_error": mail_error,
-        "user": _public_user(request, _org().user_by_id(created["user_id"])),
+        "user": _public_user(request, org_service().user_by_id(created["user_id"])),
     }
 
 
@@ -552,7 +546,7 @@ def send_password_link(user_id: int, request: Request) -> dict:
         account_mail_service.send_link(user_id, RESET if target["last_login_at"] else INVITE)
     except MailDeliveryError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    _org().audit(_actor(request), "Passwort-Link gesendet", target["username"])
+    org_service().audit(_actor(request), "Passwort-Link gesendet", target["username"])
     return {"success": True}
 
 
@@ -565,29 +559,29 @@ def update_user(user_id: int, payload: UserUpdate, request: Request) -> dict:
             status_code=403,
             detail="Die Superadmin-Rolle vergibt nur ein Superadmin.",
         )
-    if changes.get("active") is False and target["id"] == _user(request).get("user_id"):
+    if changes.get("active") is False and target["id"] == current_user(request).get("user_id"):
         raise HTTPException(status_code=409, detail="Das eigene Konto lässt sich nicht sperren.")
     password = changes.pop("password", None)
     try:
         if changes.get("email") is not None:
-            _org().ensure_email_free(changes["email"], user_id)
+            org_service().ensure_email_free(changes["email"], user_id)
         if password:
             auth_service.set_password(user_id, password, actor=_actor(request))
         if changes:
-            _org().update_user(user_id, actor=_actor(request), **changes)
+            org_service().update_user(user_id, actor=_actor(request), **changes)
     except (AuthError, OrgError) as exc:
         raise _org_error(exc) from exc
     _mail_account_changes(target, password_changed=bool(password))
-    return {"success": True, "user": _public_user(request, _org().user_by_id(user_id))}
+    return {"success": True, "user": _public_user(request, org_service().user_by_id(user_id))}
 
 
 @router.delete("/users/{user_id}", dependencies=[need(("users", MANAGE))])
 def delete_user(user_id: int, request: Request) -> dict:
     target = _require_account(request, user_id)
-    if target["id"] == _user(request).get("user_id"):
+    if target["id"] == current_user(request).get("user_id"):
         raise HTTPException(status_code=409, detail="Das eigene Konto kann nicht gelöscht werden.")
     try:
-        _org().delete_user(user_id, actor=_actor(request))
+        org_service().delete_user(user_id, actor=_actor(request))
     except OrgError as exc:
         raise _org_error(exc) from exc
     server_event_log.record("info", f"👤 Konto gelöscht: {target['username']}", actor=_actor(request))
@@ -602,7 +596,7 @@ def set_membership(
     request: Request,
 ) -> dict:
     _require_manage(request, "users", organization_id)
-    org = _org()
+    org = org_service()
     target = org.user_by_id(user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Konto nicht gefunden.")
@@ -625,7 +619,7 @@ def set_membership(
 @router.delete("/users/{user_id}/memberships/{organization_id}", dependencies=[need(("users", MANAGE))])
 def remove_membership(user_id: int, organization_id: int, request: Request) -> dict:
     _require_manage(request, "users", organization_id)
-    org = _org()
+    org = org_service()
     target = org.user_by_id(user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Konto nicht gefunden.")
@@ -642,7 +636,7 @@ def remove_membership(user_id: int, organization_id: int, request: Request) -> d
 def _mail_account_changes(before: dict, *, password_changed: bool) -> None:
     """Betroffene über Passwort- und Adressänderungen informieren."""
 
-    after = _org().user_by_id(before["id"])
+    after = org_service().user_by_id(before["id"])
     previous = before["email"].strip()
     if previous and previous.casefold() != after["email"].strip().casefold():
         account_mail_service.email_changed(before["id"], previous)
@@ -655,7 +649,7 @@ def _mail_account_changes(before: dict, *, password_changed: bool) -> None:
 # ---------------------------------------------------------
 
 def _require_qualification_access(request: Request, user_id: int) -> None:
-    if user_id == _user(request).get("user_id"):
+    if user_id == current_user(request).get("user_id"):
         return
     _require_account(request, user_id)
 
@@ -668,7 +662,7 @@ def add_qualification(
 ) -> dict:
     _require_qualification_access(request, user_id)
     try:
-        item = _org().add_qualification(
+        item = org_service().add_qualification(
             user_id,
             kind=payload.kind,
             reference=payload.reference,
@@ -683,7 +677,7 @@ def add_qualification(
 
 @router.delete("/qualifications/{qualification_id}", dependencies=[VIEWER])
 def delete_qualification(qualification_id: int, request: Request) -> dict:
-    org = _org()
+    org = org_service()
     item = org.qualification(qualification_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Nachweis nicht gefunden.")
@@ -780,8 +774,8 @@ def _verify_current_password(request: Request, stored: dict, password: str | Non
 
 @router.get("/me", dependencies=[VIEWER])
 def me(request: Request) -> dict:
-    org = _org()
-    stored = org.user_by_id(_user(request).get("user_id") or 0)
+    org = org_service()
+    stored = org.user_by_id(current_user(request).get("user_id") or 0)
     if stored is None:
         raise HTTPException(status_code=404, detail="Kein persönliches Konto.")
     return {"user": _own_account(org, stored)}
@@ -789,8 +783,8 @@ def me(request: Request) -> dict:
 
 @router.patch("/me", dependencies=[VIEWER])
 def update_me(payload: OwnAccountUpdate, request: Request, response: Response) -> dict:
-    org = _org()
-    stored = org.user_by_id(_user(request).get("user_id") or 0)
+    org = org_service()
+    stored = org.user_by_id(current_user(request).get("user_id") or 0)
     if stored is None:
         raise HTTPException(status_code=404, detail="Kein persönliches Konto.")
     changes = {}
@@ -846,10 +840,10 @@ def update_me(payload: OwnAccountUpdate, request: Request, response: Response) -
 
 @router.get("/audit", dependencies=[need(("organization", MANAGE), ("users", MANAGE))])
 def audit(request: Request) -> dict:
-    user = _user(request)
+    user = current_user(request)
     scope = None
     if not has_server(user):
         scope = (allowed_orgs(user, "organization", MANAGE) or set()) | (
             allowed_orgs(user, "users", MANAGE) or set()
         )
-    return {"entries": _org().audit_entries(scope)}
+    return {"entries": org_service().audit_entries(scope)}

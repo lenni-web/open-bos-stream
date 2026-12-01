@@ -17,6 +17,7 @@ def test_production_uses_owasp_iterations() -> None:
 
 def test_old_hash_is_upgraded_on_login(tmp_path, monkeypatch) -> None:
     auth = AuthService(str(tmp_path / "users.yaml"), str(tmp_path / "auth.secret"), database=Database(None))
+    auth.ready()
     monkeypatch.setattr(AuthService, "PASSWORD_ITERATIONS", 1_000)
     auth.create_user("alt", PASSWORD, "superadmin", initial=True)
     assert auth.ready().user_by_username("alt")["password_hash"].startswith("pbkdf2_sha256$1000$")
@@ -31,6 +32,7 @@ def test_old_hash_is_upgraded_on_login(tmp_path, monkeypatch) -> None:
 
 def test_unknown_user_costs_a_password_check(tmp_path, monkeypatch) -> None:
     auth = AuthService(str(tmp_path / "users.yaml"), str(tmp_path / "auth.secret"), database=Database(None))
+    auth.ready()
     auth.create_user("vorhanden", PASSWORD, "superadmin", initial=True)
     checks = []
     original = AuthService._verify_password.__func__

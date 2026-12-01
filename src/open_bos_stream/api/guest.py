@@ -11,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from open_bos_stream.api.deps import incident_service
 from open_bos_stream.core.paths import TEMPLATES_DIR
 from open_bos_stream.auth.guest_access import (
     can_use_source,
@@ -204,7 +205,7 @@ async def open_guest_link(token: str, request: Request):
     link = await run_in_threadpool(guest_link_store.find_by_token, token)
     incident = None
     if link is not None and link.incident_id is not None:
-        incident = await run_in_threadpool(auth_service.incidents.get, link.incident_id)
+        incident = await run_in_threadpool(incident_service().get, link.incident_id)
         if incident is None or incident["status"] != "running":
             link = None
     if link is None:
@@ -231,7 +232,7 @@ async def open_guest_link(token: str, request: Request):
     )
     if incident is not None:
         await run_in_threadpool(
-            auth_service.incidents.record,
+            incident_service().record,
             incident["id"],
             f"Gastlink „{link.label}“ geöffnet",
             kind="guest",
@@ -292,7 +293,7 @@ async def guest_status(request: Request) -> dict:
         "incident": None,
     }
     if user.get("incident_id"):
-        incident = await run_in_threadpool(auth_service.incidents.get, user["incident_id"])
+        incident = await run_in_threadpool(incident_service().get, user["incident_id"])
         if incident:
             # Nur, was die externe Stelle zur Einordnung braucht.
             result["incident"] = {
@@ -311,7 +312,7 @@ async def guest_incident_map(request: Request, since: int | None = None) -> dict
     user = request.state.user
     if not is_guest(user) or not user.get("incident_id"):
         raise HTTPException(404, "Kein Einsatz zu diesem Gastzugang.")
-    incident = await run_in_threadpool(auth_service.incidents.get, user["incident_id"])
+    incident = await run_in_threadpool(incident_service().get, user["incident_id"])
     if incident is None:
         raise HTTPException(404, "Einsatz nicht gefunden.")
     state = await run_in_threadpool(map_state, incident, since)
@@ -328,7 +329,7 @@ async def guest_incident_positions(request: Request, after: int = 0) -> dict:
     user = request.state.user
     if not is_guest(user) or not user.get("incident_id"):
         raise HTTPException(404, "Kein Einsatz zu diesem Gastzugang.")
-    incident = await run_in_threadpool(auth_service.incidents.get, user["incident_id"])
+    incident = await run_in_threadpool(incident_service().get, user["incident_id"])
     if incident is None:
         raise HTTPException(404, "Einsatz nicht gefunden.")
     state = await run_in_threadpool(lambda: drone_service().positions(incident, after=max(0, after)))

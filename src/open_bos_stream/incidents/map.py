@@ -13,6 +13,7 @@ import string
 
 from sqlalchemy import delete, insert, select, update
 
+from open_bos_stream.auth.identity import display_name
 from open_bos_stream.db.schema import MAP_ITEM_STATUS, incident_map_items, incidents
 from open_bos_stream.incidents.service import (
     IncidentError,
@@ -170,7 +171,7 @@ class IncidentMap:
         if status not in MAP_ITEM_STATUS:
             raise IncidentError("Unbekannter Status.")
         polygon = clean_polygon(geometry)
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         now = iso(local_now())
         with self.incidents._lock, self._engine.begin() as connection:
             if name.casefold() in self._names(connection, incident_id):
@@ -235,7 +236,7 @@ class IncidentMap:
                         [left, top - height], [left, top],
                     ]],
                 }))
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         now = iso(local_now())
         with self.incidents._lock, self._engine.begin() as connection:
             existing = self._names(connection, incident_id)
@@ -292,7 +293,7 @@ class IncidentMap:
                 notes.append(f"Notiz: „{note}“" if note else f"Notiz entfernt (vorher „{current['note']}“)")
         if not values:
             return current
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         values.update(updated_by=actor, updated_at=iso(local_now()))
         with self.incidents._lock, self._engine.begin() as connection:
             connection.execute(
@@ -331,7 +332,7 @@ class IncidentMap:
             values["geometry"] = json.dumps(clean_polygon(changes["geometry"]))
         if not values:
             return current
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         values.update(updated_by=actor, updated_at=iso(local_now()))
         with self.incidents._lock, self._engine.begin() as connection:
             if "name" in values and values["name"].casefold() != current["name"].casefold():
@@ -358,7 +359,7 @@ class IncidentMap:
         current = next((item for item in self.items(incident_id) if item["id"] == item_id), None)
         if current is None:
             raise LookupError("Quadrant nicht gefunden.")
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         with self.incidents._lock, self._engine.begin() as connection:
             connection.execute(delete(incident_map_items).where(incident_map_items.c.id == item_id))
             self.bump(connection, incident_id)

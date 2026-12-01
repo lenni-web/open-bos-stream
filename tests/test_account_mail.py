@@ -20,6 +20,7 @@ from open_bos_stream.notifications.account_mail import AccountMailService
 from open_bos_stream.notifications.mailer import MailDeliveryError, build_message
 from tests.test_organizations import PASSWORD
 from tests.test_permissions import _auth
+from tests.service_binding import bind_auth
 
 NEW_PASSWORD = "ganz-neues-passwort"
 ADDRESS = "mara@example.org"
@@ -50,8 +51,7 @@ def world(tmp_path: Path, monkeypatch):
     real = container.auth_service
     auth = _auth(tmp_path)
     auth.ready()
-    for name in ("org", "_ready", "users_file", "secret_file", "revoked_file", "_secret_cache", "_incidents"):
-        monkeypatch.setattr(real, name, getattr(auth, name))
+    bind_auth(monkeypatch, auth)
     monkeypatch.setattr(real, "_revoked_cache", None, raising=False)
 
     mails = Mails()

@@ -4,6 +4,8 @@ import time
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from open_bos_stream.auth.identity import audit_name
+from open_bos_stream.api.deps import org_service
 from open_bos_stream.auth import simulation
 from open_bos_stream.auth.middleware import secure_cookies
 from open_bos_stream.auth.rate_limit import SHARED_PROXY_ADDRESSES
@@ -231,7 +233,7 @@ class SimulationRequest(BaseModel):
 def simulation_targets():
     """Was sich simulieren lässt."""
 
-    org = auth_service.ready()
+    org = org_service()
     return {
         "users": [
             {"id": item["id"], "username": item["username"],
@@ -262,8 +264,8 @@ def start_simulation(payload: SimulationRequest, request: Request, response: Res
         user = simulation.target_user(auth_service, target)
     except simulation.SimulationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    auth_service.ready().audit(
-        admin["username"], "simulation.start", user["simulation"]["label"],
+    org_service().audit(
+        audit_name(admin), "simulation.start", user["simulation"]["label"],
         payload.organization_id,
     )
     response.set_cookie(
@@ -284,8 +286,8 @@ def stop_simulation(request: Request, response: Response):
 
     admin = getattr(request.state, "real_user", None)
     if admin:
-        auth_service.ready().audit(
-            admin["username"], "simulation.stop",
+        org_service().audit(
+            audit_name(admin), "simulation.stop",
             request.state.user["simulation"]["label"],
         )
     response.delete_cookie(simulation.COOKIE_NAME, path="/")

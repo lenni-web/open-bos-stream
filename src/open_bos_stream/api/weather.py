@@ -1,9 +1,9 @@
 from fastapi import APIRouter, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
+from open_bos_stream.api.deps import incident_service, org_service
 from open_bos_stream.auth.roles import GUEST, SERVER_ADMIN
 from open_bos_stream.core.container import (
-    auth_service,
     config as runtime_config,
     config_apply_service,
     server_event_log,
@@ -63,11 +63,10 @@ def default_location(settings: WeatherConfig) -> dict:
 
 
 def _places(user: dict | None, settings: WeatherConfig) -> tuple[list[dict], str]:
-    auth_service.ready()
     return weather_places(
         user,
-        auth_service.org,
-        auth_service.incidents,
+        org_service(),
+        incident_service(),
         default_location(settings),
     )
 

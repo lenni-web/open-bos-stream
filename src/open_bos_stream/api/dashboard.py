@@ -5,9 +5,9 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 
+from open_bos_stream.api.deps import org_service
 from open_bos_stream.system.load import message as load_message
 from open_bos_stream.core.container import (
-    auth_service,
     config as runtime_config,
     dashboard_service,
     fullscreen_relay_manager,
@@ -77,7 +77,7 @@ def with_organization_names(data: dict) -> dict:
     try:
         names = {
             item["id"]: item["short_name"] or item["name"]
-            for item in auth_service.ready().organizations()
+            for item in org_service().organizations()
         }
     except Exception:  # Anzeige ist optional, der Status nicht.
         return data

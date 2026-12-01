@@ -16,6 +16,7 @@ from pathlib import Path
 
 from sqlalchemy import delete, insert, select
 
+from open_bos_stream.auth.identity import audit_name, display_name
 from open_bos_stream.checklists.service import (
     ChecklistAccessError,
     ChecklistError,
@@ -118,7 +119,7 @@ class DocumentStore:
         except BaseException:
             Path(temporary).unlink(missing_ok=True)
             raise
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         try:
             with self._engine.begin() as connection:
                 document_id = connection.execute(insert(documents).values(
@@ -135,7 +136,7 @@ class DocumentStore:
         except BaseException:
             (self.directory / stored).unlink(missing_ok=True)
             raise
-        self.checklists.org.audit(actor, "Dokument bereitgestellt", title, organization_id)
+        self.checklists.org.audit(audit_name(user), "Dokument bereitgestellt", title, organization_id)
         return self.get(document_id)
 
     def delete(self, user: dict, document_id: int) -> None:
@@ -148,6 +149,6 @@ class DocumentStore:
             connection.execute(delete(documents).where(documents.c.id == document_id))
         self.path(document).unlink(missing_ok=True)
         self.checklists.org.audit(
-            user.get("display_name") or user["username"], "Dokument gelöscht",
+            audit_name(user), "Dokument gelöscht",
             document["title"], document["organization_id"],
         )

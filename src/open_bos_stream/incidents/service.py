@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import delete, insert, select, update
 
+from open_bos_stream.auth.identity import audit_name, display_name
 from open_bos_stream.auth.permissions import (
     MANAGE,
     OPERATE,
@@ -380,7 +381,7 @@ class IncidentService:
         now = iso(local_now())
         values = self._clean_fields(fields)
         values.update(self._clean_position(latitude, longitude))
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         # Namen vor der Transaktion lesen: Eine zweite Verbindung innerhalb
         # der Transaktion würde bei SQLite blockieren bzw. zurückrollen.
         lead_name = self._org_name(lead_organization_id)
@@ -433,7 +434,7 @@ class IncidentService:
 
     def update(self, user: dict, incident_id: int, **changes) -> dict:
         incident = self.require(user, incident_id, edit=True)
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         values = self._clean_fields(changes)
         if "latitude" in changes or "longitude" in changes:
             if changes.get("latitude") is None and changes.get("longitude") is None:
@@ -499,7 +500,7 @@ class IncidentService:
         if status == "closed" or incident["status"] == "closed":
             if not self.can_administer(user, incident):
                 raise IncidentAccessError("Abschließen und wieder öffnen dürfen Admins der führenden Wehr.")
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         values = {"status": status, "updated_at": iso(local_now())}
         if status == "ended" and not incident["ended_at"]:
             values["ended_at"] = iso(parse_time(ended_at) if ended_at else local_now())
@@ -543,7 +544,7 @@ class IncidentService:
         with self._lock, self._engine.begin() as connection:
             connection.execute(delete(incidents).where(incidents.c.id == incident_id))
         self.org.audit(
-            user.get("display_name") or user["username"],
+            audit_name(user),
             "Einsatz gelöscht",
             f"{incident['code']} {incident['keyword']}".strip(),
             incident["lead_organization_id"],
@@ -613,7 +614,7 @@ class IncidentService:
             raise IncidentError("Wehr nicht gefunden.")
         if organization_id == incident["lead_organization_id"]:
             raise IncidentError("Diese Wehr führt den Einsatz bereits.")
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         name = self._org_name(organization_id)
         with self._lock, self._engine.begin() as connection:
             if self._add_org(connection, incident_id, organization_id, actor):
@@ -628,7 +629,7 @@ class IncidentService:
             raise IncidentAccessError(
                 "Beteiligte Wehren entfernt nur die führende Wehr."
             )
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         name = self._org_name(organization_id)
         with self._lock, self._engine.begin() as connection:
             if self._end_org(connection, incident_id, organization_id, actor):
@@ -710,7 +711,7 @@ class IncidentService:
             raise IncidentError("Bitte ein Konto wählen oder einen Namen eintragen.")
         if organization_id is not None and self.org.organization(organization_id) is None:
             raise IncidentError("Wehr nicht gefunden.")
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         start = parse_time(from_at) if from_at else local_now()
         values = {
             "incident_id": incident_id,
@@ -745,7 +746,7 @@ class IncidentService:
             values["note"] = str(changes["note"] or "").strip()[:200]
         if not values:
             return current
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         with self._lock, self._engine.begin() as connection:
             connection.execute(
                 update(incident_participants)
@@ -764,7 +765,7 @@ class IncidentService:
         current = next((item for item in self.participants(incident_id) if item["id"] == participant_id), None)
         if current is None:
             raise LookupError("Person nicht gefunden.")
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         with self._lock, self._engine.begin() as connection:
             connection.execute(delete(incident_participants).where(incident_participants.c.id == participant_id))
             self._log(connection, incident_id, actor, "person", f"{current['name']} ({current['role_label']}) entfernt")
@@ -792,7 +793,7 @@ class IncidentService:
             raise IncidentError("Drohnen lassen sich nur laufenden Einsätzen zuordnen.")
         if source.id in self.active_source_ids(incident_id):
             raise IncidentError("Diese Drohne ist dem Einsatz bereits zugeordnet.")
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         with self._lock, self._engine.begin() as connection:
             connection.execute(
                 insert(incident_sources).values(
@@ -816,7 +817,7 @@ class IncidentService:
             raise IncidentAccessError(
                 "Drohnen anderer Wehren nimmt nur die führende Wehr aus dem Einsatz."
             )
-        actor = user.get("display_name") or user["username"]
+        actor = display_name(user)
         with self._lock, self._engine.begin() as connection:
             row = connection.execute(
                 select(incident_sources).where(
@@ -857,7 +858,7 @@ class IncidentService:
         if len(text) > 2000:
             raise IncidentError("Die Notiz ist zu lang (max. 2000 Zeichen).")
         with self._lock, self._engine.begin() as connection:
-            self._log(connection, incident_id, user.get("display_name") or user["username"], kind, text)
+            self._log(connection, incident_id, display_name(user), kind, text)
             self._touch(connection, incident_id)
 
     def record(self, incident_id: int, text: str, *, actor: str = "System", kind: str = "system") -> None:

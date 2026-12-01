@@ -110,7 +110,7 @@ class AccountMailService:
 
         if not self.available:
             raise MailDeliveryError("Konto-E-Mails sind nicht eingerichtet.")
-        account = self._auth.ready().user_by_id(user_id)
+        account = self._auth.org.user_by_id(user_id)
         if account is None or not account["active"]:
             raise MailDeliveryError("Das Konto ist gesperrt oder nicht vorhanden.")
         address = account["email"].strip()
@@ -185,7 +185,7 @@ class AccountMailService:
         self.send_link(account["id"], RESET)
 
     def _notify(self, user_id: int, subject: str, text: str, *, address: str = "") -> None:
-        account = self._auth.ready().user_by_id(user_id)
+        account = self._auth.org.user_by_id(user_id)
         if account is None:
             return
         address = (address or account["email"]).strip()

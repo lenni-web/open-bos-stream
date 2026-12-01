@@ -27,6 +27,8 @@ from types import SimpleNamespace
 
 import fastapi.routing
 import pytest
+
+from open_bos_stream.incidents.service import IncidentService
 from fastapi.responses import Response
 from fastapi.testclient import TestClient
 from sqlalchemy import insert, update
@@ -43,6 +45,7 @@ from open_bos_stream.dji.service import DroneService
 from open_bos_stream.incidents.map import IncidentMap
 from open_bos_stream.main import app
 from tests.test_organizations import PASSWORD, build, source
+from tests.service_binding import bind_auth
 
 
 # ----------------------------------------------------------------------
@@ -150,7 +153,7 @@ def template(tmp_path_factory) -> Path:
     ids["nachweis"] = org.add_qualification(ids["opfer"], kind="a1a3", actor="x")["id"]
 
     sources = {item.id: item for item in _sources(ids)}
-    incidents = auth.incidents
+    incidents = IncidentService(auth.org)
     team = auth.authenticate("b-team", PASSWORD)
     lead = auth.authenticate("b-admin", PASSWORD)
 
@@ -339,8 +342,7 @@ def world(template: Path, tmp_path: Path, monkeypatch):
         shutil.copytree(template, directory)
         auth = _auth(directory)
         auth.ready()
-        for name in ("org", "_ready", "users_file", "secret_file", "revoked_file", "_secret_cache", "_incidents"):
-            monkeypatch.setattr(real, name, getattr(auth, name))
+        bind_auth(monkeypatch, auth)
         monkeypatch.setattr(real, "_revoked_cache", None, raising=False)
         links = GuestLinkStore(directory / "guest_links.json")
         monkeypatch.setattr(real, "guest_links", links)

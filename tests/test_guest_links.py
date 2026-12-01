@@ -113,6 +113,7 @@ def auth_in(tmp_path: Path) -> tuple[AuthService, GuestLinkStore]:
         users_file=str(tmp_path / "users.yaml"),
         secret_file=str(tmp_path / "auth.secret"),
     )
+    auth.ready()
     store = store_in(tmp_path)
     auth.guest_links = store
     return auth, store

@@ -17,7 +17,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from open_bos_stream.api.dji import AccountRequest, _call, _user, drone_service
+from open_bos_stream.auth.identity import display_name
+from open_bos_stream.api.deps import current_account
+from open_bos_stream.api.dji import AccountRequest, _call, drone_service
 from open_bos_stream.auth.permissions import OPERATE, anywhere, may
 from open_bos_stream.auth.roles import PUBLIC, need
 from open_bos_stream.core.container import auth_service
@@ -87,7 +89,7 @@ def _session(token: str | None) -> tuple[dict, dict] | None:
 async def pilot_token(payload: AccountRequest, request: Request):
     """Token, mit dem diese Fernsteuerung die Karte abruft."""
 
-    user = _user(request)
+    user = current_account(request)
     serial = payload.serial.strip()
     if not load_config().licensed or not accounts.SERIAL.match(serial):
         raise HTTPException(status_code=422, detail="Für diese Fernsteuerung gibt es keine Karte.")
@@ -96,7 +98,7 @@ async def pilot_token(payload: AccountRequest, request: Request):
         lambda: auth_service.create_token(
             user, purpose=TOKEN_PURPOSE, claims={"serial": serial}, seconds=TOKEN_SECONDS))
     return JSONResponse(
-        {"token": token, "user_name": user.get("display_name") or user["username"]},
+        {"token": token, "user_name": display_name(user)},
         headers={"Cache-Control": "no-store"},
     )
 

@@ -16,6 +16,7 @@ from open_bos_stream.notifications import webpush
 from open_bos_stream.notifications.monitor import Notice, NotificationMonitor
 from open_bos_stream.notifications.push_service import PushError, PushService
 from tests.test_organizations import PASSWORD, auth, build, session, source  # noqa: F401
+from tests.service_binding import bind_auth
 
 
 ENDPOINT = "https://fcm.googleapis.com/fcm/send/geraet-1"
@@ -277,8 +278,7 @@ def api(auth, tmp_path: Path, monkeypatch):  # noqa: F811
     from open_bos_stream.main import app
 
     real = container.auth_service
-    for name in ("org", "_ready", "users_file", "secret_file", "revoked_file", "_secret_cache"):
-        monkeypatch.setattr(real, name, getattr(auth, name))
+    bind_auth(monkeypatch, auth)
     ids = build(real)
     post = FakePost()
     service = PushService(

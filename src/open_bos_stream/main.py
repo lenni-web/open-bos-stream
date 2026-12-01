@@ -198,8 +198,10 @@ async def lifespan(app: FastAPI):
         f"🚒 Open BOS Drohnen gestartet · Version {VERSION}",
     )
 
-    # Datenbank vorbereiten, alte Benutzerdatei übernehmen und bestehende
-    # Quellen der Start-Wehr zuordnen (nur beim ersten Start mit 0.21).
+    # Datenbank migrieren, Grundstruktur anlegen, alte Benutzerdatei
+    # übernehmen – einmalig hier, bevor die erste Anfrage ankommt; alle
+    # Dienste setzen danach eine fertige Datenbank voraus. Bestehende Quellen
+    # der Start-Wehr zuordnen (nur beim ersten Start mit 0.21).
     organizations = auth_service.ready()
     assigned = config_apply_service.assign_unowned_sources(
         organizations.default_organization_id()

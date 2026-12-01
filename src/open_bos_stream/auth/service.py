@@ -60,11 +60,15 @@ class AuthService:
         setup_code_file: str | None = None,
         revoked_file: str | None = None,
         database: Database | None = None,
+        org: OrgService | None = None,
+        incidents: IncidentService | None = None,
     ) -> None:
         self.users_file = Path(users_file or config_path("users.yaml"))
-        self.org = OrgService(
+        self.org = org or OrgService(
             database or Database(self.users_file.with_name("open-bos.db"))
         )
+        # Sitzungsrechte hängen an laufenden Einsätzen (Quellen, Gastlinks).
+        self.incidents = incidents or IncidentService(self.org)
         self._ready = False
         # Wird vom Container gesetzt (auth/guest_links.py).
         self.guest_links = None
@@ -79,19 +83,15 @@ class AuthService:
         )
         self._revoked_cache: tuple[tuple[int, int], dict[str, int]] | None = None
         self._secret_cache: bytes | None = None
-        self._incidents: IncidentService | None = None
         self._session_cache: dict[int, tuple] = {}
 
-    @property
-    def incidents(self) -> IncidentService:
-        """Einsätze in derselben Datenbank wie die Organisationen."""
-
-        if self._incidents is None or self._incidents.org is not self.org:
-            self._incidents = IncidentService(self.org)
-        return self._incidents
-
     def ready(self) -> OrgService:
-        """Datenbank migrieren, Grundstruktur anlegen, alte Konten übernehmen."""
+        """Datenbank migrieren, Grundstruktur anlegen, alte Konten übernehmen.
+
+        Einmalig beim Start (``main.lifespan``) bzw. in Test-Fixtures; alle
+        anderen Stellen arbeiten direkt mit ``self.org`` und setzen eine
+        migrierte Datenbank voraus.
+        """
 
         if not self._ready:
             self.org.db.migrate()
@@ -129,7 +129,7 @@ class AuthService:
 
     @property
     def configured(self) -> bool:
-        return bool(self.ready().user_count())
+        return bool(self.org.user_count())
 
     @staticmethod
     def _file_key(path: Path) -> tuple[int, int] | None:
@@ -148,7 +148,7 @@ class AuthService:
     def _session_user(self, stored: dict) -> dict:
         """Kontodaten einer Sitzung samt Rechten in Organisationen."""
 
-        org = self.ready()
+        org = self.org
         marker = (
             id(org),
             org.revision,
@@ -181,7 +181,7 @@ class AuthService:
         """Sitzung ohne Konto mit angenommenen Rollen (Simulation)."""
 
         stored = {"id": 0, "username": username, "display_name": label}
-        return self._build_session_user(self.ready(), stored, memberships)
+        return self._build_session_user(self.org, stored, memberships)
 
     def _build_session_user(self, org, stored: dict, assumed: list[dict] | None = None) -> dict:
         scope = org.scope(stored, assumed).as_dict()
@@ -200,7 +200,7 @@ class AuthService:
     def session_user_for(self, user_id: int) -> dict | None:
         """Aktuelle Rechte eines aktiven Kontos (z. B. für Push-Empfänger)."""
 
-        stored = self.ready().user_by_id(user_id)
+        stored = self.org.user_by_id(user_id)
         if not stored or not stored.get("active", True):
             return None
         return self._session_user(stored)
@@ -394,7 +394,7 @@ class AuthService:
         """
 
         username = self._normalize_username(username)
-        org = self.ready()
+        org = self.org
         member_role = org.role(role)
         if role not in ROLES and member_role is None:
             raise AuthError("Unbekannte Rolle.")
@@ -456,7 +456,7 @@ class AuthService:
         Beständen) zu mehreren Konten, gilt sie für keines.
         """
 
-        org = self.ready()
+        org = self.org
         value = identifier.strip()
         if "@" not in value:
             return org.user_by_username(value.lower())
@@ -486,7 +486,7 @@ class AuthService:
         return self._session_user(stored)
 
     def users(self) -> list[dict]:
-        org = self.ready()
+        org = self.org
         return [
             {"username": item["username"], "role": org.effective_role(item)}
             for item in org.users()
@@ -495,7 +495,7 @@ class AuthService:
     def user(self, username: str) -> dict | None:
         """Öffentliche Kontodaten eines einzelnen Benutzers."""
 
-        org = self.ready()
+        org = self.org
         stored = org.user_by_username(username.strip().lower())
         if stored is None:
             return None
@@ -505,7 +505,7 @@ class AuthService:
         username = username.strip().lower()
         if username == current_username:
             raise AuthError("Das eigene Konto kann nicht gelöscht werden.")
-        org = self.ready()
+        org = self.org
         stored = org.user_by_username(username)
         if stored is None:
             raise AuthError("Benutzer wurde nicht gefunden.")
@@ -516,7 +516,7 @@ class AuthService:
 
     def set_password(self, user_id: int, password: str, *, actor: str = "") -> None:
         try:
-            self.ready().update_user(
+            self.org.update_user(
                 user_id,
                 password_hash=self._password_hash(password),
                 actor=actor,
@@ -536,7 +536,7 @@ class AuthService:
         username = username.strip().lower()
         if role is not None and role not in ROLES:
             raise AuthError("Unbekannte Rolle.")
-        org = self.ready()
+        org = self.org
         stored = org.user_by_username(username)
         if stored is None:
             raise AuthError("Benutzer wurde nicht gefunden.")
@@ -566,7 +566,7 @@ class AuthService:
         if user["username"] == "__display__":
             stamp = "display"
         else:
-            stored = self.ready().user_by_username(user["username"])
+            stored = self.org.user_by_username(user["username"])
             if stored is None:
                 raise AuthError("Benutzer wurde nicht gefunden.")
             stamp = hashlib.sha256(
@@ -723,7 +723,7 @@ class AuthService:
             stored = (
                 None
                 if payload["sub"] == "__display__"
-                else self.ready().user_by_username(payload["sub"])
+                else self.org.user_by_username(payload["sub"])
             )
             current = (
                 {

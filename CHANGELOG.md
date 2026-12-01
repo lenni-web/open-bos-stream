@@ -23,6 +23,21 @@ Dieses Projekt orientiert sich an den Empfehlungen von
   gefunden.
 - Die Tests öffnen die lokale Datenbank unter `config/` nicht mehr.
 
+### Changed
+- Intern: Datenbank, Organisationen und Einsätze sind eigene Dienste im
+  Container und hängen nicht mehr am Anmeldedienst. Die Datenbank wird
+  einmalig beim Start migriert statt nebenbei beim ersten Zugriff.
+- Intern: Die Schnittstellen lesen angemeldete Person und Dienste über
+  gemeinsame Abhängigkeiten (`api/deps.py`). Der Name in Protokollen kommt
+  aus `auth/identity.py`: Benutzername für das Audit- und
+  Ereignisprotokoll, Anzeigename für Einsatztagebuch, Ausdruck und Export.
+- Audit-Protokoll: Änderungen an DJI-Geräten und -Livebildern,
+  Checklisten-Vorlagen und Dokumenten sowie gelöschte Einsätze nennen jetzt
+  wie alle anderen Einträge den Benutzernamen statt des Anzeigenamens.
+  Dieselbe Person erscheint dort damit nur noch unter einem Namen. Gleiches
+  gilt im Ereignisprotokoll für „Einsatz angelegt“. Ältere Einträge bleiben
+  unverändert.
+
 ---
 
 ## [0.28.11] - 2026-11-30

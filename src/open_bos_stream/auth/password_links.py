@@ -38,7 +38,7 @@ class PasswordLinks:
         """Neues Token; ein früherer Link des Kontos wird ungültig."""
 
         token = secrets.token_urlsafe(32)
-        org = self._auth.ready()
+        org = self._auth.org
         with org.db.engine.begin() as connection:
             connection.execute(
                 delete(password_links).where(password_links.c.user_id == account["id"])
@@ -55,7 +55,7 @@ class PasswordLinks:
     def resolve(self, token: str) -> tuple[dict, str] | None:
         """Konto und Zweck, solange der Link gilt."""
 
-        org = self._auth.ready()
+        org = self._auth.org
         with org.db.engine.connect() as connection:
             row = connection.execute(
                 select(password_links).where(password_links.c.token_hash == _hash(token))
@@ -70,7 +70,7 @@ class PasswordLinks:
     def consume(self, token: str) -> bool:
         """Link entwerten; bei gleichzeitigen Anfragen gewinnt genau eine."""
 
-        org = self._auth.ready()
+        org = self._auth.org
         with org.db.engine.begin() as connection:
             result = connection.execute(
                 delete(password_links).where(password_links.c.token_hash == _hash(token))

@@ -46,7 +46,7 @@ def write_allowed(method: str, path: str) -> bool:
 def target_user(auth, target: dict) -> dict:
     """Sitzungsdaten des simulierten Kontos bzw. der simulierten Rolle."""
 
-    org = auth.ready()
+    org = auth.org
     if target.get("user_id"):
         stored = org.user_by_id(int(target["user_id"]))
         if stored is None or not stored.get("active", True):

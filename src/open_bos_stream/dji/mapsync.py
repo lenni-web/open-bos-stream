@@ -17,6 +17,7 @@ from datetime import datetime
 
 from sqlalchemy import delete, func, insert, select, update
 
+from open_bos_stream.auth.identity import display_name
 from open_bos_stream.auth.permissions import VIEW, may
 from open_bos_stream.db.schema import MAP_ITEM_STATUS, pilot_elements
 from open_bos_stream.incidents.map import IncidentMap
@@ -240,7 +241,7 @@ class PilotMap:
                 serial=controller["serial"],
                 user_id=user["user_id"],
                 organization_id=controller["organization_id"],
-                user_name=str(user.get("display_name") or user["username"])[:80],
+                user_name=str(display_name(user))[:80],
                 created_ms=values["updated_ms"],
                 **values,
             ))

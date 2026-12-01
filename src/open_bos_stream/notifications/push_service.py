@@ -85,7 +85,7 @@ class PushService:
 
     @property
     def _engine(self):
-        return self._auth.ready().db.engine
+        return self._auth.org.db.engine
 
     @staticmethod
     def _row(row) -> dict:

@@ -235,6 +235,7 @@ def test_browser_reader_with_media_token_is_allowed(tmp_path, monkeypatch) -> No
     from open_bos_stream.auth.service import AuthService
 
     auth = AuthService(str(tmp_path / "users.yaml"), str(tmp_path / "auth.secret"))
+    auth.ready()
     user = auth.create_user("zuschauer", "sicheres-passwort", "viewer")
     monkeypatch.setattr(mediamtx_auth, "auth_service", auth)
     media = auth.create_media_token(user)

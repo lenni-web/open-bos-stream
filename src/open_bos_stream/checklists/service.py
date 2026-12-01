@@ -19,6 +19,7 @@ import threading
 
 from sqlalchemy import delete, func, insert, select, update
 
+from open_bos_stream.auth.identity import audit_name, display_name
 from open_bos_stream.auth.permissions import (
     MANAGE,
     OPERATE,
@@ -52,10 +53,6 @@ class ChecklistError(IncidentError):
 
 class ChecklistAccessError(IncidentAccessError):
     """Keine Berechtigung für diese Checkliste oder Vorlage."""
-
-
-def _actor(user: dict) -> str:
-    return user.get("display_name") or user["username"]
 
 
 def _text(value, limit: int, field: str, *, required: bool = False) -> str:
@@ -255,14 +252,14 @@ class ChecklistService:
                     organization_id=organization_id,
                     version=1,
                     archived=False,
-                    created_by=_actor(user),
+                    created_by=display_name(user),
                     created_at=now,
-                    updated_by=_actor(user),
+                    updated_by=display_name(user),
                     updated_at=now,
                     **values,
                 )
             ).inserted_primary_key[0]
-        self.org.audit(_actor(user), "Checklisten-Vorlage angelegt", values["title"])
+        self.org.audit(audit_name(user), "Checklisten-Vorlage angelegt", values["title"])
         return self.template(template_id)
 
     def update_template(self, user: dict, template_id: int, **changes) -> dict:
@@ -281,21 +278,21 @@ class ChecklistService:
         if "items" in values or "title" in values:
             # Bereits angelegte Listen behalten ihren Stand; neue nutzen die neue Version.
             values["version"] = current["version"] + 1
-        values.update(updated_by=_actor(user), updated_at=iso(local_now()))
+        values.update(updated_by=display_name(user), updated_at=iso(local_now()))
         with self._engine.begin() as connection:
             connection.execute(
                 update(checklist_templates)
                 .where(checklist_templates.c.id == template_id)
                 .values(**values)
             )
-        self.org.audit(_actor(user), "Checklisten-Vorlage geändert", values.get("title", current["title"]))
+        self.org.audit(audit_name(user), "Checklisten-Vorlage geändert", values.get("title", current["title"]))
         return self.template(template_id)
 
     def delete_template(self, user: dict, template_id: int) -> None:
         current = self.require_template(user, template_id, manage=True)
         with self._engine.begin() as connection:
             connection.execute(delete(checklist_templates).where(checklist_templates.c.id == template_id))
-        self.org.audit(_actor(user), "Checklisten-Vorlage gelöscht", current["title"])
+        self.org.audit(audit_name(user), "Checklisten-Vorlage gelöscht", current["title"])
 
     # -----------------------------------------------------
     # Listen
@@ -395,7 +392,7 @@ class ChecklistService:
         entries = clean_items(template["items"] if template else (items or []))
         title = _text(title or (template["title"] if template else ""), 120, "Titel", required=True)
         now = iso(local_now())
-        actor = _actor(user)
+        actor = display_name(user)
         with self._lock, self._engine.begin() as connection:
             checklist_id = connection.execute(
                 insert(checklists).values(
@@ -436,7 +433,7 @@ class ChecklistService:
         if item is None:
             raise LookupError("Position nicht gefunden.")
         now = iso(local_now())
-        actor = _actor(user)
+        actor = display_name(user)
         values = {}
         if checked is not None and bool(checked) != item["checked"]:
             values.update(
@@ -494,7 +491,7 @@ class ChecklistService:
         if status == "open" and not checklist["can"]["admin"]:
             raise ChecklistAccessError("Wieder öffnen dürfen nur Admins der Wehr.")
         values = (
-            {"status": "completed", "completed_by": _actor(user), "completed_at": iso(local_now())}
+            {"status": "completed", "completed_by": display_name(user), "completed_at": iso(local_now())}
             if status == "completed"
             else {"status": "open", "completed_by": None, "completed_at": None}
         )
@@ -508,6 +505,6 @@ class ChecklistService:
             connection.execute(delete(checklists).where(checklists.c.id == checklist_id))
             if checklist["incident_id"]:
                 self.incidents._log(
-                    connection, checklist["incident_id"], _actor(user), "checklist",
+                    connection, checklist["incident_id"], display_name(user), "checklist",
                     f"Checkliste „{checklist['title']}“ entfernt",
                 )

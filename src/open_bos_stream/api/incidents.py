@@ -14,6 +14,8 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from open_bos_stream.auth.identity import audit_name, display_name
+from open_bos_stream.api.deps import current_account, incident_service
 from open_bos_stream.core.paths import TEMPLATES_DIR
 from open_bos_stream.api.dji import drone_service
 from open_bos_stream.api.weather import default_location, weather_service
@@ -22,7 +24,6 @@ from open_bos_stream.auth.permissions import OPERATE, VIEW, allowed_orgs, may_an
 from open_bos_stream.auth.guest_links import MAX_HOURS, GuestLinkError
 from open_bos_stream.auth.roles import VIEWER
 from open_bos_stream.core.container import (
-    auth_service,
     config,
     guest_link_store,
     media_library,
@@ -52,17 +53,8 @@ logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 
-def _service():
-    auth_service.ready()
-    return auth_service.incidents
-
-
 def _map() -> IncidentMap:
-    return IncidentMap(_service())
-
-
-def _actor(user: dict) -> str:
-    return user.get("display_name") or user["username"]
+    return IncidentMap(incident_service())
 
 
 async def _call(function, *args, **kwargs):
@@ -78,19 +70,12 @@ async def _call(function, *args, **kwargs):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-def _user(request: Request) -> dict:
-    user = request.state.user
-    if user.get("role") == "guest":
-        raise HTTPException(status_code=403, detail="Nur für angemeldete Konten.")
-    return user
-
-
 def _source(source_id: str):
     return next((item for item in config.sources if item.id == source_id), None)
 
 
 def _summary(incident: dict) -> dict:
-    service = _service()
+    service = incident_service()
     return {
         key: incident[key]
         for key in (
@@ -108,16 +93,16 @@ def _summary(incident: dict) -> dict:
 def _org_names() -> dict[int, str]:
     return {
         item["id"]: item["short_name"] or item["name"]
-        for item in _service().all_organizations()
+        for item in incident_service().all_organizations()
     }
 
 
 def _incident_media(incident: dict) -> list[dict]:
-    return _service().media(incident, media_library.list())
+    return incident_service().media(incident, media_library.list())
 
 
 def _detail(user: dict, incident_id: int) -> dict:
-    service = _service()
+    service = incident_service()
     incident = service.require(user, incident_id)
     names = _org_names()
     can_edit = service.can_edit(user, incident)
@@ -235,18 +220,18 @@ def capture_weather(incident: dict, actor: str = "System") -> bool:
         "sun": report.get("sun"),
         "attribution": report.get("attribution"),
     }
-    _service().set_weather(incident["id"], snapshot, actor)
+    incident_service().set_weather(incident["id"], snapshot, actor)
     return True
 
 
-def _announce(incident: dict) -> None:
+def _announce(incident: dict, user: dict) -> None:
     title = incident["keyword"] or incident["title"] or "Einsatz"
     place = f" · {incident['address']}" if incident["address"] else ""
     kind = "Übung" if incident.get("exercise") else "Einsatz"
     server_event_log.record(
         "info" if incident.get("exercise") else "warning",
         f"🚨 {kind} {incident['code']} angelegt: {title}{place}",
-        actor=incident["created_by"],
+        actor=audit_name(user),
         organization_id=incident["lead_organization_id"],
     )
     push_service.enqueue(
@@ -300,8 +285,8 @@ class PositionUpdate(BaseModel):
 
 @router.get("")
 async def list_incidents(request: Request) -> dict:
-    user = _user(request)
-    service = _service()
+    user = current_account(request)
+    service = incident_service()
     items = await run_in_threadpool(service.visible, user)
     lead_ids = allowed_orgs(user, "incidents", OPERATE)
     organizations = await run_in_threadpool(service.all_organizations)
@@ -323,8 +308,8 @@ async def list_incidents(request: Request) -> dict:
 
 @router.post("")
 async def create_incident(payload: IncidentCreate, request: Request, background: BackgroundTasks) -> dict:
-    user = _user(request)
-    service = _service()
+    user = current_account(request)
+    service = incident_service()
     data = payload.model_dump(exclude={"source_ids"})
     incident = await _call(service.create, user, **data)
     for source_id in payload.source_ids:
@@ -332,21 +317,21 @@ async def create_incident(payload: IncidentCreate, request: Request, background:
         if source is not None and source.enabled and can_use_source(user, source, "drones", OPERATE):
             incident = await _call(service.add_source, user, incident["id"], source)
     background.add_task(capture_weather, incident, "System")
-    await run_in_threadpool(_announce, incident)
+    await run_in_threadpool(_announce, incident, user)
     return {"success": True, "incident": _summary(incident)}
 
 
 @router.get("/{incident_id}")
 async def get_incident(incident_id: int, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     return await _call(_detail, user, incident_id)
 
 
 @router.patch("/{incident_id}")
 async def update_incident(incident_id: int, payload: IncidentUpdate, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     changes = payload.model_dump(exclude_unset=True)
-    await _call(_service().update, user, incident_id, **changes)
+    await _call(incident_service().update, user, incident_id, **changes)
     return await _call(_detail, user, incident_id)
 
 
@@ -357,15 +342,15 @@ class StatusUpdate(BaseModel):
 
 @router.post("/{incident_id}/status")
 async def change_status(incident_id: int, payload: StatusUpdate, request: Request) -> dict:
-    user = _user(request)
-    incident = await _call(_service().set_status, user, incident_id, payload.status, ended_at=payload.ended_at)
+    user = current_account(request)
+    incident = await _call(incident_service().set_status, user, incident_id, payload.status, ended_at=payload.ended_at)
     if incident["status"] != "running":
         revoked = await run_in_threadpool(
             guest_link_store.revoke_for_incident, incident_id, "Einsatzende"
         )
         if revoked:
             await run_in_threadpool(
-                _service().record, incident_id,
+                incident_service().record, incident_id,
                 f"{revoked} Gastlink(s) mit dem Einsatzende gesperrt", kind="guest",
             )
     if payload.status == "ended":
@@ -380,8 +365,8 @@ async def change_status(incident_id: int, payload: StatusUpdate, request: Reques
 
 @router.delete("/{incident_id}")
 async def delete_incident(incident_id: int, request: Request) -> dict:
-    user = _user(request)
-    incident = await _call(_service().delete, user, incident_id)
+    user = current_account(request)
+    incident = await _call(incident_service().delete, user, incident_id)
     await run_in_threadpool(guest_link_store.revoke_for_incident, incident_id, user["username"])
     server_event_log.record(
         "warning",
@@ -403,15 +388,15 @@ class OrganizationIn(BaseModel):
 
 @router.post("/{incident_id}/organizations")
 async def add_organization(incident_id: int, payload: OrganizationIn, request: Request) -> dict:
-    user = _user(request)
-    await _call(_service().add_organization, user, incident_id, payload.organization_id)
+    user = current_account(request)
+    await _call(incident_service().add_organization, user, incident_id, payload.organization_id)
     return await _call(_detail, user, incident_id)
 
 
 @router.delete("/{incident_id}/organizations/{organization_id}")
 async def remove_organization(incident_id: int, organization_id: int, request: Request) -> dict:
-    user = _user(request)
-    await _call(_service().remove_organization, user, incident_id, organization_id)
+    user = current_account(request)
+    await _call(incident_service().remove_organization, user, incident_id, organization_id)
     return await _call(_detail, user, incident_id)
 
 
@@ -434,8 +419,8 @@ class ParticipantUpdate(BaseModel):
 
 @router.post("/{incident_id}/participants")
 async def add_participant(incident_id: int, payload: ParticipantIn, request: Request) -> dict:
-    user = _user(request)
-    await _call(_service().add_participant, user, incident_id, **payload.model_dump())
+    user = current_account(request)
+    await _call(incident_service().add_participant, user, incident_id, **payload.model_dump())
     return await _call(_detail, user, incident_id)
 
 
@@ -443,9 +428,9 @@ async def add_participant(incident_id: int, payload: ParticipantIn, request: Req
 async def update_participant(
     incident_id: int, participant_id: int, payload: ParticipantUpdate, request: Request,
 ) -> dict:
-    user = _user(request)
+    user = current_account(request)
     await _call(
-        _service().update_participant, user, incident_id, participant_id,
+        incident_service().update_participant, user, incident_id, participant_id,
         **payload.model_dump(exclude_unset=True),
     )
     return await _call(_detail, user, incident_id)
@@ -453,8 +438,8 @@ async def update_participant(
 
 @router.delete("/{incident_id}/participants/{participant_id}")
 async def remove_participant(incident_id: int, participant_id: int, request: Request) -> dict:
-    user = _user(request)
-    await _call(_service().remove_participant, user, incident_id, participant_id)
+    user = current_account(request)
+    await _call(incident_service().remove_participant, user, incident_id, participant_id)
     return await _call(_detail, user, incident_id)
 
 
@@ -464,7 +449,7 @@ class SourceIn(BaseModel):
 
 @router.post("/{incident_id}/sources")
 async def add_source(incident_id: int, payload: SourceIn, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     source = _source(payload.source_id)
     if source is None or not source.enabled:
         raise HTTPException(status_code=422, detail="Unbekannte oder deaktivierte Drohne.")
@@ -473,16 +458,16 @@ async def add_source(incident_id: int, payload: SourceIn, request: Request) -> d
             status_code=403,
             detail="Drohnen einer anderen Wehr ordnet deren Drohnenteam zu.",
         )
-    await _call(_service().add_source, user, incident_id, source)
+    await _call(incident_service().add_source, user, incident_id, source)
     return await _call(_detail, user, incident_id)
 
 
 @router.delete("/{incident_id}/sources/{source_id}")
 async def remove_source(incident_id: int, source_id: str, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     source = _source(source_id)
     await _call(
-        _service().remove_source, user, incident_id, source_id,
+        incident_service().remove_source, user, incident_id, source_id,
         organization_id=source.organization_id if source else None,
     )
     return await _call(_detail, user, incident_id)
@@ -494,16 +479,16 @@ class NoteIn(BaseModel):
 
 @router.post("/{incident_id}/notes")
 async def add_note(incident_id: int, payload: NoteIn, request: Request) -> dict:
-    user = _user(request)
-    await _call(_service().add_note, user, incident_id, payload.text)
+    user = current_account(request)
+    await _call(incident_service().add_note, user, incident_id, payload.text)
     return await _call(_detail, user, incident_id)
 
 
 @router.post("/{incident_id}/weather")
 async def refresh_weather(incident_id: int, request: Request) -> dict:
-    user = _user(request)
-    incident = await _call(_service().require, user, incident_id, edit=True)
-    captured = await run_in_threadpool(capture_weather, incident, _actor(user))
+    user = current_account(request)
+    incident = await _call(incident_service().require, user, incident_id, edit=True)
+    captured = await run_in_threadpool(capture_weather, incident, display_name(user))
     if not captured:
         raise HTTPException(
             status_code=503,
@@ -514,8 +499,8 @@ async def refresh_weather(incident_id: int, request: Request) -> dict:
 
 @router.get("/{incident_id}/media/{name}")
 async def incident_media(incident_id: int, name: str, request: Request, download: bool = False):
-    user = _user(request)
-    incident = await _call(_service().require, user, incident_id)
+    user = current_account(request)
+    incident = await _call(incident_service().require, user, incident_id)
     items = await run_in_threadpool(_incident_media, incident)
     item = next((entry for entry in items if entry["name"] == name), None)
     if item is None:
@@ -562,7 +547,7 @@ def map_state(incident: dict, since: int | None = None) -> dict:
 def _map_rights(user: dict, incident: dict) -> dict:
     """Zeichnen nur im laufenden Einsatz, Nachträge nur, solange er „beendet“ ist."""
 
-    can_edit = _service().can_edit(user, incident)
+    can_edit = incident_service().can_edit(user, incident)
     return {
         "can_edit": can_edit and incident["status"] == "running",
         "can_follow_up": can_edit and incident["status"] == "ended",
@@ -571,8 +556,8 @@ def _map_rights(user: dict, incident: dict) -> dict:
 
 @router.get("/{incident_id}/map")
 async def get_map(incident_id: int, request: Request, since: int | None = None) -> dict:
-    user = _user(request)
-    incident = await _call(_service().require, user, incident_id)
+    user = current_account(request)
+    incident = await _call(incident_service().require, user, incident_id)
     state = await run_in_threadpool(map_state, incident, since)
     state.update(_map_rights(user, incident))
     return state
@@ -605,7 +590,7 @@ class GridIn(BaseModel):
 
 
 async def _map_response(user: dict, incident_id: int) -> dict:
-    incident = await _call(_service().require, user, incident_id)
+    incident = await _call(incident_service().require, user, incident_id)
     state = await run_in_threadpool(map_state, incident, None)
     state.update(_map_rights(user, incident))
     return state
@@ -613,38 +598,38 @@ async def _map_response(user: dict, incident_id: int) -> dict:
 
 @router.post("/{incident_id}/map/items")
 async def add_map_item(incident_id: int, payload: MapItemIn, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     await _call(_map().add_item, user, incident_id, **payload.model_dump())
     return await _map_response(user, incident_id)
 
 
 @router.post("/{incident_id}/map/grid")
 async def add_map_grid(incident_id: int, payload: GridIn, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     await _call(_map().add_grid, user, incident_id, **payload.model_dump())
     return await _map_response(user, incident_id)
 
 
 @router.patch("/{incident_id}/map/items/{item_id}")
 async def update_map_item(incident_id: int, item_id: int, payload: MapItemUpdate, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     await _call(_map().update_item, user, incident_id, item_id, **payload.model_dump(exclude_unset=True))
     return await _map_response(user, incident_id)
 
 
 @router.delete("/{incident_id}/map/items/{item_id}")
 async def delete_map_item(incident_id: int, item_id: int, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     await _call(_map().delete_item, user, incident_id, item_id)
     return await _map_response(user, incident_id)
 
 
 @router.put("/{incident_id}/map/position")
 async def set_map_position(incident_id: int, payload: PositionUpdate, request: Request) -> dict:
-    user = _user(request)
+    user = current_account(request)
     await _call(_map().require_editable, user, incident_id)
     await _call(
-        _service().update, user, incident_id,
+        incident_service().update, user, incident_id,
         latitude=payload.latitude, longitude=payload.longitude,
     )
     return await _map_response(user, incident_id)
@@ -667,8 +652,8 @@ def _require_guest_links(user: dict, incident: dict) -> None:
 
 @router.post("/{incident_id}/guest-links")
 async def create_incident_link(incident_id: int, payload: IncidentGuestLinkIn, request: Request) -> dict:
-    user = _user(request)
-    incident = await _call(_service().require, user, incident_id, edit=True)
+    user = current_account(request)
+    incident = await _call(incident_service().require, user, incident_id, edit=True)
     _require_guest_links(user, incident)
     if incident["status"] != "running":
         raise HTTPException(status_code=422, detail="Gastlinks gibt es nur für laufende Einsätze.")
@@ -683,9 +668,9 @@ async def create_incident_link(incident_id: int, payload: IncidentGuestLinkIn, r
     )
     until = time.strftime("%d.%m. %H:%M", time.localtime(link.expires_at))
     await run_in_threadpool(
-        _service().record, incident_id,
+        incident_service().record, incident_id,
         f"Gastlink „{link.label}“ erstellt (gültig bis {until} Uhr, spätestens bis Einsatzende)",
-        actor=_actor(user), kind="guest",
+        actor=display_name(user), kind="guest",
     )
     server_event_log.record(
         "info",
@@ -701,8 +686,8 @@ async def create_incident_link(incident_id: int, payload: IncidentGuestLinkIn, r
 
 @router.delete("/{incident_id}/guest-links/{link_id}")
 async def revoke_incident_link(incident_id: int, link_id: str, request: Request) -> dict:
-    user = _user(request)
-    incident = await _call(_service().require, user, incident_id, edit=True)
+    user = current_account(request)
+    incident = await _call(incident_service().require, user, incident_id, edit=True)
     _require_guest_links(user, incident)
     link = next(
         (item for item in guest_link_store.list() if item.id == link_id and item.incident_id == incident_id),
@@ -712,8 +697,8 @@ async def revoke_incident_link(incident_id: int, link_id: str, request: Request)
         raise HTTPException(status_code=404, detail="Gastlink nicht gefunden.")
     link = await run_in_threadpool(guest_link_store.revoke, link_id, user["username"])
     await run_in_threadpool(
-        _service().record, incident_id, f"Gastlink „{link.label}“ gesperrt",
-        actor=_actor(user), kind="guest",
+        incident_service().record, incident_id, f"Gastlink „{link.label}“ gesperrt",
+        actor=display_name(user), kind="guest",
     )
     return {"success": True, "link": link.public()}
 
@@ -743,13 +728,13 @@ def _report_context(user: dict, detail: dict, media_url) -> dict:
         "local": _local,
         "media_url": media_url,
         "printed_at": datetime.now().strftime("%d.%m.%Y %H:%M"),
-        "printed_by": _actor(user),
+        "printed_by": display_name(user),
     }
 
 
 @router.get("/{incident_id}/report", response_class=HTMLResponse)
 async def incident_report(incident_id: int, request: Request):
-    user = _user(request)
+    user = current_account(request)
     detail = await _call(_detail, user, incident_id)
     return templates.TemplateResponse(
         request=request,
@@ -769,7 +754,7 @@ async def incident_report(incident_id: int, request: Request):
 def _export_incident(user: dict, incident_id: int) -> dict:
     """Nur Admins der führenden Wehr, nur beendete Einsätze."""
 
-    service = _service()
+    service = incident_service()
     incident = service.require(user, incident_id)
     if not service.can_administer(user, incident):
         raise IncidentAccessError("Das Einsatzpaket laden nur Admins der führenden Wehr.")
@@ -800,7 +785,7 @@ def _export_overview(user: dict, incident_id: int) -> dict:
 async def export_overview(incident_id: int, request: Request) -> dict:
     """Was im Paket läge, mit Größen."""
 
-    return await _call(_export_overview, _user(request), incident_id)
+    return await _call(_export_overview, current_account(request), incident_id)
 
 
 def _export_package(user: dict, incident_id: int, videos: bool, snapshots: bool,
@@ -817,9 +802,9 @@ def _export_package(user: dict, incident_id: int, videos: bool, snapshots: bool,
     if telemetry:
         parts.append("Drohnendaten")
     # Vor dem Zusammenstellen, damit der Eintrag selbst im Paket steht.
-    _service().record(
+    incident_service().record(
         incident_id, "Einsatzpaket heruntergeladen: " + ", ".join(parts),
-        actor=_actor(user), kind="export",
+        actor=display_name(user), kind="export",
     )
     detail = _detail(user, incident_id)
     report = templates.get_template("incident_report.html").render(_report_context(
@@ -848,7 +833,7 @@ def _export_package(user: dict, incident_id: int, videos: bool, snapshots: bool,
 async def export_package(incident_id: int, request: Request, videos: bool = True,
                          snapshots: bool = True, telemetry: bool = True):
     folder, entries = await _call(
-        _export_package, _user(request), incident_id, videos, snapshots, telemetry)
+        _export_package, current_account(request), incident_id, videos, snapshots, telemetry)
     return StreamingResponse(
         stream_zip(folder, entries),
         media_type="application/zip",

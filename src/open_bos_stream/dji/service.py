@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, insert, select, update
 
+from open_bos_stream.auth.identity import audit_name, display_name
 from open_bos_stream.auth.permissions import (
     MANAGE,
     OPERATE,
@@ -401,7 +402,7 @@ class DroneService:
             with self._engine.connect() as connection:
                 if self._active(connection, [serial]):
                     raise IncidentError("Diese Drohne ist bereits in einem laufenden Einsatz.")
-            self._add(incident, device, user.get("display_name") or user["username"])
+            self._add(incident, device, display_name(user))
 
     def can_release(self, user: dict, incident: dict, serial: str) -> bool:
         device = self.device(serial)
@@ -446,7 +447,7 @@ class DroneService:
                     )
         self.incidents.record(
             incident_id, f"Aufzeichnung der Drohnendaten von „{row.name}“ beendet",
-            actor=user.get("display_name") or user["username"], kind="source",
+            actor=display_name(user), kind="source",
         )
 
     # -----------------------------------------------------
@@ -539,7 +540,7 @@ class DroneService:
                 # Eine neue Wehr sieht keine frühere Spur.
                 self._flights.pop(serial, None)
         self.org.audit(
-            user.get("display_name") or user["username"], "DJI-Gerät geändert",
+            audit_name(user), "DJI-Gerät geändert",
             f"{values.get('name') or device['name'] or device['model']} ({serial})",
             values.get("organization_id", device["organization_id"]),
         )
@@ -560,7 +561,7 @@ class DroneService:
             self._live.pop(serial, None)
             self._flights.pop(serial, None)
         self.org.audit(
-            user.get("display_name") or user["username"], "DJI-Gerät entfernt",
+            audit_name(user), "DJI-Gerät entfernt",
             f"{device['name'] or device['model']} ({serial})", device["organization_id"],
         )
 
@@ -624,7 +625,7 @@ class DroneService:
                 if active:
                     self._add_source(active[-1].incident_id, self.device(serial))
         self.org.audit(
-            user.get("display_name") or user["username"], "DJI-Livebild geändert",
+            audit_name(user), "DJI-Livebild geändert",
             f"{device['name'] or device['model']} ({serial})", device["organization_id"],
         )
 
@@ -673,7 +674,7 @@ class DroneService:
         if incident_id:
             self.incidents.record(
                 incident_id, f"Livebild von „{device['name'] or device['model']}“ gestartet",
-                actor=user.get("display_name") or user["username"], kind="source",
+                actor=display_name(user), kind="source",
             )
 
     def stop_live(self, user: dict, serial: str) -> None:
@@ -783,7 +784,7 @@ class DroneService:
         age = age if age is not None and 0 <= age < 86_400 else 0
         with self._lock:
             self._persons.setdefault(incident_id, {})[user["username"]] = {
-                "name": user.get("display_name") or user["username"],
+                "name": display_name(user),
                 "latitude": round(latitude, 6),
                 "longitude": round(longitude, 6),
                 "accuracy": round(accuracy) if accuracy is not None and 0 <= accuracy < 100_000 else None,
