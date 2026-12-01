@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.19** (2026-12-01): DJI-Fernsteuerung meldet sich nach erneutem
+  Aufruf von `/dji` mit dem aktuellen Passwort an
 - **0.28.18** (2026-12-01): Linter (Ruff) in der CI, fehlende Snapshots mit
   404, toter Code entfernt
 - **0.28.17** (2026-12-01): Einrichtungscode nicht mehr im Journal, Rechte

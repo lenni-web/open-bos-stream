@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.19] - 2026-12-01
+
+Zuverlässigere Anmeldung der DJI-Fernsteuerung.
+
 ### Fixed
 - DJI Pilot 2: Die Anmeldeseite `/dji` entlädt das Verbindungsmodul jetzt vor
   jedem Verbindungsaufbau. Bisher konnte Pilot 2 ein Modul von einem früheren
