@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.20** (2026-12-01): Livebild-Fenster der Einsatzkarte lesbar und
+  innerhalb der Karte, Fehler beim Linsenwechsel sichtbar
 - **0.28.19** (2026-12-01): DJI-Fernsteuerung meldet sich nach erneutem
   Aufruf von `/dji` mit dem aktuellen Passwort an
 - **0.28.18** (2026-12-01): Linter (Ruff) in der CI, fehlende Snapshots mit

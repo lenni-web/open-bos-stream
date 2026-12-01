@@ -11,6 +11,23 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.28.20] - 2026-12-01
+
+Lesbares Livebild-Fenster auf der Einsatzkarte, Fehler beim Linsenwechsel
+sichtbar.
+
+### Fixed
+- Einsatzkarte: Die Knöpfe im Livebild-Fenster sind dunkel und lesbar, statt
+  weiß auf weiß nur beim Überfahren sichtbar.
+- Einsatzkarte: Das vergrößerte Livebild-Fenster bleibt innerhalb der Karte;
+  das Bild schrumpft, statt die Bedienelemente abzuschneiden.
+- DJI-Livebild: Meldet die Fernsteuerung einen Fehler beim Wechsel von Linse
+  oder Qualität, steht er jetzt unter dem Livebild auf der Einsatzkarte und
+  im Server-Log. Wärmebild heißt in der Ersatzliste der Linsen jetzt wie in
+  der Cloud API `ir` statt `thermal`.
+
+---
+
 ## [0.28.19] - 2026-12-01
 
 Zuverlässigere Anmeldung der DJI-Fernsteuerung.
