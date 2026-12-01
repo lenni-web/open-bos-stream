@@ -13,6 +13,16 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 - Karte: Das Wetterfeld unter der Karte verweist mit „Mehr zum Wetter“ auf die
   Seite „Wetter“ (nicht im Gastzugang).
 
+### Behoben
+- `OPEN_BOS_STREAM_CONFIG` gilt jetzt für alle Dateien neben `stream.yaml`
+  (Datenbank, Benutzer, Signier-Geheimnis, Gastlinks, Mail-Geheimnis,
+  Web-Push-Schlüssel). Bisher lagen einige davon fest unter `config/` im
+  Arbeitsverzeichnis, sodass eine zweite Instanz still die Daten der ersten
+  benutzte. Ohne Variable ändert sich nichts.
+- Templates und statische Dateien werden unabhängig vom Arbeitsverzeichnis
+  gefunden.
+- Die Tests öffnen die lokale Datenbank unter `config/` nicht mehr.
+
 ---
 
 ## [0.28.11] - 2026-11-30

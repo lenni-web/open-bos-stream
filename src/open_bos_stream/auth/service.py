@@ -21,6 +21,7 @@ from pathlib import Path
 import yaml
 
 from open_bos_stream.auth import simulation
+from open_bos_stream.core.paths import config_path
 from open_bos_stream.db.database import Database
 from open_bos_stream.incidents.service import IncidentService
 from open_bos_stream.org.service import OrgError, OrgService, check_role
@@ -54,20 +55,20 @@ class AuthService:
 
     def __init__(
         self,
-        users_file: str = "config/users.yaml",
-        secret_file: str = "config/auth.secret",
+        users_file: str | None = None,
+        secret_file: str | None = None,
         setup_code_file: str | None = None,
         revoked_file: str | None = None,
         database: Database | None = None,
     ) -> None:
-        self.users_file = Path(users_file)
+        self.users_file = Path(users_file or config_path("users.yaml"))
         self.org = OrgService(
             database or Database(self.users_file.with_name("open-bos.db"))
         )
         self._ready = False
         # Wird vom Container gesetzt (auth/guest_links.py).
         self.guest_links = None
-        self.secret_file = Path(secret_file)
+        self.secret_file = Path(secret_file or config_path("auth.secret"))
         self.setup_code_file = Path(
             setup_code_file
             or self.users_file.with_name("setup.code")

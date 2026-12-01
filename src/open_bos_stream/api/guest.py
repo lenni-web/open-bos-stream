@@ -11,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from open_bos_stream.core.paths import TEMPLATES_DIR
 from open_bos_stream.auth.guest_access import (
     can_use_source,
     guest_sources,
@@ -32,7 +33,7 @@ from open_bos_stream.version import VERSION
 router = APIRouter(tags=["Gastzugang"])
 logger = logging.getLogger(__name__)
 
-templates = Jinja2Templates(directory="src/open_bos_stream/templates")
+templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 # Felder, die die Gastansicht für die Videokacheln braucht. Technische
 # Angaben wie Empfangsadressen oder Laufzeitdaten bleiben intern.

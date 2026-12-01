@@ -10,6 +10,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from open_bos_stream.core.paths import TEMPLATES_DIR
 from open_bos_stream.auth.permissions import (
     MANAGE,
     OPERATE,
@@ -38,7 +39,7 @@ from open_bos_stream.version import VERSION
 
 router = APIRouter(tags=["DJI und Positionen"])
 logger = logging.getLogger(__name__)
-templates = Jinja2Templates(directory="src/open_bos_stream/templates")
+templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 _instance: DroneService | None = None
 _broker: BrokerClient | None = None

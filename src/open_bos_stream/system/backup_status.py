@@ -7,17 +7,17 @@ root); sie legt ``backup_status.json`` neben die Konfiguration.
 from __future__ import annotations
 
 import json
-import os
 from datetime import datetime, timedelta
 from pathlib import Path
+
+from open_bos_stream.core.paths import config_path
 
 
 STALE_AFTER = timedelta(hours=48)
 
 
 def status_path() -> Path:
-    stream = Path(os.environ.get("OPEN_BOS_STREAM_CONFIG", "config/stream.yaml"))
-    return stream.with_name("backup_status.json")
+    return config_path("backup_status.json")
 
 
 def backup_health(path: Path | None = None, now: datetime | None = None) -> dict:

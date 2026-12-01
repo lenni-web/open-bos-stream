@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 class ServerEventLog:
     def __init__(
         self,
-        path: str | Path | None = "config/event_log.jsonl",
+        path: str | Path | None,
         *,
         retention_seconds: float = RETENTION_SECONDS,
         max_events: int = MAX_EVENTS,

@@ -1342,7 +1342,18 @@ wird aus `docs/funktionsuebersicht.html` erzeugt, z. B. mit Chrome:
 Entwicklungsserver starten:
 
 ```bash
-uvicorn open_bos_stream.main:app --reload
+PYTHONPATH=src uvicorn open_bos_stream.main:app --reload
+```
+
+Die Konfiguration liegt standardmäßig in `config/stream.yaml` relativ zum
+Arbeitsverzeichnis. Mit `OPEN_BOS_STREAM_CONFIG` lässt sie sich verlegen,
+etwa für eine zweite Instanz; Datenbank, Benutzer, Geheimnisse, Gastlinks
+und Ereignisprotokoll liegen dann im selben Ordner (`core/paths.py`).
+Aufnahmen und Snapshots landen weiterhin unter `recordings/` und
+`snapshots/` im Arbeitsverzeichnis.
+
+```bash
+OPEN_BOS_STREAM_CONFIG=/pfad/zur/demo/stream.yaml PYTHONPATH=src uvicorn open_bos_stream.main:app --port 8032
 ```
 
 ## Passthrough

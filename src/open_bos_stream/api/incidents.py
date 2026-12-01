@@ -14,6 +14,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from open_bos_stream.core.paths import TEMPLATES_DIR
 from open_bos_stream.api.dji import drone_service
 from open_bos_stream.api.weather import default_location, weather_service
 from open_bos_stream.auth.guest_access import can_use_source
@@ -48,7 +49,7 @@ router = APIRouter(
     tags=["Einsätze"],
 )
 logger = logging.getLogger(__name__)
-templates = Jinja2Templates(directory="src/open_bos_stream/templates")
+templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 
 def _service():

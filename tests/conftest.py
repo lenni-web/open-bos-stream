@@ -3,7 +3,10 @@
 Die Tests verwenden eine feste Konfiguration aus ``tests/fixtures`` statt der
 lokalen, nicht versionierten ``config/stream.yaml``. Dadurch laufen sie
 lokal und in der CI identisch. Die Datei wird in ein temporäres Verzeichnis
-kopiert, weil einzelne Dienste die Konfiguration speichern können.
+kopiert, weil einzelne Dienste die Konfiguration speichern können. Alle
+Dateien daneben (Datenbank, Benutzer, Geheimnisse, Protokoll) leiten die
+Dienste über ``core/paths.py`` aus demselben Verzeichnis ab; die lokale
+``config/`` wird von den Tests nie geöffnet (tests/test_paths.py).
 """
 
 import os

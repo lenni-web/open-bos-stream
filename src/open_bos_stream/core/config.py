@@ -6,6 +6,7 @@ import tempfile
 import yaml
 
 from open_bos_stream.core.models import AppConfig
+from open_bos_stream.core.paths import config_file as default_config_file
 
 
 logger = logging.getLogger(__name__)
@@ -36,13 +37,7 @@ class ConfigLoader:
         config_file: str | None = None,
     ) -> None:
 
-        self.config_file = Path(
-            config_file
-            or os.environ.get(
-                "OPEN_BOS_STREAM_CONFIG",
-                "config/stream.yaml",
-            )
-        )
+        self.config_file = Path(config_file or default_config_file())
 
     def load(self) -> AppConfig:
 

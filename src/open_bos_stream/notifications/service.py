@@ -20,6 +20,7 @@ from pathlib import Path
 
 from open_bos_stream.core.installation import server_access_settings
 from open_bos_stream.core.models import AppConfig, NotificationConfig
+from open_bos_stream.core.paths import config_path
 from open_bos_stream.notifications.mailer import MailDeliveryError, send_mail
 from open_bos_stream.notifications.monitor import Notice
 from open_bos_stream.version import VERSION
@@ -33,12 +34,12 @@ class NotificationService:
     def __init__(
         self,
         config: AppConfig,
-        secret_file: str | Path = "config/notifications.secret",
+        secret_file: str | Path | None = None,
         sender=send_mail,
         event_log=None,
     ) -> None:
         self._config = config
-        self._secret_file = Path(secret_file)
+        self._secret_file = Path(secret_file or config_path("notifications.secret"))
         self._send = sender
         self._queue: queue.Queue[Notice] = queue.Queue(maxsize=QUEUE_LIMIT)
         self._worker: threading.Thread | None = None

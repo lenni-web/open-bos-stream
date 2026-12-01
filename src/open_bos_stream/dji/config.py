@@ -7,12 +7,13 @@ wird nie protokolliert. Ohne sie ist die Anbindung abgeschaltet.
 from __future__ import annotations
 
 import logging
-import os
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
+
+from open_bos_stream.core.paths import config_path as _config_path
 
 
 logger = logging.getLogger(__name__)
@@ -78,8 +79,7 @@ def public_addresses(config, request_host: str) -> list[str]:
 
 
 def config_path() -> Path:
-    stream = Path(os.environ.get("OPEN_BOS_STREAM_CONFIG", "config/stream.yaml"))
-    return stream.with_name("dji.yaml")
+    return _config_path("dji.yaml")
 
 
 def load_config(path: Path | None = None) -> DjiConfig:

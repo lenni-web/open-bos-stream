@@ -19,6 +19,8 @@ import threading
 import time
 from pathlib import Path
 
+from open_bos_stream.core.paths import config_path
+
 from pydantic import BaseModel, Field
 
 MAX_HOURS = 48
@@ -64,8 +66,8 @@ def token_hash(token: str) -> str:
 
 
 class GuestLinkStore:
-    def __init__(self, path: str | Path = "config/guest_links.json") -> None:
-        self._path = Path(path)
+    def __init__(self, path: str | Path | None = None) -> None:
+        self._path = Path(path or config_path("guest_links.json"))
         self._lock = threading.RLock()
         self._cache_key: tuple[int, int] | None = None
         self._cache: list[GuestLink] = []

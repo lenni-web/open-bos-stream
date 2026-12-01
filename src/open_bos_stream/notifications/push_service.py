@@ -20,6 +20,7 @@ from sqlalchemy import delete, select, update
 from open_bos_stream.auth.permissions import has_server
 from open_bos_stream.auth.guest_access import can_see_source
 from open_bos_stream.core.installation import server_access_settings
+from open_bos_stream.core.paths import config_path
 from open_bos_stream.db.schema import PUSH_EVENTS, push_subscriptions
 from open_bos_stream.notifications import webpush
 from open_bos_stream.notifications.monitor import Notice
@@ -55,12 +56,12 @@ class PushService:
         self,
         config,
         auth_service,
-        key_file: str | Path = "config/webpush.key",
+        key_file: str | Path | None = None,
         post=requests.post,
     ) -> None:
         self._config = config
         self._auth = auth_service
-        self._key_file = Path(key_file)
+        self._key_file = Path(key_file or config_path("webpush.key"))
         self._post = post
         self._vapid: webpush.VapidKey | None = None
         self._queue: queue.Queue[Notice] = queue.Queue(maxsize=QUEUE_LIMIT)

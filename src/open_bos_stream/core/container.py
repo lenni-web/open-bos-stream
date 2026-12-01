@@ -7,6 +7,7 @@ Erzeugt alle Singleton-Services der Anwendung.
 from open_bos_stream.core.config import ConfigLoader
 from open_bos_stream.core.config_apply import ConfigApplyService
 from open_bos_stream.core.config_preflight import ConfigPreflightValidator
+from open_bos_stream.core.paths import config_path
 from open_bos_stream.core.process import ProcessRunner
 
 from open_bos_stream.dashboard.service import DashboardService
@@ -54,10 +55,8 @@ from open_bos_stream.system.administration import (
 config = ConfigLoader().load()
 auth_service = AuthService()
 guest_link_store = GuestLinkStore()
-# Neben stream.yaml (Tests: temporäres Verzeichnis).
-server_event_log = ServerEventLog(
-    ConfigLoader().config_file.parent / "event_log.jsonl"
-)
+# Alle Dateien neben stream.yaml (core/paths.py; Tests: temporäres Verzeichnis).
+server_event_log = ServerEventLog(config_path("event_log.jsonl"))
 auth_service.guest_links = guest_link_store
 login_rate_limiter = LoginRateLimiter()
 
@@ -194,13 +193,9 @@ account_mail_service = AccountMailService(
 )
 
 # Einheitliche Dokumente des Landkreises (Checklisten-Modul).
-documents_directory = ConfigLoader().config_file.parent / "documents"
+documents_directory = config_path("documents")
 
-push_service = PushService(
-    config,
-    auth_service,
-    key_file=ConfigLoader().config_file.parent / "webpush.key",
-)
+push_service = PushService(config, auth_service)
 
 dashboard_service = DashboardService(
     config=config,

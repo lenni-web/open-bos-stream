@@ -17,6 +17,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from open_bos_stream.version import VERSION
+from open_bos_stream.core.paths import STATIC_DIR
 
 from open_bos_stream.core.container import stream_service
 from open_bos_stream.core.container import auth_service
@@ -284,7 +285,7 @@ app.add_middleware(AuthMiddleware, service=auth_service)
 
 app.mount(
     "/static",
-    StaticFiles(directory="src/open_bos_stream/static"),
+    StaticFiles(directory=STATIC_DIR),
     name="static",
 )
 

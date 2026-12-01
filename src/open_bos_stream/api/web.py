@@ -16,13 +16,12 @@ from open_bos_stream.auth.permissions import (
 )
 from open_bos_stream.core.container import account_mail_service, auth_service
 from open_bos_stream.core.installation import installation_profile
+from open_bos_stream.core.paths import STATIC_DIR, TEMPLATES_DIR
 from open_bos_stream.auth.roles import PUBLIC, VIEWER
 
 router = APIRouter(tags=["Web"])
 
-templates = Jinja2Templates(
-    directory="src/open_bos_stream/templates"
-)
+templates = Jinja2Templates(directory=TEMPLATES_DIR)
 
 
 def permissions(user: dict) -> dict:
@@ -147,7 +146,7 @@ async def service_worker():
     """Service Worker im Wurzelpfad, damit er für die ganze App gilt."""
 
     return FileResponse(
-        "src/open_bos_stream/static/js/service-worker.js",
+        STATIC_DIR / "js" / "service-worker.js",
         media_type="text/javascript",
         headers={
             # Updates sofort übernehmen, nie aus einem Zwischenspeicher.
