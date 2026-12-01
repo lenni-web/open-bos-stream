@@ -1,4 +1,5 @@
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
@@ -175,16 +176,18 @@ def test_unavailable_dipul_returns_503(monkeypatch) -> None:
     def unavailable(*_args):
         raise DipulUnavailableError("offline")
 
-    monkeypatch.setattr(map_api.dipul_service, "tile", unavailable)
+    dipul = SimpleNamespace(tile=unavailable)
 
     with pytest.raises(HTTPException) as error:
-        asyncio.run(map_api.dipul_tile("luftraum", 10, 0, 0))
+        asyncio.run(map_api.dipul_tile("luftraum", 10, 0, 0, dipul=dipul))
 
     assert error.value.status_code == 503
 
 
 def test_dipul_layers_endpoint_includes_attribution() -> None:
-    result = map_api.dipul_layers()
+    from open_bos_stream.core import container
+
+    result = map_api.dipul_layers(dipul=container.dipul_service)
 
     assert "CC BY-ND 4.0" in result["attribution"]
     assert result["map_tool_url"].startswith("https://")

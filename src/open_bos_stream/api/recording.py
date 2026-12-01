@@ -6,19 +6,13 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from open_bos_stream.core.container import (
-    config,
-    playback_cache,
-    recording_library,
-    recording_service,
-    server_event_log,
-)
-from open_bos_stream.recording.playback import PlaybackPreparationError
+from open_bos_stream.api.deps import Config, EventLog, Playback, RecordingFiles, Recordings, User
+from open_bos_stream.auth.identity import audit_name
 from open_bos_stream.auth.media_access import (
     media_organization,
     require_capture_access,
@@ -27,6 +21,7 @@ from open_bos_stream.auth.media_access import (
 )
 from open_bos_stream.auth.permissions import VIEW
 from open_bos_stream.auth.roles import CAPTURE, need
+from open_bos_stream.recording.playback import PlaybackPreparationError
 
 # Drohnenteams steuern die Aufnahme und sehen das Archiv für die Drohnen
 # ihrer Wehr (auth/media_access.py).
@@ -37,104 +32,70 @@ router = APIRouter(
     tags=["Recording"],
 )
 
+NOT_FOUND = "Aufnahme nicht gefunden."
+
 
 class ProtectionRequest(BaseModel):
     protected: bool
 
 
-def _status(source_id: str):
-    return next(
-        (
-            item for item in recording_service.statuses()
-            if item.source_id == source_id
-        ),
-        None,
-    )
-
-
-async def _control(action, source_id: str, request: Request) -> dict:
-    require_capture_access(request.state.user, source_id, config)
+async def _control(action, service, source_id: str, user: dict, config) -> dict:
+    require_capture_access(user, source_id, config)
     try:
         # Das Öffnen des Hauptstreams kann einige Sekunden dauern und darf
         # die übrigen Anfragen nicht blockieren.
-        await run_in_threadpool(
-            lambda: action(
-                source_id=source_id,
-                actor=request.state.user["username"],
-            )
-        )
+        await run_in_threadpool(lambda: action(source_id=source_id, actor=audit_name(user)))
     except RuntimeError as exc:
         return {"success": False, "error": str(exc)}
-    return {"success": True, "status": _status(source_id)}
+    status = next((item for item in service.statuses() if item.source_id == source_id), None)
+    return {"success": True, "status": status}
 
 
 @router.post("/sources/{source_id}/start", dependencies=[CAPTURE])
-async def start(source_id: str, request: Request):
-    return await _control(recording_service.start, source_id, request)
+async def start(source_id: str, user: User, service: Recordings, config: Config):
+    return await _control(service.start, service, source_id, user, config)
 
 
 @router.post("/sources/{source_id}/stop", dependencies=[CAPTURE])
-async def stop(source_id: str, request: Request):
-    return await _control(recording_service.stop, source_id, request)
+async def stop(source_id: str, user: User, service: Recordings, config: Config):
+    return await _control(service.stop, service, source_id, user, config)
 
 
 @router.get("/files", dependencies=[need(("media", VIEW))])
-async def files(request: Request):
+async def files(user: User, library: RecordingFiles, config: Config):
+    return visible_media(user, library.list(), config)
 
-    return visible_media(request.state.user, recording_library.list(), config)
+
+def _file(library, filename: str):
+    file = library.get_file(filename)
+    if file is None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    return file
 
 
 @router.get("/download/{filename}", dependencies=[need(("media", VIEW))])
-async def download(filename: str, request: Request):
-    require_media_access(request.state.user, filename, config)
-
-    file = recording_library.get_file(filename)
-
-    if file is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Aufnahme nicht gefunden.",
-        )
-
-    return FileResponse(
-        path=file,
-        filename=file.name,
-        media_type="video/mp4",
-    )
+async def download(filename: str, user: User, library: RecordingFiles, config: Config):
+    require_media_access(user, filename, config)
+    file = _file(library, filename)
+    return FileResponse(path=file, filename=file.name, media_type="video/mp4")
 
 
 @router.get("/play/{filename}", dependencies=[need(("media", VIEW))])
-async def play(filename: str, request: Request):
-    require_media_access(request.state.user, filename, config)
-
-    file = recording_library.get_file(filename)
-
-    if file is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Aufnahme nicht gefunden.",
-        )
-
-    return FileResponse(
-        path=file,
-        media_type="video/mp4",
-    )
+async def play(filename: str, user: User, library: RecordingFiles, config: Config):
+    require_media_access(user, filename, config)
+    return FileResponse(path=_file(library, filename), media_type="video/mp4")
 
 
 @router.get("/play-compatible/{filename}", dependencies=[need(("media", VIEW))])
-async def play_compatible(filename: str, request: Request):
-    require_media_access(request.state.user, filename, config)
+async def play_compatible(
+    filename: str, user: User, library: RecordingFiles, playback: Playback, config: Config,
+):
     """Liefert eine vollständig abgeschlossene, browserkompatible MP4-Datei."""
 
-    file = recording_library.get_file(filename)
-    if file is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Aufnahme nicht gefunden.",
-        )
-
+    require_media_access(user, filename, config)
+    file = _file(library, filename)
     try:
-        compatible = await run_in_threadpool(playback_cache.prepare, file)
+        compatible = await run_in_threadpool(playback.prepare, file)
     except PlaybackPreparationError as exc:
         # FFmpeg-Ausgabe enthält Serverpfade: nur ins Protokoll.
         logger.warning("Aufnahme %s nicht aufbereitet: %s", file.name, exc)
@@ -145,48 +106,36 @@ async def play_compatible(filename: str, request: Request):
                 "Bitte herunterladen und lokal abspielen."
             ),
         ) from exc
-
-    return FileResponse(
-        path=compatible,
-        media_type="video/mp4",
-        filename=None,
-    )
+    return FileResponse(path=compatible, media_type="video/mp4", filename=None)
 
 
 @router.delete("/{filename}", dependencies=[need(("media", VIEW))])
-async def delete(filename: str, request: Request):
-    require_media_access(request.state.user, filename, config, level="admin")
-    file = recording_library.get_file(filename)
-    success = recording_library.delete(filename)
+async def delete(
+    filename: str, user: User, library: RecordingFiles, playback: Playback,
+    config: Config, events: EventLog,
+):
+    require_media_access(user, filename, config, level="admin")
+    file = library.get_file(filename)
+    success = library.delete(filename)
     if success:
-        server_event_log.record(
+        events.record(
             "warning",
             f"🗑 Aufnahme gelöscht · {filename}",
-            actor=request.state.user["username"],
+            actor=audit_name(user),
             organization_id=media_organization(filename, config),
         )
-
     if success and file is not None:
-        await run_in_threadpool(playback_cache.remove, file)
-
-    return {
-        "success": success,
-    }
+        await run_in_threadpool(playback.remove, file)
+    return {"success": success}
 
 
 @router.put("/{filename}/protected", dependencies=[need(("media", VIEW))])
-async def set_protected(filename: str, request: ProtectionRequest, http: Request):
+async def set_protected(
+    filename: str, payload: ProtectionRequest, user: User, library: RecordingFiles, config: Config,
+):
     """Aufnahme vor automatischer Bereinigung schützen oder freigeben."""
 
-    require_media_access(http.state.user, filename, config, level="operate")
-
-    if not recording_library.set_protected(filename, request.protected):
-        raise HTTPException(
-            status_code=404,
-            detail="Aufnahme nicht gefunden.",
-        )
-
-    return {
-        "success": True,
-        "protected": request.protected,
-    }
+    require_media_access(user, filename, config, level="operate")
+    if not library.set_protected(filename, payload.protected):
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    return {"success": True, "protected": payload.protected}

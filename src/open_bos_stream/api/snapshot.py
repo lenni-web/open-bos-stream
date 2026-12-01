@@ -2,17 +2,15 @@
 Snapshot API
 """
 
-from fastapi import APIRouter, HTTPException, Request
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from open_bos_stream.core.container import (
-    config,
-    server_event_log,
-    snapshot_library,
-    snapshot_service,
-)
+from open_bos_stream.api.deps import Config, EventLog, SnapshotFiles, Snapshots, User
+from open_bos_stream.auth.identity import audit_name
 from open_bos_stream.auth.media_access import (
     media_organization,
     require_capture_access,
@@ -29,18 +27,22 @@ router = APIRouter(
     tags=["Snapshot"],
 )
 
+# Fehlende Dateien beantworten diese Routen bisher mit 200 und
+# success=False (anders als die Aufnahmen); die Oberfläche erwartet das.
+NOT_FOUND = {"success": False, "error": "Datei nicht gefunden"}
+
 
 class ProtectionRequest(BaseModel):
     protected: bool
 
 
 @router.post("/sources/{source_id}", dependencies=[CAPTURE])
-async def create(source_id: str, request: Request):
+async def create(source_id: str, user: User, service: Snapshots, config: Config, events: EventLog):
     """Neuen Snapshot einer Drohne erstellen."""
 
-    require_capture_access(request.state.user, source_id, config)
+    require_capture_access(user, source_id, config)
     try:
-        filename = await run_in_threadpool(snapshot_service.create, source_id)
+        filename = await run_in_threadpool(service.create, source_id)
     except (RuntimeError, TimeoutError) as exc:
         raise HTTPException(
             status_code=409,
@@ -49,98 +51,71 @@ async def create(source_id: str, request: Request):
                 "message": str(exc),
             },
         ) from exc
-
-    server_event_log.record(
+    events.record(
         "info",
         f"📸 Snapshot erstellt · {filename.name}",
-        actor=request.state.user["username"],
+        actor=audit_name(user),
         organization_id=media_organization(filename.name, config),
     )
     return {
         "success": True,
         "filename": filename.name,
-        "status": snapshot_service.status,
+        "status": service.status,
     }
 
 
 @router.get("/files", dependencies=[need(("media", VIEW))])
-async def files(request: Request):
+async def files(user: User, library: SnapshotFiles, config: Config):
     """Snapshots der Drohnen, die dieses Konto verwalten darf."""
 
-    return visible_media(request.state.user, snapshot_library.list(), config)
+    return visible_media(user, library.list(), config)
 
 
 @router.get("/download/{filename}", dependencies=[need(("media", VIEW))])
-async def download(filename: str, request: Request):
-    require_media_access(request.state.user, filename, config)
+async def download(filename: str, user: User, library: SnapshotFiles, config: Config):
     """Snapshot herunterladen."""
 
-    file = snapshot_library.get_file(filename)
-
+    require_media_access(user, filename, config)
+    file = library.get_file(filename)
     if file is None:
-        return {
-            "success": False,
-            "error": "Datei nicht gefunden",
-        }
-
-    return FileResponse(
-        path=file,
-        filename=file.name,
-        media_type="image/jpeg",
-    )
+        return NOT_FOUND
+    return FileResponse(path=file, filename=file.name, media_type="image/jpeg")
 
 
 @router.get("/view/{filename}", dependencies=[need(("media", VIEW))])
-async def view(filename: str, request: Request):
-    require_media_access(request.state.user, filename, config)
+async def view(filename: str, user: User, library: SnapshotFiles, config: Config):
     """Snapshot anzeigen."""
 
-    file = snapshot_library.get_file(filename)
-
+    require_media_access(user, filename, config)
+    file = library.get_file(filename)
     if file is None:
-        return {
-            "success": False,
-            "error": "Datei nicht gefunden",
-        }
-
-    return FileResponse(
-        path=file,
-        media_type="image/jpeg",
-    )
+        return NOT_FOUND
+    return FileResponse(path=file, media_type="image/jpeg")
 
 
 @router.delete("/{filename}", dependencies=[need(("media", VIEW))])
-async def delete(filename: str, request: Request):
+async def delete(filename: str, user: User, library: SnapshotFiles, config: Config, events: EventLog):
     """Snapshot löschen."""
 
-    require_media_access(request.state.user, filename, config, level="admin")
-    success = snapshot_library.delete(filename)
+    require_media_access(user, filename, config, level="admin")
+    success = library.delete(filename)
     if success:
-        server_event_log.record(
+        events.record(
             "warning",
             f"🗑 Snapshot gelöscht · {filename}",
-            actor=request.state.user["username"],
+            actor=audit_name(user),
             organization_id=media_organization(filename, config),
         )
-
-    return {
-        "success": success,
-    }
+    return {"success": success}
 
 
 @router.put("/{filename}/protected", dependencies=[need(("media", VIEW))])
-async def set_protected(filename: str, request: ProtectionRequest, http: Request):
+async def set_protected(
+    filename: str, payload: ProtectionRequest, user: User, library: SnapshotFiles, config: Config,
+):
     """Snapshot vor automatischer Bereinigung schützen oder freigeben."""
 
-    require_media_access(http.state.user, filename, config, level="operate")
-
-    if not snapshot_library.set_protected(filename, request.protected):
-        raise HTTPException(
-            status_code=404,
-            detail="Snapshot nicht gefunden.",
-        )
-
-    return {
-        "success": True,
-        "protected": request.protected,
-    }
+    require_media_access(user, filename, config, level="operate")
+    if not library.set_protected(filename, payload.protected):
+        raise HTTPException(status_code=404, detail="Snapshot nicht gefunden.")
+    return {"success": True, "protected": payload.protected}

@@ -306,8 +306,7 @@ def _fake_hardware(monkeypatch, directory: Path) -> None:
 def world(template: Path, tmp_path: Path, monkeypatch):
     from open_bos_stream.api import (
         checklists as checklists_api, config as config_api, dashboard, dji as dji_api,
-        guest as guest_api, incidents as incidents_api, organizations as organizations_api,
-        recording, snapshot,
+        guest as guest_api,
     )
     from open_bos_stream.core import container
 
@@ -321,7 +320,7 @@ def world(template: Path, tmp_path: Path, monkeypatch):
 
     # Umgestellte Router lesen das Protokoll aus dem Container (api/deps.py).
     monkeypatch.setattr(container, "server_event_log", ServerEventLog(None))
-    for module in (config_api, dashboard, dji_api, guest_api, recording, snapshot):
+    for module in (config_api, dashboard, dji_api, guest_api):
         monkeypatch.setattr(module, "server_event_log", ServerEventLog(None))
     sources = _sources(ids)
     monkeypatch.setattr(container.config, "sources", sources)

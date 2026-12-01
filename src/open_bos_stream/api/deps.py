@@ -14,8 +14,9 @@ Die angemeldete Person setzt ``AuthMiddleware`` in ``request.state.user``;
 ob sie die Route überhaupt aufrufen darf, prüfen die Abhängigkeiten aus
 ``auth/roles.py``. Diese Funktionen liefern sie nur aus.
 
-Umgestellt sind bisher ``api/organizations.py`` und ``api/incidents.py``;
-die übrigen Router importieren noch direkt aus dem Container.
+Umgestellt sind bisher die Router für Organisationen, Einsätze, Aufnahmen,
+Snapshots, Medien, Stream, Weiterleitungen, System, Benachrichtigungen und
+Karte; die übrigen importieren noch direkt aus dem Container.
 """
 
 from __future__ import annotations
@@ -29,15 +30,30 @@ from open_bos_stream.auth.permissions import is_guest
 from open_bos_stream.auth.rate_limit import LoginRateLimiter
 from open_bos_stream.auth.service import AuthService
 from open_bos_stream.core import container
+from open_bos_stream.core.config_apply import ConfigApplyService
 from open_bos_stream.core.event_log import ServerEventLog
 from open_bos_stream.core.models import AppConfig
 from open_bos_stream.incidents.map import IncidentMap
 from open_bos_stream.incidents.service import IncidentService
 from open_bos_stream.incidents.views import IncidentViews
+from open_bos_stream.map.basemaps import BasemapService
+from open_bos_stream.map.dipul import DipulService
+from open_bos_stream.media.library import MediaLibrary
 from open_bos_stream.notifications.account_mail import AccountMailService
 from open_bos_stream.notifications.push_service import PushService
+from open_bos_stream.notifications.service import NotificationService
 from open_bos_stream.org.access import OrgAccess
 from open_bos_stream.org.service import OrgService
+from open_bos_stream.recording.library import RecordingLibrary
+from open_bos_stream.recording.playback import RecordingPlaybackCache
+from open_bos_stream.recording.service import RecordingService
+from open_bos_stream.snapshot.library import SnapshotLibrary
+from open_bos_stream.snapshot.service import SnapshotService
+from open_bos_stream.stream.service import StreamService
+from open_bos_stream.stream_output.service import StreamOutputService
+from open_bos_stream.system.administration import SystemAdministrationService
+from open_bos_stream.system.health import HealthService
+from open_bos_stream.system.info import SystemInfoService
 
 # ---------------------------------------------------------
 # Angemeldete Person
@@ -103,6 +119,66 @@ def login_rate_limiter() -> LoginRateLimiter:
     return container.login_rate_limiter
 
 
+def notification_service() -> NotificationService:
+    return container.notification_service
+
+
+def config_apply_service() -> ConfigApplyService:
+    return container.config_apply_service
+
+
+def recording_service() -> RecordingService:
+    return container.recording_service
+
+
+def recording_library() -> RecordingLibrary:
+    return container.recording_library
+
+
+def playback_cache() -> RecordingPlaybackCache:
+    return container.playback_cache
+
+
+def snapshot_service() -> SnapshotService:
+    return container.snapshot_service
+
+
+def snapshot_library() -> SnapshotLibrary:
+    return container.snapshot_library
+
+
+def media_library() -> MediaLibrary:
+    return container.media_library
+
+
+def stream_service() -> StreamService:
+    return container.stream_service
+
+
+def stream_output_service() -> StreamOutputService:
+    return container.stream_output_service
+
+
+def health_service() -> HealthService:
+    return container.health_service
+
+
+def system_info_service() -> SystemInfoService:
+    return container.system_info_service
+
+
+def system_administration_service() -> SystemAdministrationService:
+    return container.system_administration_service
+
+
+def dipul_service() -> DipulService:
+    return container.dipul_service
+
+
+def basemap_service() -> BasemapService:
+    return container.basemap_service
+
+
 # ---------------------------------------------------------
 # Zusammengesetzte Dienste
 # ---------------------------------------------------------
@@ -151,3 +227,18 @@ GuestLinks = Annotated[GuestLinkStore, Depends(guest_link_store)]
 Push = Annotated[PushService, Depends(push_service)]
 AccountMails = Annotated[AccountMailService, Depends(account_mail_service)]
 RateLimiter = Annotated[LoginRateLimiter, Depends(login_rate_limiter)]
+Notifications = Annotated[NotificationService, Depends(notification_service)]
+ConfigApply = Annotated[ConfigApplyService, Depends(config_apply_service)]
+Recordings = Annotated[RecordingService, Depends(recording_service)]
+RecordingFiles = Annotated[RecordingLibrary, Depends(recording_library)]
+Playback = Annotated[RecordingPlaybackCache, Depends(playback_cache)]
+Snapshots = Annotated[SnapshotService, Depends(snapshot_service)]
+SnapshotFiles = Annotated[SnapshotLibrary, Depends(snapshot_library)]
+MediaFiles = Annotated[MediaLibrary, Depends(media_library)]
+Stream = Annotated[StreamService, Depends(stream_service)]
+StreamOutputs = Annotated[StreamOutputService, Depends(stream_output_service)]
+Health = Annotated[HealthService, Depends(health_service)]
+SystemInfo = Annotated[SystemInfoService, Depends(system_info_service)]
+SystemAdministration = Annotated[SystemAdministrationService, Depends(system_administration_service)]
+Dipul = Annotated[DipulService, Depends(dipul_service)]
+Basemaps = Annotated[BasemapService, Depends(basemap_service)]

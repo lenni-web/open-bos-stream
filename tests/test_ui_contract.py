@@ -335,7 +335,7 @@ def test_media_player_has_compatibility_fallback() -> None:
     assert "/recording/play-compatible/" in media
     assert '@router.get("/play-compatible/{filename}", dependencies=[need(("media", VIEW))])' in recording
     assert "RecordingPlaybackCache" in container
-    assert "run_in_threadpool(playback_cache.prepare" in recording
+    assert "run_in_threadpool(playback.prepare" in recording
 
 
 def test_dashboard_polling_does_not_block_event_loop() -> None:
@@ -343,7 +343,7 @@ def test_dashboard_polling_does_not_block_event_loop() -> None:
     system = (ROOT / "api" / "system.py").read_text(encoding="utf-8")
 
     assert "run_in_threadpool(dashboard_service.status)" in dashboard
-    assert "run_in_threadpool(health_service.health)" in system
+    assert "run_in_threadpool(health.health)" in system
 
 
 def test_each_source_player_recovers_independently() -> None:

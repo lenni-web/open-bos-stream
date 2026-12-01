@@ -1,18 +1,16 @@
 import logging
 from dataclasses import asdict
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from open_bos_stream.core.container import config as runtime_config
+from open_bos_stream.api.deps import Basemaps, Dipul, runtime_config
 from open_bos_stream.map import MapService
 from open_bos_stream.map.service import DEFAULT_CENTER
 from open_bos_stream.map.dipul import (
     ATTRIBUTION as DIPUL_ATTRIBUTION,
     LICENSE_URL as DIPUL_LICENSE_URL,
     MAP_TOOL_URL as DIPUL_MAP_TOOL_URL,
-    DipulService,
     DipulUnavailableError,
 )
 from open_bos_stream.map.mbtiles import MBTilesError
@@ -21,12 +19,10 @@ from open_bos_stream.map.basemaps import (
     AERIAL_MAX_ZOOM,
     AERIAL_MIN_ZOOM,
     BASEMAP_ATTRIBUTION,
-    BasemapService,
     BasemapUnavailableError,
     aerial_attribution,
 )
 from open_bos_stream.auth.roles import GUEST
-from open_bos_stream.map.tile_cache import TileDiskCache
 
 logger = logging.getLogger(__name__)
 
@@ -36,17 +32,7 @@ router = APIRouter(
     tags=["map"],
 )
 
-dipul_service = DipulService()
-basemap_service = BasemapService(
-    aerial_cache=(
-        TileDiskCache(
-            Path(runtime_config.map.aerial_cache_path),
-            int(runtime_config.map.aerial_cache_gb * 1024 ** 3),
-        )
-        if runtime_config.map.aerial_cache_gb > 0
-        else None
-    )
-)
+# Geozonen- und Grundkartendienst kommen aus dem Container (api/deps.py).
 
 ONLINE_CACHE_HEADERS = {"Cache-Control": "public, max-age=86400"}
 
@@ -55,7 +41,7 @@ def _service() -> MapService:
     # Laufzeitkonfiguration statt bei jeder Kachelanfrage die YAML-Datei
     # neu zu lesen; gespeicherte Änderungen übernimmt ConfigApplyService.
     return MapService(
-        runtime_config.map,
+        runtime_config().map,
     )
 
 def _default_map(service: MapService) -> tuple[str, object]:
@@ -327,9 +313,9 @@ def map_layer(name: str) -> dict:
 # ---------------------------------------------------------
 
 @router.get("/dipul/layers")
-def dipul_layers() -> dict:
+def dipul_layers(dipul: Dipul) -> dict:
     return {
-        "groups": dipul_service.groups(),
+        "groups": dipul.groups(),
         "attribution": DIPUL_ATTRIBUTION,
         "license_url": DIPUL_LICENSE_URL,
         "map_tool_url": DIPUL_MAP_TOOL_URL,
@@ -337,9 +323,9 @@ def dipul_layers() -> dict:
 
 
 @router.get("/dipul/tiles/{group}/{z}/{x}/{y}.png")
-async def dipul_tile(group: str, z: int, x: int, y: int) -> Response:
+async def dipul_tile(group: str, z: int, x: int, y: int, dipul: Dipul) -> Response:
     try:
-        data = await run_in_threadpool(dipul_service.tile, group, z, x, y)
+        data = await run_in_threadpool(dipul.tile, group, z, x, y)
     except KeyError as exc:
         raise HTTPException(
             status_code=404,
@@ -361,13 +347,14 @@ async def dipul_tile(group: str, z: int, x: int, y: int) -> Response:
 async def dipul_info(
     lng: float,
     lat: float,
+    dipul: Dipul,
     zoom: float = 12,
     groups: str = Query(default=""),
 ) -> dict:
     group_ids = [item for item in groups.split(",") if item]
     try:
         zones = await run_in_threadpool(
-            dipul_service.feature_info,
+            dipul.feature_info,
             lng,
             lat,
             zoom,
@@ -399,7 +386,7 @@ online_router = APIRouter(
 def basemaps() -> dict:
     """Verfügbare Grundkarten und die Voreinstellung des Servers."""
 
-    settings = runtime_config.map
+    settings = runtime_config().map
     service = _service()
     options = []
     if settings.online:
@@ -448,7 +435,7 @@ def basemaps() -> dict:
 
 
 def _require_online() -> None:
-    if not runtime_config.map.online:
+    if not runtime_config().map.online:
         raise HTTPException(
             status_code=404,
             detail="Online-Karten sind ausgeschaltet.",
@@ -456,10 +443,10 @@ def _require_online() -> None:
 
 
 @online_router.get("/basemap/style/{variant}.json")
-async def basemap_style(variant: str) -> dict:
+async def basemap_style(variant: str, basemaps: Basemaps) -> dict:
     _require_online()
     try:
-        return await run_in_threadpool(basemap_service.style, variant)
+        return await run_in_threadpool(basemaps.style, variant)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Unbekannter Kartenstil.") from exc
     except BasemapUnavailableError as exc:
@@ -467,10 +454,10 @@ async def basemap_style(variant: str) -> dict:
 
 
 @online_router.get("/basemap/tiles/{z}/{x}/{y}.pbf")
-async def basemap_tile(z: int, x: int, y: int) -> Response:
+async def basemap_tile(z: int, x: int, y: int, basemaps: Basemaps) -> Response:
     _require_online()
     try:
-        data = await run_in_threadpool(basemap_service.tile, z, x, y)
+        data = await run_in_threadpool(basemaps.tile, z, x, y)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except BasemapUnavailableError as exc:
@@ -485,11 +472,11 @@ async def basemap_tile(z: int, x: int, y: int) -> Response:
 
 
 @online_router.get("/basemap/fonts/{fontstack}/{glyph_range}.pbf")
-async def basemap_font(fontstack: str, glyph_range: str) -> Response:
+async def basemap_font(fontstack: str, glyph_range: str, basemaps: Basemaps) -> Response:
     _require_online()
     try:
         data = await run_in_threadpool(
-            basemap_service.font,
+            basemaps.font,
             fontstack,
             glyph_range,
         )
@@ -505,11 +492,11 @@ async def basemap_font(fontstack: str, glyph_range: str) -> Response:
 
 
 @online_router.get("/basemap/sprites/{filename}")
-async def basemap_sprite(filename: str) -> Response:
+async def basemap_sprite(filename: str, basemaps: Basemaps) -> Response:
     _require_online()
     try:
         data, media_type = await run_in_threadpool(
-            basemap_service.sprite,
+            basemaps.sprite,
             filename,
         )
     except KeyError as exc:
@@ -524,18 +511,18 @@ async def basemap_sprite(filename: str) -> Response:
 
 
 @online_router.get("/aerial/status")
-def aerial_status() -> dict:
+def aerial_status(basemaps: Basemaps) -> dict:
     """Ob der Luftbilddienst zuletzt erreichbar war (für den Kartenhinweis)."""
 
     _require_online()
-    return {"available": basemap_service.aerial_available()}
+    return {"available": basemaps.aerial_available()}
 
 
 @online_router.get("/aerial/tiles/{z}/{x}/{y}.webp")
-async def aerial_tile(z: int, x: int, y: int) -> Response:
+async def aerial_tile(z: int, x: int, y: int, basemaps: Basemaps) -> Response:
     _require_online()
     try:
-        data = await run_in_threadpool(basemap_service.aerial_tile, z, x, y)
+        data = await run_in_threadpool(basemaps.aerial_tile, z, x, y)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except BasemapUnavailableError as exc:

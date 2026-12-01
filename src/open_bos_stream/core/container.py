@@ -4,6 +4,8 @@ Application Container
 Erzeugt alle Singleton-Services der Anwendung.
 """
 
+from pathlib import Path
+
 from open_bos_stream.core.config import ConfigLoader
 from open_bos_stream.core.config_apply import ConfigApplyService
 from open_bos_stream.core.config_preflight import ConfigPreflightValidator
@@ -11,6 +13,9 @@ from open_bos_stream.core.paths import config_path
 from open_bos_stream.core.process import ProcessRunner
 
 from open_bos_stream.dashboard.service import DashboardService
+from open_bos_stream.map.basemaps import BasemapService
+from open_bos_stream.map.dipul import DipulService
+from open_bos_stream.map.tile_cache import TileDiskCache
 from open_bos_stream.display.manager import DisplayManager
 from open_bos_stream.web_access.manager import WebAccessManager
 from open_bos_stream.mediamtx.client import MediaMTXClient
@@ -198,6 +203,23 @@ account_mail_service = AccountMailService(
     auth_service,
     notification_service,
     event_log=server_event_log,
+)
+
+# ---------------------------------------------------------
+# Karte
+# ---------------------------------------------------------
+
+dipul_service = DipulService()
+# Luftbild-Cache nur mit Größe > 0; geändert wirkt er nach einem Neustart.
+basemap_service = BasemapService(
+    aerial_cache=(
+        TileDiskCache(
+            Path(config.map.aerial_cache_path),
+            int(config.map.aerial_cache_gb * 1024 ** 3),
+        )
+        if config.map.aerial_cache_gb > 0
+        else None
+    )
 )
 
 # Einheitliche Dokumente des Landkreises (Checklisten-Modul).

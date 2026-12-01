@@ -145,7 +145,7 @@ def test_aerial_service_errors_are_reported() -> None:
 def client(monkeypatch):
     from fastapi.testclient import TestClient
 
-    from open_bos_stream.api import map as map_api
+    from open_bos_stream.core import container
     from open_bos_stream.core.container import auth_service, config
     from open_bos_stream.main import app
 
@@ -158,7 +158,7 @@ def client(monkeypatch):
     )
     monkeypatch.setattr(type(auth_service), "configured", property(lambda self: True))
     monkeypatch.setattr(
-        map_api,
+        container,
         "basemap_service",
         BasemapService(
             fetch=fake(

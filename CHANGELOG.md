@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Changed
+- Intern: Weitere Router holen Person und Dienste über `api/deps.py` statt
+  über Importe aus dem Container: Aufnahmen, Snapshots, Medien, Stream,
+  Weiterleitungen, System, Benachrichtigungen und Karte. Geozonen- und
+  Grundkartendienst entstehen jetzt im Container statt im Karten-Router.
+
 ---
 
 ## [0.28.14] - 2026-12-01
