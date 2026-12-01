@@ -11,6 +11,22 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.28.21] - 2026-12-01
+
+Linse des DJI-Livebilds wird in Pilot 2 gewählt.
+
+### Changed
+- DJI-Livebild: Die Knöpfe für Weitwinkel, Zoom und Wärmebild entfallen. Pilot 2
+  beantwortet den Linsenwechsel von außen nicht (mit der Mavic 3T geprüft);
+  das Livebild folgt der in Pilot 2 gewählten Kamera. Ein Hinweis unter dem
+  Livebild nennt die verfügbaren Linsen.
+
+### Fixed
+- DJI-Livebild: Antwortet die Fernsteuerung nicht auf einen Qualitätswechsel,
+  steht nach 15 Sekunden ein Hinweis unter dem Livebild.
+
+---
+
 ## [0.28.20] - 2026-12-01
 
 Lesbares Livebild-Fenster auf der Einsatzkarte, Fehler beim Linsenwechsel

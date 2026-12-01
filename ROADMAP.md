@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.21** (2026-12-01): Linse des DJI-Livebilds folgt Pilot 2 (Knöpfe
+  entfallen), Hinweis bei fehlender Antwort zur Qualität
 - **0.28.20** (2026-12-01): Livebild-Fenster der Einsatzkarte lesbar und
   innerhalb der Karte, Fehler beim Linsenwechsel sichtbar
 - **0.28.19** (2026-12-01): DJI-Fernsteuerung meldet sich nach erneutem
