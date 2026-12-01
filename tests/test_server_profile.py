@@ -16,7 +16,7 @@ def read(path: str) -> str:
 
 
 def test_release_version_is_0_12_1() -> None:
-    assert VERSION == "0.28.22"
+    assert VERSION == "0.28.23"
 
 
 def test_server_profile_can_be_selected_from_environment(
@@ -108,6 +108,9 @@ def test_installer_manages_mediamtx_in_both_profiles() -> None:
     assert 'mediamtx.${PROFILE}.yml' in installer
     assert "sudo systemctl enable mediamtx.service" in installer
     assert "sudo systemctl restart mediamtx.service" in installer
+    # Nur bei Änderungen neu starten, sonst reißen laufende Livebilder ab.
+    assert 'MEDIAMTX_STAMP="${PROFILE_DIR}/mediamtx.started.sha256"' in installer
+    assert '"${TARGET_MEDIAMTX_CONFIG}"' in installer.split("MEDIAMTX_FINGERPRINT=")[1]
     assert "/usr/local/bin/mediamtx" in installer
     assert "/home/streampi/mediamtx" in installer
     assert 'getent passwd "${SERVICE_USER}"' in installer

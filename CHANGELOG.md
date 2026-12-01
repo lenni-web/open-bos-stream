@@ -11,6 +11,37 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.28.23] - 2026-12-01
+
+Flächen aus Pilot 2 als Quadrant übernehmen; Livebilder überstehen Updates.
+Das erste Update auf diese Version startet MediaMTX noch einmal neu.
+
+### Added
+- Einsatzkarte: Flächen aus Pilot 2 stehen gesondert im Bedienfeld („Aus
+  Pilot 2: 1 Fläche · 0,4 ha – nicht eingerechnet“), wenn sie seit
+  Einsatzbeginn und nahe am Einsatz gezeichnet wurden. „Als Quadrant
+  übernehmen“ macht daraus einen Quadranten mit Status, Zuständigkeit und
+  Eintrag im Einsatzprotokoll; die Zeichnung entfällt.
+
+### Fixed
+- Einsatzkarte: Flächen aus Pilot 2 sind ringsum umrandet; Pilot 2 schickt
+  den Ring ohne den Endpunkt, die letzte Kante fehlte.
+- Zeichnungen aus Pilot 2 tragen in Pilot 2 und auf der Einsatzkarte den
+  Kurznamen der Wehr statt des Namens der angemeldeten Person, auch bereits
+  gespeicherte. Das Konto bleibt intern am Element vermerkt.
+- DJI-Livebild: Nach einem Neustart des Servers (z. B. Update) wird ein
+  Livebild, das weiter ankommt, als laufend übernommen. Bisher hielt der
+  Server es für gestoppt, und der Autostart schickte einen zweiten
+  Startbefehl; das Livebild musste von Hand gestoppt und neu gestartet werden.
+- Update: MediaMTX startet nur noch neu, wenn sich Programm, Dienst oder
+  Konfiguration geändert haben. Bisher trennte jedes Update laufende
+  Livebilder, und DJI Pilot 2 verband sich nicht von selbst wieder.
+- Aufnahmen: Endet eine Aufnahme durch einen Neustart des Servers, steht das
+  im Einsatzprotokoll („unterbrochen; wird in einer neuen Datei
+  fortgesetzt“). So erklärt sich, warum ein Einsatz dann zwei Dateien hat.
+
+---
+
 ## [0.28.22] - 2026-12-01
 
 Zeichnungen aus Pilot 2 auf der Einsatzkarte, Wehr statt Person in Pilot 2.

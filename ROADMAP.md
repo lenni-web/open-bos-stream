@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.23** (2026-12-01): Flächen aus Pilot 2 als Quadrant übernehmen,
+  MediaMTX nur bei Änderungen neu starten, Livebild und Aufnahme nach Neustart
 - **0.28.22** (2026-12-01): Ebene „Aus Pilot 2“ auf der Einsatzkarte,
   Kurzname der Wehr statt Kontoname in Pilot 2, Auswahl „Zuständig“ bleibt offen
 - **0.28.21** (2026-12-01): Linse des DJI-Livebilds folgt Pilot 2 (Knöpfe
