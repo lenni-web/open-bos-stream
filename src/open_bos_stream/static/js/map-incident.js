@@ -463,6 +463,7 @@ function incidentMapToolsHTML() {
 
 // Namen der Drohnen, die als Zuständige wählbar sind.
 async function incidentMapLoadDrones() {
+    const before = JSON.stringify(incidentMap.drones);
     const [dji, sources] = await Promise.allSettled([
         incidentMapFetch("/api/dji/devices"),
         incidentMapFetch("/api/drones/sources"),
@@ -481,12 +482,28 @@ async function incidentMapLoadDrones() {
             .map(item => item.name));
     }
     // Nur die Auswahlliste auffrischen, laufende Eingaben bleiben erhalten.
+    // Neue Optionen schließen eine geöffnete Liste: deshalb nur bei echten
+    // Änderungen und erst, wenn die Liste zu ist.
+    if (JSON.stringify(incidentMap.drones) === before) {
+        return;
+    }
     const select = document.getElementById("incident-assignee-choice");
-    if (select) {
+    if (!select) {
+        return;
+    }
+    const refresh = () => {
+        if (!select.isConnected) {
+            return;
+        }
         const manual = select.value === INCIDENT_MAP_MANUAL;
         const input = document.getElementById("incident-assignee");
         select.innerHTML = incidentMapAssigneeOptions(input.value, manual && select.dataset.chosen === "1");
         input.hidden = select.value !== INCIDENT_MAP_MANUAL;
+    };
+    if (document.activeElement === select) {
+        select.addEventListener("blur", refresh, {once: true});
+    } else {
+        refresh();
     }
 }
 
