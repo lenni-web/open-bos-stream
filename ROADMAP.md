@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.16** (2026-12-01): Intern: Anmeldung, MediaMTX und Konfiguration
+  auf gemeinsame Abhängigkeiten, Container entsteht erst beim Start
 - **0.28.15** (2026-12-01): Intern: 13 weitere Router auf gemeinsame
   Abhängigkeiten, DJI-Anbindung als eigener Laufzeitdienst
 - **0.28.14** (2026-12-01): Intern: Organisations- und Einsatz-Router auf

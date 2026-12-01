@@ -9,6 +9,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.16] - 2026-12-01
+
 ### Changed
 - Intern: Auch Anmeldung, MediaMTX-Prüfung, Startseite, Übersicht,
   Konfiguration und Push-Benachrichtigungen holen Person und Dienste über
