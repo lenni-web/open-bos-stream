@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.29.0] - 2026-12-01
+
+Neue Funktionsübersicht auf zwei Seiten; intern aufgeräumt.
+
 ### Changed
 - Die Funktionsübersicht auf der Anmeldeseite hat zwei Seiten und den Stand
   0.29: Seite 1 mit dem Überblick (DJI-Anbindung, Einsatzkarte und Betrieb

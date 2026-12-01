@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.29.0** (2026-12-01): Funktionsübersicht auf zwei Seiten (Stand 0.29),
+  Pakete aufgeräumt, Hinweise für die Entwicklung in `CLAUDE.md`
 - **0.28.27** (2026-12-01): Videos im Einsatz im eigenen Player mit
   Schließen-Knopf statt als Download (iPhone-App)
 - **0.28.26** (2026-12-01): Akkustand der Fernsteuerung, übersichtlichere
