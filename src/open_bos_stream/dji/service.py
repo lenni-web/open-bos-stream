@@ -943,7 +943,8 @@ class DroneService:
                 drone["state"] = self._state(serial, now)
                 if device["gateway_serial"]:
                     state = self._state(device["gateway_serial"], now)
-                    if "latitude" in state:
+                    # Auch ohne GPS: Der Akkustand der Fernsteuerung zählt.
+                    if state["online"]:
                         drone["controller"] = {key: state.get(key) for key in ("latitude", "longitude", "battery")}
         return {"drones": list(drones.values()), "persons": self.persons(incident["id"]), "last": last}
 

@@ -9,6 +9,11 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Added
+- DJI: Akkustand der Fernsteuerung auf der Einsatzkarte (am Pilot-Symbol und
+  in der Drohnenzeile, „Fernsteuerung 74 %“) und auf der Seite „Drohnen“ –
+  auch, wenn die Fernsteuerung keine GPS-Position meldet.
+
 ---
 
 ## [0.28.25] - 2026-12-01

@@ -65,6 +65,11 @@ function droneValues(state) {
 }
 
 // Ein Gerät meldet auch dann weiter, wenn es nichts Neues misst.
+// Akkustand der Fernsteuerung, z. B. „Fernsteuerung 74 %“ (leer ohne Wert).
+function controllerBattery(controller) {
+    return controller?.battery != null ? `Fernsteuerung ${controller.battery} %` : "";
+}
+
 function personLabel(person) {
     const minutes = Math.floor((person.age || 0) / 60);
     return minutes ? `${person.name} · Stand vor ${minutes} min` : person.name;
@@ -84,11 +89,12 @@ function droneMapRenderMarkers() {
                 detail: droneValues(state),
             });
         }
-        if (drone.controller) {
+        if (drone.controller?.latitude != null && drone.controller?.longitude != null) {
             wanted.set(`controller:${drone.serial}`, {
                 lngLat: [drone.controller.longitude, drone.controller.latitude],
                 kind: "controller",
                 label: `Pilot · ${drone.name}`,
+                detail: controllerBattery(drone.controller),
             });
         }
     });
@@ -136,9 +142,10 @@ function droneMapInfoHTML() {
     };
     let rows = droneMap.drones.filter(drone => drone.active).map(drone => {
         const state = drone.state || {};
-        const text = state.online
-            ? [state.mode, droneValues(state)].filter(Boolean).join(" · ") || "sendet"
-            : "keine Daten";
+        const text = [
+            state.online ? [state.mode, droneValues(state)].filter(Boolean).join(" · ") || "sendet" : "keine Daten",
+            controllerBattery(drone.controller),
+        ].filter(Boolean).join(" · ");
         return `<li><button class="map-unit-link" type="button" data-serial="${escapeHTML(drone.serial)}"
             onclick="droneMapFocus(this.dataset.serial)"><strong>${escapeHTML(drone.name)}</strong>
             <span>${escapeHTML(text)}</span></button>${streamButton(drone.source_id)}</li>`;

@@ -105,6 +105,7 @@ function renderDjiDevices() {
                 </div>
                 <small class="is-muted">${item.kind === "aircraft" ? "Drohne" : "Fernsteuerung"} ·
                     ${escapeHTML(item.model)} · ${escapeHTML(item.serial)}
+                    ${item.state.online && item.state.battery != null ? ` · Akku ${Number(item.state.battery)} %` : ""}
                     ${item.blocked ? " · gesperrt" : ""}</small>
                 ${item.kind === "aircraft" ? droneHistoryHTML("devices", item.serial) : ""}
                 ${item.kind === "aircraft" ? djiLiveHTML(item, data.profiles ?? []) : ""}

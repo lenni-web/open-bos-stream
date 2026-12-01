@@ -201,6 +201,11 @@ def test_live_positions_and_shared_locations_expire(setup) -> None:  # noqa: F81
     assert state["drones"][0]["state"]["online"]
     assert state["drones"][0]["track"] == [[9.5, 53.5]]
     assert state["drones"][0]["controller"]["latitude"] == 53.51
+
+    # Fernsteuerung ohne GPS: Der Akkustand kommt trotzdem an.
+    osd(service, serial=RC, latitude=0, longitude=0, battery=None, capacity_percent=74)
+    controller = service.positions(incident)["drones"][0]["controller"]
+    assert controller["battery"] == 74
     assert state["persons"][0]["accuracy"] == 12
     assert service.positions(incident, after=state["last"])["drones"][0]["track"] == []
 
