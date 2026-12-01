@@ -9,6 +9,18 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Changed
+- Die Funktionsübersicht auf der Anmeldeseite hat zwei Seiten und den Stand
+  0.29: Seite 1 mit dem Überblick (DJI-Anbindung, Einsatzkarte und Betrieb
+  aktualisiert), Seite 2 mit dem Lagebild in DJI Pilot 2, einem Einsatz von
+  der Alarmierung bis zur Ablage sowie Konten, Datensicherung, Karte,
+  Unterwegs und Technik.
+- Intern: Alle Pakete haben eine `__init__.py`; das Paket für die
+  Protokoll-Einrichtung heißt `log` statt `logging` (wie das Standardmodul).
+- Entwicklung: `CLAUDE.md` beschreibt den Aufbau (Container, `api/deps.py`,
+  Dienste, `core/paths.py`, `package-data`), Linter und Paketprüfung sowie
+  die Regel, dass Release-Commits keinen Code enthalten.
+
 ---
 
 ## [0.28.27] - 2026-12-01
@@ -63,6 +75,10 @@ Korrektur von 0.28.23: Diese Version startete nicht.
   0.28.23. Bitte 0.28.23 überspringen.
 
 ## [0.28.23] - 2026-12-01
+
+> **Nicht verwenden:** Diese Version startet nicht (Importfehler durch
+> versehentlich mitgenommene Teile einer unfertigen Änderung). Korrigiert in
+> 0.28.24 – bei einem Update oder Zurückrollen 0.28.23 überspringen.
 
 Flächen aus Pilot 2 als Quadrant übernehmen; Livebilder überstehen Updates.
 Das erste Update auf diese Version startet MediaMTX noch einmal neu.
