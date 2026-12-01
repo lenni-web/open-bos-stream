@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.26] - 2026-12-01
+
+Akku der Fernsteuerung und übersichtlichere Drohnen im Einsatz.
+
 ### Added
 - DJI: Akkustand der Fernsteuerung auf der Einsatzkarte (am Pilot-Symbol und
   in der Drohnenzeile, „Fernsteuerung 74 %“) und auf der Seite „Drohnen“ –

@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.26** (2026-12-01): Akkustand der Fernsteuerung, übersichtlichere
+  Darstellung „Drohnen im Einsatz“
 - **0.28.25** (2026-12-01): Verlauf von CPU und Arbeitsspeicher der letzten
   Stunde auf der Systemseite
 - **0.28.24** (2026-12-01): Korrektur von 0.28.23 (startete nicht)
