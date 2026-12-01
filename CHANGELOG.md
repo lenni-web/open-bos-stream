@@ -9,6 +9,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.18] - 2026-12-01
+
 ### Added
 - Entwicklung: Linter Ruff (`ruff check .`, Version fest in
   `requirements-dev.txt`) mit zurückhaltenden Regeln – unbenutzte, doppelte
