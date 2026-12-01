@@ -11,6 +11,17 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.28.25] - 2026-12-01
+
+Verlauf der Serverauslastung auf der Systemseite.
+
+### Added
+- Systemseite: Unter CPU und Arbeitsspeicher zeigt je ein kleiner Graph den
+  Verlauf der letzten Stunde mit Spitzenwert. Der Server misst alle
+  10 Sekunden und hält die Werte nur im Arbeitsspeicher; nach einem Neustart
+  beginnt der Verlauf leer. Die Linie färbt sich gelb oder rot ab denselben
+  Schwellen wie die Auslastungswarnung.
+
 ## [0.28.24] - 2026-12-01
 
 Korrektur von 0.28.23: Diese Version startete nicht.
