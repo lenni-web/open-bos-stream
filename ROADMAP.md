@@ -57,6 +57,9 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.29.1** (2026-12-01): Einsatzübersicht als Tabelle mit Filtern und
+  Suche, Einsatzansicht mit Kennzahlen und zwei Spalten, Maßstabsleiste auf
+  der Karte, einheitlich „Fernsteuerung“ bei DJI-Daten
 - **0.29.0** (2026-12-01): Funktionsübersicht auf zwei Seiten (Stand 0.29),
   Pakete aufgeräumt, Hinweise für die Entwicklung in `CLAUDE.md`
 - **0.28.27** (2026-12-01): Videos im Einsatz im eigenen Player mit

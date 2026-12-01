@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.29.1] - 2026-12-01
+
+Einsätze übersichtlicher, Maßstabsleiste auf der Karte.
+
 ### Changed
 - Einheitliche Begriffe für DJI: „Fernsteuerung“, wenn es um das Gerät oder
   die Herkunft von Daten geht, „DJI Pilot 2“ nur noch, wenn in der App etwas
