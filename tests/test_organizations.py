@@ -259,9 +259,7 @@ def test_wehr_admin_changes_only_own_sources(auth: AuthService) -> None:
 def api(auth: AuthService, tmp_path: Path, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from open_bos_stream.core import container
     from open_bos_stream.core.event_log import ServerEventLog
-    from open_bos_stream.api import organizations as organizations_api
     from open_bos_stream.main import app
 
     real = container.auth_service
@@ -376,7 +374,6 @@ def test_at_least_one_source_profile_stays_released() -> None:
 
 
 def test_operator_may_create_guest_links_only_for_own_sources(api, monkeypatch, tmp_path) -> None:
-    from open_bos_stream.core import container
 
     ids = api.ids
     monkeypatch.setattr(
@@ -406,8 +403,6 @@ def test_operator_may_create_guest_links_only_for_own_sources(api, monkeypatch, 
 
 
 def test_dashboard_hides_other_organisations(api, monkeypatch) -> None:
-    from open_bos_stream.api import dashboard as dashboard_api
-    from open_bos_stream.core import container
     from open_bos_stream.core.event_log import ServerEventLog
 
     ids = api.ids
@@ -689,7 +684,6 @@ def test_several_roles_in_one_organisation(auth: AuthService) -> None:
 
 
 def test_organisation_list_names_drones_only_within_view(api, monkeypatch) -> None:
-    from open_bos_stream.core import container
 
     ids = api.ids
     monkeypatch.setattr(container.config, "sources", [

@@ -378,7 +378,6 @@ def test_cached_permissions_follow_changes_immediately(setup) -> None:
 
 
 def test_weather_capture_keeps_earlier_values(api) -> None:
-    from open_bos_stream.api import incidents as incidents_api
 
     api.login("b-team")
     incident_id = api.post("/api/incidents", json={

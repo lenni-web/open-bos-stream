@@ -481,10 +481,6 @@ def test_system_page_is_hidden_from_viewers() -> None:
     index = (
         ROOT / "templates" / "index.html"
     ).read_text(encoding="utf-8")
-    sidebar = (
-        ROOT / "templates" / "components" / "sidebar.html"
-    ).read_text(encoding="utf-8")
-
     system_page = index.index('id="page-system"')
     assert index.rfind(
         '{% if can.server_admin %}', 0, system_page
@@ -733,6 +729,8 @@ def test_organisation_management_replaces_flat_user_list() -> None:
     index = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
 
     assert not (ROOT / "static" / "js" / "auth_users.js").exists()
+    # Seit 0.21.x eine eigene Seite, nicht mehr Teil der Einstellungen.
+    assert 'id="org-management"' not in settings
     assert "/static/js/organizations.js" in index
     page = (ROOT / "templates" / "components" / "organization_page.html").read_text(encoding="utf-8")
     assert 'id="org-management"' in page

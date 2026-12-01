@@ -180,52 +180,6 @@ def mirror_media(install: Path, target: Path) -> int:
     return copied
 
 
-def prune(target: Path) -> list[str]:
-    archives: dict[str, list[tuple[datetime, Path]]] = {}
-    for path in target.iterdir():
-        match = NAME.match(path.name)
-        if match:
-            moment = datetime.strptime(match[1], "%Y%m%d-%H%M%S")
-            archives.setdefault(match[2], []).append((moment, path))
-    removed = []
-    for kind, items in archives.items():
-        items.sort(reverse=True)
-        if kind == "daily":
-            days, weeks, keep = [], [], set()
-            for moment, path in items:
-                day, week = moment.date(), moment.isocalendar()[:2]
-                if day not in days and len(days) < KEEP_DAYS:
-                    days.append(day)
-                    keep.add(path)
-                if week not in weeks and len(weeks) < KEEP_WEEKS:
-                    weeks.append(week)
-                    keep.add(path)
-        else:
-            keep = {path for _, path in items[:KEEP[kind]]}
-        for _, path in items:
-            if path not in keep:
-                path.unlink()
-                removed.append(path.name)
-    return removed
-
-
-def mirror_media(install: Path, target: Path) -> int:
-    """Neue und geänderte Aufnahmen kopieren; gelöscht wird in der Kopie nie."""
-
-    copied = 0
-    for name in MEDIA_DIRS:
-        for source in regular_files(install / name):
-            destination = target / "media" / name / source.relative_to(install / name)
-            if destination.exists() and destination.stat().st_size == source.stat().st_size:
-                continue
-            if shutil.disk_usage(target).free < source.stat().st_size + 100 * 1024 * 1024:
-                raise BackupError("Zu wenig Speicherplatz für die Sicherung der Aufnahmen.")
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, destination)
-            copied += 1
-    return copied
-
-
 def surplus(names) -> list[str]:
     """Archivnamen, die nach der Aufbewahrungsregel wegfallen."""
 

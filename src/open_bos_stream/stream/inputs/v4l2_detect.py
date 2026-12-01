@@ -11,10 +11,6 @@ from open_bos_stream.stream.video_formats import (
     VideoFormat,
 )
 
-from open_bos_stream.stream.video_formats import (
-    VideoFormat,
-)
-
 class V4L2Detector:
     _runner = ProcessRunner()
 

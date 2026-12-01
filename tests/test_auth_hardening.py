@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import time
 
 from open_bos_stream.auth.service import AuthService
 from open_bos_stream.db.database import Database

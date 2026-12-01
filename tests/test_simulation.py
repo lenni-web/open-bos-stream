@@ -12,7 +12,7 @@ def _start(browser, **payload):
     return browser.post("/auth/simulation", json=payload)
 
 
-def _user_id(world, username: str) -> int:
+def _user_id(world, username: str) -> int:  # noqa: F811
     return world.auth.ready().user_by_username(username)["id"]
 
 

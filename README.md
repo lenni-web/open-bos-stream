@@ -154,6 +154,13 @@ Tests ausführen:
 PYTHONPATH=src python -m pytest -q
 ```
 
+Linter (Ruff, Regeln in `pyproject.toml`: unbenutzte und doppelte Namen,
+undefinierte Namen, Syntaxfehler; `--fix` behebt das meiste selbst):
+
+```bash
+ruff check .
+```
+
 Die Testsuite läuft aus dem Quellbaum. Der Server nutzt dagegen das
 installierte Paket; ob es vollständig ist und startet, prüft:
 
@@ -165,8 +172,8 @@ Das Skript baut das Paket wie `install-service.sh`, installiert es in einen
 temporären Ordner, startet `uvicorn` daraus und ruft einige Seiten ab.
 
 Auf GitHub laufen bei jedem Push auf `main` und bei Pull Requests automatisch
-die Testsuite, diese Paketprüfung, eine Syntax- und Formatprüfung des
-Frontends (`scripts/check-frontend.sh`) sowie eine Syntaxprüfung der
+die Testsuite, der Linter, diese Paketprüfung, eine Syntax- und
+Formatprüfung des Frontends (`scripts/check-frontend.sh`) sowie eine Syntaxprüfung der
 Shell-Skripte (`.github/workflows/tests.yml`). `requirements.txt` enthält nur
 die Laufzeitpakete, `requirements-dev.txt` zusätzlich die Testwerkzeuge.
 

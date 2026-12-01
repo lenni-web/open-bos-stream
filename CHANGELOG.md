@@ -9,6 +9,20 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Added
+- Entwicklung: Linter Ruff (`ruff check .`, Version fest in
+  `requirements-dev.txt`) mit zurückhaltenden Regeln – unbenutzte, doppelte
+  und undefinierte Namen sowie Syntaxfehler – als eigener Job in der CI.
+
+### Fixed
+- Aufgeräumt, was der Linter gefunden hat: doppelt definierte Funktionen im
+  Sicherungsskript (`mirror_media`, `prune`; es galt bereits die jeweils
+  spätere Fassung), eine doppelte Methode und ein doppelter Import bei den
+  Eingangsmodulen, eine unbenutzte Variable beim Einlesen alter
+  Konfigurationen und unbenutzte Importe. Ein UI-Test prüft wieder, dass die
+  Organisationsverwaltung nicht mehr in den Einstellungen steckt (die
+  Prüfung war beim Umzug auf die eigene Seite verloren gegangen).
+
 ---
 
 ## [0.28.17] - 2026-12-01

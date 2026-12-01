@@ -1,9 +1,8 @@
 import asyncio
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from open_bos_stream.auth.middleware import AuthMiddleware

@@ -3,7 +3,6 @@ from __future__ import annotations
 import http.server
 import os
 import shutil
-import sys
 import threading
 import time
 from datetime import datetime, timedelta
@@ -112,7 +111,7 @@ def webdav():
     httpd.server_close()
 
 
-def test_nextcloud_and_folder_receive_only_encrypted_copies(server, webdav, tmp_path: Path) -> None:
+def test_nextcloud_and_folder_receive_only_encrypted_copies(server, webdav, tmp_path: Path) -> None:  # noqa: F811
     install, etc, target, _ = server
     disk = mounted(tmp_path / "nas")
     configure(
@@ -134,7 +133,7 @@ def test_nextcloud_and_folder_receive_only_encrypted_copies(server, webdav, tmp_
     assert not list(target.glob(".senden.*"))
 
 
-def test_failing_target_keeps_backup_and_is_reported(server, tmp_path: Path) -> None:
+def test_failing_target_keeps_backup_and_is_reported(server, tmp_path: Path) -> None:  # noqa: F811
     install, etc, target, _ = server
     status = install / "config" / "backup_status.json"
     disk = mounted(tmp_path / "nas")
@@ -155,7 +154,7 @@ def test_failing_target_keeps_backup_and_is_reported(server, tmp_path: Path) -> 
     assert backup_health(status)["state"] == "external"
 
 
-def test_stale_copy_and_unreadable_settings(server) -> None:
+def test_stale_copy_and_unreadable_settings(server) -> None:  # noqa: F811
     install, etc, target, _ = server
     status = install / "config" / "backup_status.json"
     backup.write_status(
@@ -170,7 +169,7 @@ def test_stale_copy_and_unreadable_settings(server) -> None:
     assert "streng-geheim" not in status.read_text()
 
 
-def test_nothing_leaves_without_a_passphrase(server, tmp_path: Path) -> None:
+def test_nothing_leaves_without_a_passphrase(server, tmp_path: Path) -> None:  # noqa: F811
     install, etc, target, _ = server
     disk = mounted(tmp_path / "nas")
     parser = targets.read_config(etc)
@@ -181,7 +180,7 @@ def test_nothing_leaves_without_a_passphrase(server, tmp_path: Path) -> None:
     assert "Verschlüsselungspasswort" in backup_health(install / "config" / "backup_status.json")["message"]
 
 
-def test_retention_applies_to_the_target(server, tmp_path: Path) -> None:
+def test_retention_applies_to_the_target(server, tmp_path: Path) -> None:  # noqa: F811
     install, etc, target, _ = server
     disk = mounted(tmp_path / "nas")
     configure(etc, nas={"art": "ordner", "pfad": str(disk)})
@@ -193,7 +192,7 @@ def test_retention_applies_to_the_target(server, tmp_path: Path) -> None:
     assert (disk / "eigene-datei.gpg").exists()
 
 
-def test_media_is_sent_once_and_never_deleted(server, webdav) -> None:
+def test_media_is_sent_once_and_never_deleted(server, webdav) -> None:  # noqa: F811
     install, etc, target, _ = server
     configure(etc, wolke={"art": "webdav", "url": f"{webdav}/dav", "benutzer": "u", "passwort": "p",
                           "aufnahmen": "ja"})

@@ -64,6 +64,14 @@ open_bos_stream = [
     "templates/components/*.html",
 ]
 
+[tool.ruff]
+target-version = "py313"
+
+[tool.ruff.lint]
+# Zurückhaltend: nur echte Fehler (Pyflakes: unbenutzte oder doppelte
+# Namen, undefinierte Namen; dazu Syntaxfehler), keine Stilregeln.
+select = ["F", "E9"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["echtes_gpg: benutzt das installierte gpg statt des Nachbaus"]

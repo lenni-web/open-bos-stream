@@ -274,8 +274,6 @@ def test_monitor_names_the_affected_source() -> None:
 def api(auth, tmp_path: Path, monkeypatch):  # noqa: F811
     from fastapi.testclient import TestClient
 
-    from open_bos_stream.api import push as push_api
-    from open_bos_stream.core import container
     from open_bos_stream.main import app
 
     real = container.auth_service

@@ -147,7 +147,6 @@ class ConfigLoader:
             )
             sources: list[dict] = []
             input_config = data.get("input", {})
-            stream_config = data.get("stream", {})
             source_profile = data.get("source_profile")
 
             profile = {

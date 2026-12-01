@@ -8,10 +8,6 @@ from .device_manager import (
     DeviceManager,
 )
 
-from .v4l2_detect import (
-    V4L2Detector,
-)
-
 from open_bos_stream.stream.video_formats import (
     VideoFormat,
 )

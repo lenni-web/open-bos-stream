@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import json
 import shutil
-from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -304,10 +303,6 @@ def _fake_hardware(monkeypatch, directory: Path) -> None:
 
 @pytest.fixture
 def world(template: Path, tmp_path: Path, monkeypatch):
-    from open_bos_stream.api import (
-        checklists as checklists_api, config as config_api, dashboard, dji as dji_api,
-        guest as guest_api,
-    )
     from open_bos_stream.core import container
 
     ids = json.loads((template / "ids.json").read_text())
@@ -926,7 +921,6 @@ def test_internal_addresses_are_only_for_district_admins(world) -> None:
 
 
 def test_server_log_and_mail_settings_are_for_the_superadmin(world, monkeypatch) -> None:
-    from open_bos_stream.api import config as config_api
     from open_bos_stream.core import container
 
     stored = container.config.model_copy(deep=True)

@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 
-from open_bos_stream.auth.guest_links import GuestLinkStore
 from open_bos_stream.incidents.map import IncidentMap, clean_polygon, column_label
 from open_bos_stream.incidents.service import IncidentAccessError, IncidentError
 from tests.test_incidents import api, create, setup  # noqa: F401

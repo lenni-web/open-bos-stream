@@ -35,6 +35,25 @@ jobs:
           PYTHONPATH: src
         run: python -m pytest -q
 
+  lint:
+    name: Linter (Ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      # Dieselbe Version wie in requirements-dev.txt; Regeln in pyproject.toml.
+      - name: Ruff installieren
+        run: pip install "$(grep '^ruff==' requirements-dev.txt)"
+
+      - name: Unbenutzte und doppelte Namen, Syntaxfehler
+        run: ruff check .
+
   package:
     name: Installiertes Paket
     runs-on: ubuntu-latest

@@ -64,13 +64,6 @@ class InputBuilder(ABC):
 
             return []
 
-    def validate(
-        self,
-        source: SourceConfig,
-    ) -> None:
-
-        return
-
     def capability_fields(
         self,
     ) -> list[str]:
