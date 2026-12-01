@@ -68,6 +68,9 @@ Die Datei enthält Zugangsdaten: nicht kopieren, nicht ins Repository.
 
 ## Livebild
 
+> **Stand:** Mit der Mavic 3T und Pilot 2 geprüft: Starten, Stoppen und
+> Bildqualität aus Open BOS; die Linse folgt der Auswahl in Pilot 2.
+
 1. Unter „Drohnen“ bei der DJI-Drohne (mit Wehr) „Livebild“ einschalten.
 2. Bei Bedarf Empfangsprofil, „Im Einsatz aufnehmen“ und „Autostart“ wählen.
 3. Starten und stoppen an der Drohne, im Einsatz oder automatisch.
@@ -83,7 +86,8 @@ worden sein.
 
 ## Quadranten auf der Fernsteuerung
 
-> **Stand:** Noch nicht am Gerät geprüft.
+> **Stand:** Anzeige der Quadranten und Speichern in Pilot 2 gezeichneter
+> Elemente mit der Mavic-3T-Fernsteuerung geprüft.
 
 Nach dem Verbinden über `/dji` zeigt die Karte in Pilot 2 je laufendem Einsatz
 der eigenen bzw. beteiligten Wehr eine gesperrte Ebene mit Einsatzort und
@@ -98,9 +102,11 @@ Sekunden an, mit dem Einsatzende verschwindet die Ebene.
 | abgesucht | Grün |
 | Fund / Hinweis | Rot |
 
-In Pilot 2 gezeichnete Punkte, Linien und Flächen werden 30 Tage gespeichert
-und an Fernsteuerungen der eigenen Wehr weitergegeben. Auf der Einsatzkarte
-erscheinen sie noch nicht.
+Die Einsatz-Ebene ist in Pilot 2 schreibgeschützt; Quadranten werden in
+Open BOS bearbeitet. Gezeichnet wird in Pilot 2 in der Ebene „Aus Pilot 2“.
+Diese Punkte, Linien und Flächen werden 30 Tage gespeichert, an
+Fernsteuerungen der eigenen Wehr weitergegeben und auf der Einsatzkarte als
+Ebene „Aus Pilot 2“ angezeigt (nur lesen, mit Name, Zeichner und Uhrzeit).
 
 Der Zugang der Karte gilt sieben Tage ab dem Öffnen von `/dji`. Er endet
 sofort, wenn die Fernsteuerung gesperrt oder entfernt, das Konto deaktiviert
@@ -112,7 +118,8 @@ Statusänderungen ohne Neuladen an? Fehler stehen im Verbindungsprotokoll auf
 
 ## Andere Drohnen und Standorte auf der Fernsteuerung
 
-> **Stand:** Noch nicht am Gerät geprüft.
+> **Stand:** Geteilte Standorte mit der Mavic-3T-Fernsteuerung geprüft;
+> andere Drohnen noch nicht (bisher nur eine Drohne im Test).
 
 Nach dem Verbinden über `/dji` zeigt die Karte in Pilot 2 aus laufenden
 Einsätzen der eigenen bzw. beteiligten Wehr:

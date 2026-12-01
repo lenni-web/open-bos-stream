@@ -759,6 +759,22 @@ class DroneService:
                         .values(organization_id=next(iter(operate)))
                     )
 
+    def unit_name(self, serial: str) -> str:
+        """Kurzname der Wehr einer Fernsteuerung für Pilot 2 (leer ohne Wehr).
+
+        Pilot 2 zeigt ihn in der Cloud-Verbindung und vor gezeichneten
+        Elementen; ein persönlicher Name passte nicht zu einem geteilten Gerät.
+        """
+
+        device = self.device(serial)
+        if device is None or not device["organization_id"]:
+            return ""
+        organization = self.org.organization(device["organization_id"])
+        if not organization:
+            return ""
+        # Kurz, weil Pilot 2 wenig Platz hat; ohne Kurznamen der volle Name.
+        return organization["short_name"] or organization["name"]
+
     # -----------------------------------------------------
     # Standorte von Personen (nur im Speicher, ohne Spur)
     # -----------------------------------------------------

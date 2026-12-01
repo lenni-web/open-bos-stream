@@ -40,6 +40,8 @@ GROUP_SHARED = 2
 SHARED_NAME = "Aus Pilot 2"
 
 ELEMENT_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+DRAWN_COLOR = "#2D8CF0"
 MAX_RESOURCE_BYTES = 20_000
 MAX_ELEMENTS_PER_CONTROLLER = 500
 KEEP_DAYS = 30
@@ -181,6 +183,30 @@ class PilotMap:
             for key, group in snapshot.items()
             if not wanted or key in wanted
         ]
+
+    def drawn_features(self, user: dict) -> dict:
+        """In Pilot 2 gezeichnete Elemente als GeoJSON für die Einsatzkarte."""
+
+        features = []
+        for element in self._shared_group(user)["elements"].values():
+            content = element["resource"].get("content") or {}
+            geometry = content.get("geometry")
+            if not isinstance(geometry, dict):
+                continue
+            color = (content.get("properties") or {}).get("color")
+            features.append({
+                "type": "Feature",
+                "id": element["id"],
+                "geometry": geometry,
+                "properties": {
+                    "id": element["id"],
+                    "name": element["name"],
+                    "color": color if isinstance(color, str) and HEX_COLOR.match(color) else DRAWN_COLOR,
+                    "user_name": element["resource"].get("user_name") or "",
+                    "updated": element["update_time"],
+                },
+            })
+        return {"type": "FeatureCollection", "features": features}
 
     # -----------------------------------------------------
     # In Pilot gezeichnete Elemente

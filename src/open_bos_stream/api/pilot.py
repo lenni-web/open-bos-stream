@@ -20,9 +20,8 @@ from starlette.concurrency import run_in_threadpool
 from open_bos_stream.api import deps
 from open_bos_stream.api.deps import Account, Auth, Dji
 from open_bos_stream.api.dji import AccountRequest, _call
-from open_bos_stream.auth.identity import display_name
 from open_bos_stream.auth.permissions import OPERATE, anywhere, may
-from open_bos_stream.auth.roles import PUBLIC, need
+from open_bos_stream.auth.roles import PUBLIC, VIEWER, need
 from open_bos_stream.dji import accounts, situation
 from open_bos_stream.dji.mapsync import PilotMap, changes, refresh_all
 from open_bos_stream.incidents.service import IncidentError
@@ -101,7 +100,9 @@ async def pilot_token(payload: AccountRequest, user: Account, dji: Dji, auth: Au
         lambda: auth.create_token(
             user, purpose=TOKEN_PURPOSE, claims={"serial": serial}, seconds=TOKEN_SECONDS))
     return JSONResponse(
-        {"token": token, "user_name": display_name(user)},
+        # Pilot 2 zeigt den Namen an und stellt ihn gezeichneten Elementen
+        # voran: die Wehr, nicht die Person (geteiltes Gerät).
+        {"token": token, "user_name": dji.drones().unit_name(serial) or dji.load_config().platform_name},
         headers={"Cache-Control": "no-store"},
     )
 
@@ -175,6 +176,14 @@ async def delete_element(workspace_id: str, element_id: str, request: Request):
     return await _handle(request, workspace_id, lambda user, controller: {
         "id": pilot_map().remove(user, element_id)
     })
+
+
+@router.get("/api/pilot-elements", dependencies=[VIEWER])
+async def drawn_elements(user: Account):
+    """In Pilot 2 gezeichnete Elemente für die Einsatzkarte (nur lesen)."""
+
+    data = await run_in_threadpool(pilot_map().drawn_features, user)
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/manage/api/v1/workspaces/{workspace_id}/devices/topologies", dependencies=[PUBLIC])

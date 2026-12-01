@@ -429,6 +429,113 @@ function toggleLocationSharing() {
     droneMapRenderInfo();
 }
 
+// ----------------------------------------------------------
+// In Pilot 2 gezeichnete Elemente (nur lesen)
+// ----------------------------------------------------------
+
+const PILOT_DRAWN_POLL_MS = 5000;
+const PILOT_DRAWN_LAYERS = ["pilot-drawn-fill", "pilot-drawn-line", "pilot-drawn-point"];
+
+const pilotDrawn = {data: null, text: "", visible: true, control: false};
+
+function pilotDrawnEnsureLayers() {
+    const m = droneMap.map;
+    try {
+        if (!m.getSource("pilot-drawn")) {
+            m.addSource("pilot-drawn", {type: "geojson", data: pilotDrawn.data ?? {type: "FeatureCollection", features: []}});
+        }
+        const visibility = pilotDrawn.visible ? "visible" : "none";
+        const layers = [
+            {id: "pilot-drawn-fill", type: "fill", filter: ["==", ["geometry-type"], "Polygon"],
+                paint: {"fill-color": ["get", "color"], "fill-opacity": 0.2}},
+            {id: "pilot-drawn-line", type: "line", filter: ["!=", ["geometry-type"], "Point"],
+                paint: {"line-color": ["get", "color"], "line-width": 3}},
+            // Größer und dunkel umrandet: Hydranten sind kleine rote Punkte mit weißem Rand.
+            {id: "pilot-drawn-point", type: "circle", filter: ["==", ["geometry-type"], "Point"],
+                paint: {"circle-radius": 8, "circle-color": ["get", "color"],
+                    "circle-stroke-width": 3, "circle-stroke-color": "#0b0f14"}},
+        ];
+        layers.forEach(layer => {
+            if (!m.getLayer(layer.id)) {
+                m.addLayer({...layer, source: "pilot-drawn", layout: {visibility}});
+            }
+        });
+    } catch (error) {
+        console.debug("Pilot-Ebene noch nicht bereit:", error);
+    }
+}
+
+// Eintrag unter „Kartenebenen“, sobald das Konto Zeichnungen abrufen darf.
+function pilotDrawnControl() {
+    const list = document.getElementById("map-layer-list");
+    if (pilotDrawn.control || !list) {
+        return;
+    }
+    pilotDrawn.control = true;
+    const group = document.createElement("div");
+    group.className = "map-layer-group";
+    group.innerHTML = `
+        <label>
+            <input id="layer-group-pilot-drawn" type="checkbox" checked>
+            <span>Aus Pilot 2<small>In DJI Pilot 2 gezeichnete Punkte, Linien und Flächen</small></span>
+        </label>`;
+    list.appendChild(group);
+    group.querySelector("input").addEventListener("change", event => {
+        pilotDrawn.visible = event.target.checked;
+        PILOT_DRAWN_LAYERS.forEach(id => {
+            if (droneMap.map.getLayer(id)) {
+                droneMap.map.setLayoutProperty(id, "visibility", pilotDrawn.visible ? "visible" : "none");
+            }
+        });
+    });
+}
+
+function pilotDrawnPopup(event) {
+    if (typeof incidentMapDrawing === "function" && incidentMapDrawing()) {
+        return;
+    }
+    const feature = event.features?.[0];
+    if (!feature) {
+        return;
+    }
+    const {name, user_name: userName, updated} = feature.properties;
+    const time = updated ? new Date(Number(updated)).toLocaleString("de-DE", {
+        day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "";
+    new maplibregl.Popup({maxWidth: "260px"})
+        .setLngLat(event.lngLat)
+        .setHTML(`<strong>${escapeHTML(name || "Ohne Namen")}</strong><br>
+            <small>Aus Pilot 2${userName ? ` · ${escapeHTML(userName)}` : ""}${time ? ` · ${escapeHTML(time)}` : ""}</small>`)
+        .addTo(droneMap.map);
+}
+
+async function pilotDrawnPoll() {
+    if (incidentMapVisible()) {
+        try {
+            const data = await incidentMapFetch("/api/pilot-elements");
+            pilotDrawnControl();
+            const text = JSON.stringify(data);
+            if (text !== pilotDrawn.text) {
+                pilotDrawn.text = text;
+                pilotDrawn.data = data;
+                pilotDrawnEnsureLayers();
+                droneMap.map.getSource("pilot-drawn")?.setData(data);
+            }
+        } catch (error) {
+            console.debug("Pilot-Zeichnungen:", error);
+        }
+    }
+    window.setTimeout(pilotDrawnPoll, PILOT_DRAWN_POLL_MS);
+}
+
+function initPilotDrawn(mapInstance) {
+    PILOT_DRAWN_LAYERS.forEach(id => {
+        mapInstance.on("click", id, pilotDrawnPopup);
+        mapInstance.on("mouseenter", id, () => { mapInstance.getCanvas().style.cursor = "pointer"; });
+        mapInstance.on("mouseleave", id, () => { mapInstance.getCanvas().style.cursor = ""; });
+    });
+    pilotDrawnPoll();
+}
+
 function initDroneMap(mapInstance) {
     droneMap.map = mapInstance;
     droneMapEnsureLayers();
@@ -436,6 +543,13 @@ function initDroneMap(mapInstance) {
         if (!mapInstance.getSource("drone-tracks")) {
             droneMapRenderTracks();
         }
+        if (pilotDrawn.data && !mapInstance.getSource("pilot-drawn")) {
+            pilotDrawnEnsureLayers();
+        }
     });
     droneMapPoll();
+    // Gastlinks sehen keine Zeichnungen aus Pilot 2.
+    if (!incidentMap.guest) {
+        initPilotDrawn(mapInstance);
+    }
 }

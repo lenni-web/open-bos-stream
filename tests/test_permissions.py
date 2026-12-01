@@ -428,6 +428,7 @@ GATES = {
         GET /api/documents; POST /api/documents; GET /api/documents/{document_id}/file
         DELETE /api/documents/{document_id}
         GET /api/dji/devices; GET /api/dji/live; GET /api/drones/history; GET /api/drones/sources
+        GET /api/pilot-elements
         PUT /api/dji/devices/{serial}/live
         POST /api/dji/devices/{serial}/live/start; POST /api/dji/devices/{serial}/live/stop
         GET /api/incidents; POST /api/incidents; GET /api/incidents/{incident_id}

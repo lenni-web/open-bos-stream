@@ -256,6 +256,10 @@ async function djiOpenLink() {
         return;
     }
     const account = await djiCredentials(config);
+    if (account.unit_name) {
+        // Name der Wehr statt des Kontonamens in der Cloud-Anzeige von Pilot 2.
+        djiCall("platformSetInformation", config.platform_name, account.unit_name, "Open BOS Drohnen");
+    }
     djiLink.live = false;
     djiLink.map = false;
     // Immer entladen: Pilot 2 behält das Modul auch über Seitenaufrufe hinweg

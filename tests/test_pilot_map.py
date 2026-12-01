@@ -112,6 +112,15 @@ def test_blocked_controller_loses_access(pilot) -> None:
     assert pilot.get(f"{BASE}/element-groups", headers={"x-auth-token": key}).status_code == 401
 
 
+def test_token_names_the_wehr_not_the_person(pilot) -> None:
+    pilot.login("b-team")
+    answer = pilot.post("/api/dji/pilot-token", json={"serial": RC})
+    assert answer.json()["user_name"] == "Ortsfeuerwehr B"  # ohne Kurznamen
+    pilot.login("a-admin")
+    answer = pilot.post("/api/dji/pilot-token", json={"serial": "5YSZ0000000009"})
+    assert answer.json()["user_name"] == "OF A"
+
+
 def test_viewer_gets_no_token(pilot) -> None:
     pilot.login("b-zuschauer")
     assert pilot.post("/api/dji/pilot-token", json={"serial": RC}).status_code == 403
@@ -134,6 +143,15 @@ def test_drawn_elements_are_kept_for_the_own_wehr(pilot) -> None:
     element = f"{BASE}/elements/{DRAWN['id']}"
     assert pilot.delete(element, headers={"x-auth-token": other}).status_code == 404
     assert pilot.post(shared, json=DRAWN, headers={"x-auth-token": other}).status_code == 404
+
+    # Einsatzkarte: Zeichnungen der eigenen Wehr, für andere nicht.
+    pilot.login("b-zuschauer")
+    drawn = pilot.get("/api/pilot-elements").json()["features"]
+    assert [(item["properties"]["name"], item["properties"]["color"]) for item in drawn] == [("Marke 1", "#2D8CF0")]
+    assert drawn[0]["geometry"] == DRAWN["resource"]["content"]["geometry"]
+    pilot.login("a-admin")
+    assert pilot.get("/api/pilot-elements").json()["features"] == []
+    pilot.cookies.clear()
 
     assert pilot.put(element, json={"name": "Neu"}, headers=headers).status_code == 200
     assert names(groups(pilot, key)[SHARED_GROUP_ID]) == ["Neu"]

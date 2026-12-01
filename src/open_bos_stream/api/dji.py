@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from open_bos_stream.api.deps import Account, Config, Dji, Drones, EventLog
-from open_bos_stream.auth.identity import audit_name, display_name
+from open_bos_stream.auth.identity import audit_name
 from open_bos_stream.auth.permissions import (
     MANAGE,
     OPERATE,
@@ -86,7 +86,9 @@ async def pilot_config(request: Request, user: Account, dji: Dji, events: EventL
             "license": settings.license,
             "platform_name": settings.platform_name,
             "workspace_id": settings.workspace(),
-            "workspace_name": display_name(user),
+            # Neutral, bis die Seite die Wehr der Fernsteuerung kennt
+            # (pilot-account); kein persönlicher Name auf geteiltem Gerät.
+            "workspace_name": settings.platform_name,
             "mqtt": {
                 "hosts": public_addresses(settings, request.url.hostname or ""),
                 "per_device": per_device,
@@ -114,7 +116,8 @@ async def pilot_account(payload: AccountRequest, user: Account, dji: Dji):
     except accounts.AccountError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return JSONResponse(
-        {"username": serial, "password": password}, headers={"Cache-Control": "no-store"},
+        {"username": serial, "password": password, "unit_name": dji.drones().unit_name(serial)},
+        headers={"Cache-Control": "no-store"},
     )
 
 

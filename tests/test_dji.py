@@ -421,10 +421,13 @@ def test_api_gives_each_controller_its_own_account(api, monkeypatch) -> None:  #
     created: list = []
     monkeypatch.setattr(dji_api.accounts, "create", lambda serial: created.append(serial) or "geheim")
     api.login("b-team")
-    mqtt = api.get("/api/dji/pilot-config").json()["mqtt"]
+    config = api.get("/api/dji/pilot-config").json()
+    mqtt = config["mqtt"]
     assert mqtt["per_device"] and "password" not in mqtt
+    # Kein persönlicher Name auf dem geteilten Gerät, sondern die Wehr.
+    assert config["workspace_name"] == "Open BOS Drohnen"
     answer = api.post("/api/dji/pilot-account", json={"serial": "5YSZ0000000001"})
-    assert answer.json() == {"username": "5YSZ0000000001", "password": "geheim"}
+    assert answer.json() == {"username": "5YSZ0000000001", "password": "geheim", "unit_name": "Ortsfeuerwehr B"}
     for bad in ("openbos", "../etc", "kurz"):
         assert api.post("/api/dji/pilot-account", json={"serial": bad}).status_code == 422
     assert created == ["5YSZ0000000001"]
