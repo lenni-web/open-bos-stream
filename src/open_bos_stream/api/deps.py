@@ -14,10 +14,9 @@ Die angemeldete Person setzt ``AuthMiddleware`` in ``request.state.user``;
 ob sie die Route überhaupt aufrufen darf, prüfen die Abhängigkeiten aus
 ``auth/roles.py``. Diese Funktionen liefern sie nur aus.
 
-Umgestellt sind bisher die Router für Organisationen, Einsätze, Aufnahmen,
-Snapshots, Medien, Stream, Weiterleitungen, System, Benachrichtigungen,
-Karte, Wetter, Checklisten, Gastzugang, DJI und Pilot 2; die übrigen
-importieren noch direkt aus dem Container.
+Alle Router sind umgestellt außer der eingefrorenen Kiosk-Anzeige
+(``api/display.py``, ``api/web_access.py``), die noch direkt aus dem
+Container importiert.
 """
 
 from __future__ import annotations
@@ -33,6 +32,7 @@ from open_bos_stream.auth.permissions import is_guest
 from open_bos_stream.auth.rate_limit import LoginRateLimiter
 from open_bos_stream.auth.service import AuthService
 from open_bos_stream.core import container
+from open_bos_stream.core.config import ConfigLoader
 from open_bos_stream.core.config_apply import ConfigApplyService
 from open_bos_stream.core.event_log import ServerEventLog
 from open_bos_stream.core.models import AppConfig
@@ -55,6 +55,7 @@ from open_bos_stream.recording.playback import RecordingPlaybackCache
 from open_bos_stream.recording.service import RecordingService
 from open_bos_stream.snapshot.library import SnapshotLibrary
 from open_bos_stream.snapshot.service import SnapshotService
+from open_bos_stream.stream.fullscreen_relay import FullscreenRelayManager
 from open_bos_stream.stream.service import StreamService
 from open_bos_stream.stream_output.service import StreamOutputService
 from open_bos_stream.system.administration import SystemAdministrationService
@@ -221,6 +222,14 @@ def drone_service() -> DroneService:
     return container.dji.drones()
 
 
+def config_loader() -> ConfigLoader:
+    return container.config_loader
+
+
+def fullscreen_relay_manager() -> FullscreenRelayManager:
+    return container.fullscreen_relay_manager
+
+
 # ---------------------------------------------------------
 # Zusammengesetzte Dienste
 # ---------------------------------------------------------
@@ -289,3 +298,5 @@ Checklists = Annotated[ChecklistService, Depends(checklist_service)]
 Documents = Annotated[DocumentStore, Depends(document_store)]
 Dji = Annotated[DjiRuntime, Depends(dji_runtime)]
 Drones = Annotated[DroneService, Depends(drone_service)]
+ConfigFiles = Annotated[ConfigLoader, Depends(config_loader)]
+Fullscreen = Annotated[FullscreenRelayManager, Depends(fullscreen_relay_manager)]

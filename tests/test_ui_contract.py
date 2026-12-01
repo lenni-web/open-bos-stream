@@ -342,7 +342,7 @@ def test_dashboard_polling_does_not_block_event_loop() -> None:
     dashboard = (ROOT / "api" / "dashboard.py").read_text(encoding="utf-8")
     system = (ROOT / "api" / "system.py").read_text(encoding="utf-8")
 
-    assert "run_in_threadpool(dashboard_service.status)" in dashboard
+    assert "run_in_threadpool(dashboard.status)" in dashboard
     assert "run_in_threadpool(health.health)" in system
 
 

@@ -429,7 +429,7 @@ def test_dashboard_hides_other_organisations(api, monkeypatch) -> None:
     log.record("info", "System")
     log.record("info", "Signal A", organization_id=ids["a"])
     log.record("info", "Signal B", organization_id=ids["b"])
-    monkeypatch.setattr(dashboard_api, "server_event_log", log)
+    monkeypatch.setattr(container, "server_event_log", log)
 
     api.login("a-admin")
     data = api.get("/dashboard/status").json()

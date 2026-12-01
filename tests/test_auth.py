@@ -508,14 +508,14 @@ def test_shared_local_proxy_does_not_lock_out_everybody() -> None:
 
 
 def test_session_cookie_is_secure_only_over_https(tmp_path, monkeypatch) -> None:
-    from open_bos_stream.api import auth as auth_api
+    from open_bos_stream.api import auth as auth_api, deps
 
     auth = service(tmp_path)
     auth.create_user("leitung", "sicheres-passwort", "superadmin")
-    monkeypatch.setattr(auth_api, "auth_service", auth)
-    monkeypatch.setattr(auth_api, "login_rate_limiter", LoginRateLimiter())
     app = FastAPI()
     app.include_router(auth_api.router)
+    app.dependency_overrides[deps.auth_service] = lambda: auth
+    app.dependency_overrides[deps.login_rate_limiter] = LoginRateLimiter
     credentials = {"username": "leitung", "password": "sicheres-passwort"}
 
     for base_url, secure in (("https://ffw-stream.test", True), ("http://pi.local", False)):
@@ -530,12 +530,14 @@ def test_session_cookie_is_secure_only_over_https(tmp_path, monkeypatch) -> None
 
 def test_admins_receive_masked_stream_output_urls(monkeypatch) -> None:
     from open_bos_stream.api import config as config_api
+    from open_bos_stream.core import container
 
-    def request_for(role: str):
-        return SimpleNamespace(state=SimpleNamespace(user={"username": role, "role": role}))
+    def view_for(role: str):
+        user = {"username": role, "role": role}
+        return asyncio.run(config_api.get_config(user=user, loader=container.config_loader))
 
-    admin_view = asyncio.run(config_api.get_config(request_for("admin")))
-    superadmin_view = asyncio.run(config_api.get_config(request_for("superadmin")))
+    admin_view = view_for("admin")
+    superadmin_view = view_for("superadmin")
 
     assert [output.url for output in admin_view.stream_outputs] == [
         "rtmp://stream.example.test:1935/***",

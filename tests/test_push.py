@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from open_bos_stream.core import container
 from open_bos_stream.notifications import webpush
 from open_bos_stream.notifications.monitor import Notice, NotificationMonitor
 from open_bos_stream.notifications.push_service import PushError, PushService
@@ -287,7 +288,7 @@ def api(auth, tmp_path: Path, monkeypatch):  # noqa: F811
         key_file=tmp_path / "webpush.key",
         post=post,
     )
-    monkeypatch.setattr(push_api, "push_service", service)
+    monkeypatch.setattr(container, "push_service", service)
     client = TestClient(app)
 
     def login(username: str) -> None:

@@ -65,6 +65,8 @@ from open_bos_stream.weather.service import WeatherService
 # ---------------------------------------------------------
 
 config = ConfigLoader().load()
+# Liest und schreibt stream.yaml für die Konfigurationsseite (api/config.py).
+config_loader = ConfigLoader()
 
 # Eine Datenbank für Organisationen, Konten, Einsätze, Checklisten und DJI.
 # Migration und Grundanlage einmalig beim Start (main.lifespan).

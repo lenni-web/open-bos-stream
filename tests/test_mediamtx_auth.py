@@ -8,6 +8,7 @@ import yaml
 from fastapi import HTTPException
 from starlette.requests import Request
 
+from open_bos_stream.core import container
 from open_bos_stream.api import mediamtx_auth
 from open_bos_stream.api.mediamtx_auth import MediaMTXAuthRequest
 from open_bos_stream.core.config import ConfigLoader
@@ -51,12 +52,15 @@ def configure_auth(monkeypatch, token: str) -> None:
         type="rtmp",
         publish_token=token,
     )
-    monkeypatch.setattr(mediamtx_auth.config, "sources", [source])
+    monkeypatch.setattr(container.config, "sources", [source])
 
 
-def authorize(payload: MediaMTXAuthRequest) -> dict[str, bool]:
+def authorize(payload: MediaMTXAuthRequest, auth=None) -> dict[str, bool]:
     return asyncio.run(
-        mediamtx_auth.authorize_mediamtx(payload, local_request())
+        mediamtx_auth.authorize_mediamtx(
+            payload, local_request(),
+            auth=auth or container.auth_service, config=container.config,
+        )
     )
 
 
@@ -237,18 +241,17 @@ def test_browser_reader_with_media_token_is_allowed(tmp_path, monkeypatch) -> No
     auth = AuthService(str(tmp_path / "users.yaml"), str(tmp_path / "auth.secret"))
     auth.ready()
     user = auth.create_user("zuschauer", "sicheres-passwort", "viewer")
-    monkeypatch.setattr(mediamtx_auth, "auth_service", auth)
     media = auth.create_media_token(user)
     session = auth.create_token(user)
 
-    assert authorize(read_request(protocol="webrtc", token=media)) == {"authorized": True}
-    assert authorize(read_request(protocol="hls", query=f"token={media}")) == {"authorized": True}
+    assert authorize(read_request(protocol="webrtc", token=media), auth) == {"authorized": True}
+    assert authorize(read_request(protocol="hls", query=f"token={media}"), auth) == {"authorized": True}
     for payload in (
         read_request(protocol="webrtc", token=session),
         read_request(protocol="rtmp", token=media),
     ):
         with pytest.raises(HTTPException):
-            authorize(payload)
+            authorize(payload, auth)
 
 
 def test_mediamtx_configs_no_longer_exempt_readers() -> None:
@@ -291,7 +294,7 @@ def configure_srt_source(monkeypatch, token: str) -> None:
         ingest_protocol="srt",
         publish_token=token,
     )
-    monkeypatch.setattr(mediamtx_auth.config, "sources", [source])
+    monkeypatch.setattr(container.config, "sources", [source])
 
 
 def test_srt_publisher_with_streamid_token_is_accepted(monkeypatch) -> None:

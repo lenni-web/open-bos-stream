@@ -9,6 +9,13 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Changed
+- Intern: Auch Anmeldung, MediaMTX-Prüfung, Startseite, Übersicht,
+  Konfiguration und Push-Benachrichtigungen holen Person und Dienste über
+  `api/deps.py`. Damit sind alle Router umgestellt außer der eingefrorenen
+  Kiosk-Anzeige. Die Konfigurationsseite liest `stream.yaml` über einen
+  `ConfigLoader` aus dem Container statt über einen eigenen im Router.
+
 ---
 
 ## [0.28.15] - 2026-12-01

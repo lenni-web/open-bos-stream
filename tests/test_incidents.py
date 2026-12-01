@@ -492,9 +492,10 @@ def test_drone_team_captures_only_own_drones(setup) -> None:
 
 def test_status_marks_drones_the_account_may_capture(setup, monkeypatch) -> None:
     from open_bos_stream.api import dashboard
+    from open_bos_stream.core import container
 
     monkeypatch.setattr(
-        dashboard.runtime_config, "sources",
+        container.config, "sources",
         [source("a1", setup.ids["a"]), source("b1", setup.ids["b"])],
     )
     data = {"sources": [{"id": "a1"}, {"id": "b1"}]}

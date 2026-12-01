@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from open_bos_stream.api.deps import org_service
+from open_bos_stream.api.deps import AccountMails, Auth, User, org_service
 from open_bos_stream.version import VERSION
 from open_bos_stream.auth.permissions import (
     MANAGE,
@@ -15,7 +15,6 @@ from open_bos_stream.auth.permissions import (
     is_superadmin,
     public_user,
 )
-from open_bos_stream.core.container import account_mail_service, auth_service
 from open_bos_stream.core.installation import installation_profile
 from open_bos_stream.core.paths import STATIC_DIR, TEMPLATES_DIR
 from open_bos_stream.auth.roles import PUBLIC, VIEWER
@@ -80,8 +79,7 @@ def role_entries(user: dict) -> list[dict]:
 
 
 @router.get("/", response_class=HTMLResponse, dependencies=[VIEWER])
-async def dashboard(request: Request):
-
+async def dashboard(request: Request, user: User, auth: Auth):
     return templates.TemplateResponse(
         request=request,
         name="index.html",
@@ -89,34 +87,32 @@ async def dashboard(request: Request):
             "request": request,
             "host": request.url.hostname,
             "version": VERSION,
-            "user": request.state.user,
-            "client_user": public_user(request.state.user),
-            "can": permissions(request.state.user),
-            "role_entries": role_entries(request.state.user),
+            "user": user,
+            "client_user": public_user(user),
+            "can": permissions(user),
+            "role_entries": role_entries(user),
             "installation_profile": installation_profile(),
             # Für direkte MediaMTX-Abrufe ohne Caddy (WHEP/HLS).
-            "media_token": auth_service.create_media_token(
-                request.state.user
-            ),
+            "media_token": auth.create_media_token(user),
         },
     )
 
 
 @router.get("/login", response_class=HTMLResponse, dependencies=[PUBLIC])
-async def login_page(request: Request):
+async def login_page(request: Request, mails: AccountMails):
     return templates.TemplateResponse(
         request=request,
         name="login.html",
         context={
             "request": request,
             "version": VERSION,
-            "account_mails": account_mail_service.available,
+            "account_mails": mails.available,
         },
     )
 
 
 @router.get("/passwort", response_class=HTMLResponse, dependencies=[PUBLIC])
-async def password_page(request: Request):
+async def password_page(request: Request, mails: AccountMails):
     """Passwort anfordern bzw. über den Link aus der E-Mail setzen."""
 
     return templates.TemplateResponse(
@@ -125,7 +121,7 @@ async def password_page(request: Request):
         context={
             "request": request,
             "version": VERSION,
-            "account_mails": account_mail_service.available,
+            "account_mails": mails.available,
         },
     )
 

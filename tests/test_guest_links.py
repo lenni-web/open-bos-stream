@@ -288,6 +288,8 @@ def test_mediamtx_reader_check_for_guest_tokens(guest_env) -> None:
                     token=token,
                 ),
                 local,
+                auth=auth_service,
+                config=config,
             )
         )
 
@@ -368,13 +370,11 @@ def test_guest_link_does_not_replace_existing_login(guest_env, monkeypatch) -> N
 
 def test_guest_link_events_reach_superadmins_only(guest_env, monkeypatch) -> None:
     client, store, link, token, source_id = guest_env
-    from open_bos_stream.api import dashboard as dashboard_api
     from open_bos_stream.core.container import auth_service, dashboard_service
     from open_bos_stream.core.event_log import ServerEventLog
 
     events = ServerEventLog(None)
     monkeypatch.setattr(container, "server_event_log", events)
-    monkeypatch.setattr(dashboard_api, "server_event_log", events)
     monkeypatch.setattr(dashboard_service, "status", lambda: {"sources": []})
 
     client.get(f"/g/{token}", follow_redirects=False)

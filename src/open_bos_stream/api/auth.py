@@ -1,21 +1,27 @@
+"""Anmeldung, Einrichtung, Passwort-Links, Medien-Freigabe, Simulation."""
+
+from __future__ import annotations
+
 import logging
 import time
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from open_bos_stream.auth.identity import audit_name
-from open_bos_stream.api.deps import org_service
+from open_bos_stream.api.deps import (
+    AccountMails,
+    Auth,
+    Config,
+    OptionalUser,
+    Orgs,
+    RateLimiter,
+    User,
+)
 from open_bos_stream.auth import simulation
+from open_bos_stream.auth.identity import audit_name
 from open_bos_stream.auth.middleware import secure_cookies
 from open_bos_stream.auth.rate_limit import SHARED_PROXY_ADDRESSES
-from open_bos_stream.auth.service import AuthError
-from open_bos_stream.core.container import (
-    account_mail_service,
-    auth_service,
-    config,
-    login_rate_limiter,
-)
+from open_bos_stream.auth.service import AuthError, AuthService
 from open_bos_stream.auth.guest_access import (
     allowed_media_paths,
     is_guest,
@@ -40,34 +46,36 @@ class SetupRequest(Credentials):
 
 
 @router.get("/status", dependencies=[PUBLIC])
-async def status(request: Request):
+async def status(user: OptionalUser, auth: Auth):
     return {
-        "configured": auth_service.configured,
-        "user": public_user(getattr(request.state, "user", None)),
+        "configured": auth.configured,
+        "user": public_user(user),
     }
 
 
 @router.post("/setup", dependencies=[PUBLIC])
-async def setup(payload: SetupRequest, request: Request, response: Response):
+async def setup(payload: SetupRequest, request: Request, response: Response, auth: Auth):
     # Der Einrichtungscode steht im Journal bzw. in config/setup.code und
     # verhindert, dass ein Fremder einen frisch installierten Server übernimmt.
     try:
-        user = auth_service.complete_setup(
+        user = auth.complete_setup(
             payload.username,
             payload.password,
             payload.setup_code,
         )
     except AuthError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    _set_session(request, response, auth_service.create_token(user))
+    _set_session(request, response, auth, auth.create_token(user))
     return {"success": True, "user": public_user(user)}
 
 
 @router.post("/login", dependencies=[PUBLIC])
-async def login(payload: Credentials, request: Request, response: Response):
+async def login(
+    payload: Credentials, request: Request, response: Response, auth: Auth, limiter: RateLimiter,
+):
     client_ip = request.client.host if request.client else "unknown"
-    login_name = auth_service.login_name(payload.username)
-    retry_after = login_rate_limiter.retry_after(
+    login_name = auth.login_name(payload.username)
+    retry_after = limiter.retry_after(
         login_name,
         client_ip,
     )
@@ -87,9 +95,9 @@ async def login(payload: Credentials, request: Request, response: Response):
             ),
             headers={"Retry-After": str(retry_after)},
         )
-    user = auth_service.authenticate(payload.username, payload.password)
+    user = auth.authenticate(payload.username, payload.password)
     if not user:
-        retry_after = login_rate_limiter.record_failure(
+        retry_after = limiter.record_failure(
             login_name,
             client_ip,
         )
@@ -107,8 +115,8 @@ async def login(payload: Credentials, request: Request, response: Response):
             status_code=401,
             detail="Benutzername, E-Mail oder Passwort ist falsch.",
         )
-    login_rate_limiter.record_success(login_name, client_ip)
-    _set_session(request, response, auth_service.create_token(user))
+    limiter.record_success(login_name, client_ip)
+    _set_session(request, response, auth, auth.create_token(user))
     return {"success": True, "user": public_user(user)}
 
 
@@ -132,22 +140,22 @@ class NewPasswordRequest(LinkRequest):
 
 
 @router.post("/password/forgot", dependencies=[PUBLIC])
-def forgot_password(payload: ForgotRequest, request: Request):
+def forgot_password(payload: ForgotRequest, request: Request, mails: AccountMails):
     """Antwortet immer gleich, damit sich keine Konten erraten lassen."""
 
-    if not account_mail_service.available:
+    if not mails.available:
         raise HTTPException(status_code=409, detail="Konto-E-Mails sind nicht eingerichtet.")
     client_ip = request.client.host if request.client else "unknown"
     # Hinter einem lokalen Proxy teilen sich alle Geräte eine Adresse.
-    if client_ip not in SHARED_PROXY_ADDRESSES and not account_mail_service.client_limit.allow(client_ip):
+    if client_ip not in SHARED_PROXY_ADDRESSES and not mails.client_limit.allow(client_ip):
         raise HTTPException(status_code=429, detail="Zu viele Anfragen. Bitte später erneut versuchen.")
-    account_mail_service.request_reset(payload.username)
+    mails.request_reset(payload.username)
     return {"success": True, "message": FORGOT_MESSAGE}
 
 
 @router.post("/password/check", dependencies=[PUBLIC])
-def check_password_link(payload: LinkRequest):
-    resolved = account_mail_service.links.resolve(payload.token)
+def check_password_link(payload: LinkRequest, mails: AccountMails):
+    resolved = mails.links.resolve(payload.token)
     if resolved is None:
         raise HTTPException(status_code=410, detail=LINK_INVALID)
     account, purpose = resolved
@@ -155,8 +163,11 @@ def check_password_link(payload: LinkRequest):
 
 
 @router.post("/password/set", dependencies=[PUBLIC])
-def set_password_by_link(payload: NewPasswordRequest, request: Request):
-    links = account_mail_service.links
+def set_password_by_link(
+    payload: NewPasswordRequest, request: Request,
+    auth: Auth, mails: AccountMails, limiter: RateLimiter,
+):
+    links = mails.links
     resolved = links.resolve(payload.token)
     if resolved is None:
         raise HTTPException(status_code=410, detail=LINK_INVALID)
@@ -165,22 +176,21 @@ def set_password_by_link(payload: NewPasswordRequest, request: Request):
         raise HTTPException(status_code=422, detail="Das Passwort darf nicht dem Benutzernamen entsprechen.")
     if not links.consume(payload.token):
         raise HTTPException(status_code=410, detail=LINK_INVALID)
-    auth_service.set_password(account["id"], payload.password, actor=account["username"])
+    auth.set_password(account["id"], payload.password, actor=account["username"])
     client_ip = request.client.host if request.client else "unknown"
-    login_rate_limiter.record_success(account["username"], client_ip)
-    account_mail_service.password_changed(account["id"])
+    limiter.record_success(account["username"], client_ip)
+    mails.password_changed(account["id"])
     return {"success": True, "username": account["username"]}
 
 
 @router.get("/media-access", status_code=204, dependencies=[GUEST])
-async def media_access(request: Request):
+async def media_access(request: Request, user: User, config: Config):
     """Sitzungsprüfung für Caddys HLS-/WHEP-Weiterleitung.
 
     Gäste erhalten nur die Streams der Drohnen ihres Gastlinks. Caddy
     reicht die angefragte Adresse in X-Forwarded-Uri weiter.
     """
 
-    user = request.state.user
     allowed = allowed_media_paths(user, config)
     if allowed is not None:
         uri = request.headers.get("x-forwarded-uri", "")
@@ -197,27 +207,26 @@ async def media_access(request: Request):
 
 
 @router.get("/media-token", dependencies=[GUEST])
-async def media_token(request: Request):
+async def media_token(user: User, auth: Auth):
     """Token für direkte WHEP-/HLS-Abrufe bei MediaMTX ohne Caddy."""
 
-    user = request.state.user
     try:
-        token = auth_service.create_media_token(user)
+        token = auth.create_media_token(user)
     except AuthError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
     expires_in = (
         max(0, int(user["expires_at"] - time.time()))
         if is_guest(user)
-        else auth_service.SESSION_SECONDS
+        else auth.SESSION_SECONDS
     )
     return {"token": token, "expires_in": expires_in}
 
 
 @router.post("/logout", dependencies=[PUBLIC])
-async def logout(request: Request, response: Response):
+async def logout(request: Request, response: Response, auth: Auth):
     # Die Sitzung wird serverseitig widerrufen, nicht nur das Cookie gelöscht.
-    auth_service.revoke_token(request.cookies.get(auth_service.COOKIE_NAME))
-    response.delete_cookie(auth_service.COOKIE_NAME, path="/")
+    auth.revoke_token(request.cookies.get(auth.COOKIE_NAME))
+    response.delete_cookie(auth.COOKIE_NAME, path="/")
     response.delete_cookie(simulation.COOKIE_NAME, path="/")
     return {"success": True}
 
@@ -230,10 +239,9 @@ class SimulationRequest(BaseModel):
 
 
 @router.get("/simulation", dependencies=[SUPERADMIN])
-def simulation_targets():
+def simulation_targets(org: Orgs):
     """Was sich simulieren lässt."""
 
-    org = org_service()
     return {
         "users": [
             {"id": item["id"], "username": item["username"],
@@ -253,24 +261,26 @@ def simulation_targets():
 
 
 @router.post("/simulation", dependencies=[SUPERADMIN])
-def start_simulation(payload: SimulationRequest, request: Request, response: Response):
-    admin = request.state.user
+def start_simulation(
+    payload: SimulationRequest, request: Request, response: Response,
+    admin: User, auth: Auth, org: Orgs,
+):
     target = (
         {"user_id": payload.user_id}
         if payload.user_id
         else {"role": payload.role, "organization_id": payload.organization_id}
     )
     try:
-        user = simulation.target_user(auth_service, target)
+        user = simulation.target_user(auth, target)
     except simulation.SimulationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    org_service().audit(
+    org.audit(
         audit_name(admin), "simulation.start", user["simulation"]["label"],
         payload.organization_id,
     )
     response.set_cookie(
         simulation.COOKIE_NAME,
-        simulation.create_cookie(auth_service, admin, target),
+        simulation.create_cookie(auth, admin, target),
         max_age=simulation.COOKIE_SECONDS,
         httponly=True,
         samesite="strict",
@@ -281,25 +291,26 @@ def start_simulation(payload: SimulationRequest, request: Request, response: Res
 
 
 @router.delete("/simulation", dependencies=[GUEST])
-def stop_simulation(request: Request, response: Response):
+def stop_simulation(request: Request, response: Response, user: User, org: Orgs):
     """Ohne SUPERADMIN, weil die Anfrage selbst schon simuliert ist."""
 
+    # Die echte Person hinter der Simulation setzt AuthMiddleware.
     admin = getattr(request.state, "real_user", None)
     if admin:
-        org_service().audit(
+        org.audit(
             audit_name(admin), "simulation.stop",
-            request.state.user["simulation"]["label"],
+            user["simulation"]["label"],
         )
     response.delete_cookie(simulation.COOKIE_NAME, path="/")
     return {"success": True}
 
 
-def _set_session(request: Request, response: Response, token: str) -> None:
+def _set_session(request: Request, response: Response, auth: AuthService, token: str) -> None:
     response.delete_cookie(simulation.COOKIE_NAME, path="/")
     response.set_cookie(
-        auth_service.COOKIE_NAME,
+        auth.COOKIE_NAME,
         token,
-        max_age=auth_service.SESSION_SECONDS,
+        max_age=auth.SESSION_SECONDS,
         httponly=True,
         samesite="strict",
         secure=secure_cookies(request),

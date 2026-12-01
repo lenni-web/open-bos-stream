@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from open_bos_stream.api.deps import Push, User
 from open_bos_stream.auth.roles import VIEWER
-from open_bos_stream.core.container import push_service
 from open_bos_stream.notifications.push_service import PushError, available_events
 
 router = APIRouter(
@@ -36,8 +36,7 @@ class EventsIn(BaseModel):
     events: list[str] = Field(max_length=20)
 
 
-def _account(request: Request) -> dict:
-    user = request.state.user
+def _account(user: dict) -> dict:
     # Gäste und das lokale Display haben kein eigenes Konto.
     if not user.get("user_id"):
         raise HTTPException(
@@ -61,8 +60,8 @@ def _public(item: dict) -> dict:
 
 
 @router.get("")
-async def push_overview(request: Request) -> dict:
-    user = _account(request)
+async def push_overview(user: User, push_service: Push) -> dict:
+    user = _account(user)
     public_key = await run_in_threadpool(lambda: push_service.public_key)
     devices = await run_in_threadpool(push_service.subscriptions, user["user_id"])
     return {
@@ -76,8 +75,8 @@ async def push_overview(request: Request) -> dict:
 
 
 @router.post("/subscriptions")
-async def subscribe(update: SubscriptionIn, request: Request) -> dict:
-    user = _account(request)
+async def subscribe(update: SubscriptionIn, user: User, push_service: Push) -> dict:
+    user = _account(user)
     try:
         item = await run_in_threadpool(
             lambda: push_service.subscribe(
@@ -99,9 +98,10 @@ async def subscribe(update: SubscriptionIn, request: Request) -> dict:
 async def update_subscription(
     subscription_id: int,
     update: EventsIn,
-    request: Request,
+    user: User,
+    push_service: Push,
 ) -> dict:
-    user = _account(request)
+    user = _account(user)
     try:
         item = await run_in_threadpool(
             push_service.update_events,
@@ -115,8 +115,8 @@ async def update_subscription(
 
 
 @router.delete("/subscriptions/{subscription_id}")
-async def unsubscribe(subscription_id: int, request: Request) -> dict:
-    user = _account(request)
+async def unsubscribe(subscription_id: int, user: User, push_service: Push) -> dict:
+    user = _account(user)
     try:
         await run_in_threadpool(push_service.unsubscribe, user, subscription_id)
     except LookupError as exc:
@@ -125,8 +125,8 @@ async def unsubscribe(subscription_id: int, request: Request) -> dict:
 
 
 @router.post("/test")
-async def send_test(request: Request) -> dict:
-    user = _account(request)
+async def send_test(user: User, push_service: Push) -> dict:
+    user = _account(user)
     try:
         result = await run_in_threadpool(push_service.send_test, user)
     except PushError as exc:

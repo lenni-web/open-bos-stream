@@ -1,18 +1,17 @@
+"""Übersicht: Status der Drohnen, Prüfung, Vollbild-Hauptstream, Diagnose."""
+
+from __future__ import annotations
+
 import json
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 
-from open_bos_stream.api.deps import org_service
+from open_bos_stream.api import deps
+from open_bos_stream.api.deps import Config, Dashboard, EventLog, Fullscreen, User, org_service
 from open_bos_stream.system.load import message as load_message
-from open_bos_stream.core.container import (
-    config as runtime_config,
-    dashboard_service,
-    fullscreen_relay_manager,
-    server_event_log,
-)
 from open_bos_stream.stream.probe import ProbeBusyError
 from open_bos_stream.auth.guest_access import (
     require_source_access,
@@ -30,31 +29,34 @@ router = APIRouter(
 
 
 @router.get("/status", dependencies=[VIEWER])
-async def status(request: Request, events_after: int | None = None):
-    data = await run_in_threadpool(dashboard_service.status)
-    user = request.state.user
-    visible = visible_source_ids(user, runtime_config)
+async def status(
+    user: User, dashboard: Dashboard, config: Config, events: EventLog,
+    events_after: int | None = None,
+):
+    data = await run_in_threadpool(dashboard.status)
+    visible = visible_source_ids(user, config)
     if visible is not None:
         # Kopie: der Status wird zwischen Anfragen zwischengespeichert.
         data = filter_status_sources(data, visible)
     data = with_organization_names(data)
-    data = with_capture_rights(data, user)
+    data = with_capture_rights(data, user, config)
     if user.get("role") == "superadmin":
         # Das Ereignisprotokoll ist nur für Superadmins. Der Browser fragt
         # nur Einträge nach seinem letzten Stand ab.
         data = {
             **data,
-            "server_events": server_event_log.since(events_after, None),
+            "server_events": events.since(events_after, None),
         }
     return data
 
 
-def with_capture_rights(data: dict, user: dict) -> dict:
+def with_capture_rights(data: dict, user: dict, config=None) -> dict:
     """Je Quelle: Darf dieses Konto Aufnahme und Snapshot auslösen?"""
 
     if capture_orgs(user) == set():
         return data
-    configured = {item.id: item for item in runtime_config.sources}
+    config = config or deps.runtime_config()
+    configured = {item.id: item for item in config.sources}
     return {
         **data,
         "sources": [
@@ -117,10 +119,9 @@ def filter_status_sources(data: dict, visible: set[str]) -> dict:
 
 
 @router.post("/sources/{source_id}/probe", dependencies=[need(("drones", MANAGE))])
-async def probe_source(source_id: str, request: Request):
+async def probe_source(source_id: str, user: User, dashboard: Dashboard, config: Config):
     # Nur wer die Drohne verwaltet; Sehen allein genügt nicht.
-    source = next((item for item in runtime_config.sources if item.id == source_id), None)
-    user = request.state.user
+    source = next((item for item in config.sources if item.id == source_id), None)
     if not has_server(user) and (source is None or not can_admin_source(user, source)):
         raise HTTPException(
             status_code=403,
@@ -128,7 +129,7 @@ async def probe_source(source_id: str, request: Request):
         )
     try:
         return await run_in_threadpool(
-            dashboard_service.probe_source,
+            dashboard.probe_source,
             source_id,
         )
     except KeyError as exc:
@@ -155,11 +156,11 @@ async def probe_source(source_id: str, request: Request):
 
 
 @router.post("/sources/{source_id}/fullscreen", dependencies=[GUEST])
-async def acquire_fullscreen_stream(source_id: str, request: Request):
-    require_source_access(request.state.user, source_id, runtime_config)
+async def acquire_fullscreen_stream(source_id: str, user: User, relays: Fullscreen, config: Config):
+    require_source_access(user, source_id, config)
     try:
         return await run_in_threadpool(
-            fullscreen_relay_manager.acquire,
+            relays.acquire,
             source_id,
         )
     except KeyError as exc:
@@ -177,12 +178,14 @@ async def acquire_fullscreen_stream(source_id: str, request: Request):
 async def fullscreen_stream_status(
     source_id: str,
     lease_id: str,
-    request: Request,
+    user: User,
+    relays: Fullscreen,
+    config: Config,
 ):
-    require_source_access(request.state.user, source_id, runtime_config)
+    require_source_access(user, source_id, config)
     try:
         return await run_in_threadpool(
-            fullscreen_relay_manager.status,
+            relays.status,
             source_id,
             lease_id,
         )
@@ -194,11 +197,13 @@ async def fullscreen_stream_status(
 async def release_fullscreen_stream(
     source_id: str,
     lease_id: str,
-    request: Request,
+    user: User,
+    relays: Fullscreen,
+    config: Config,
 ):
-    require_source_access(request.state.user, source_id, runtime_config)
+    require_source_access(user, source_id, config)
     await run_in_threadpool(
-        fullscreen_relay_manager.release,
+        relays.release,
         source_id,
         lease_id,
     )
@@ -206,10 +211,10 @@ async def release_fullscreen_stream(
 
 
 @router.get("/diagnostics", dependencies=[SERVER_ADMIN])
-async def diagnostics():
+async def diagnostics(dashboard: Dashboard):
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        **await run_in_threadpool(dashboard_service.status),
+        **await run_in_threadpool(dashboard.status),
     }
     return Response(
         content=json.dumps(payload, indent=2, ensure_ascii=False),

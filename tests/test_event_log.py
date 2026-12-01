@@ -125,14 +125,14 @@ def test_recording_events_name_source_and_user(tmp_path: Path) -> None:
 def test_dashboard_delivers_only_new_events_to_superadmins(monkeypatch) -> None:
     from fastapi.testclient import TestClient
 
-    from open_bos_stream.api import dashboard as dashboard_api
+    from open_bos_stream.core import container
     from open_bos_stream.core.container import auth_service, dashboard_service
     from open_bos_stream.main import app
 
     log = ServerEventLog(None)
     for index in range(3):
         log.record("info", f"Eintrag {index + 1}")
-    monkeypatch.setattr(dashboard_api, "server_event_log", log)
+    monkeypatch.setattr(container, "server_event_log", log)
     monkeypatch.setattr(dashboard_service, "status", lambda: {"sources": []})
     monkeypatch.setattr(
         auth_service,

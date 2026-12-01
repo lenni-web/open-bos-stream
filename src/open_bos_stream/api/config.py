@@ -1,12 +1,18 @@
+"""Konfiguration: Drohnen (Wehr-Admins), Server-Einstellungen (Superadmin)."""
+
+from __future__ import annotations
+
 import ipaddress
 import socket
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, field_validator
 from starlette.concurrency import run_in_threadpool
 
-from open_bos_stream.core.config import ConfigLoader
+from open_bos_stream.api import deps
+from open_bos_stream.api.deps import ConfigApply, ConfigFiles, EventLog, User
+from open_bos_stream.auth.identity import audit_name
 from open_bos_stream.core.config_apply import ConfigApplyError
 from open_bos_stream.dji.receiver import keep_receivers
 from open_bos_stream.core.models import (
@@ -16,11 +22,6 @@ from open_bos_stream.core.models import (
     StorageConfig,
     SourceConfig,
     check_hidden_profiles,
-)
-
-from open_bos_stream.core.container import (
-    config_apply_service,
-    server_event_log,
 )
 from open_bos_stream.auth.guest_access import (
     can_admin_source,
@@ -35,15 +36,12 @@ router = APIRouter(
     tags=["Configuration"],
 )
 
-loader = ConfigLoader()
-
-
 async def apply_config(config: AppConfig) -> dict:
     try:
         # systemctl und die anschließende Bereitschaftsprüfung sind blockierend.
         # Sie dürfen den FastAPI-Eventloop nicht anhalten.
         message = await run_in_threadpool(
-            config_apply_service.apply,
+            deps.config_apply_service().apply,
             config,
         )
     except ConfigApplyError as exc:
@@ -61,11 +59,11 @@ async def apply_config(config: AppConfig) -> dict:
     }
 
 
-def _log_change(message: str, request: Request) -> None:
-    server_event_log.record(
+def _log_change(events, message: str, user: dict) -> None:
+    events.record(
         "success",
         f"⚙️ {message}",
-        actor=request.state.user["username"],
+        actor=audit_name(user),
     )
 
 
@@ -123,9 +121,9 @@ def visible_config_sources(user: dict, sources: list[SourceConfig]) -> list[Sour
 
 
 @router.get("/")
-async def get_config(request: Request):
+async def get_config(user: User, loader: ConfigFiles):
     config = loader.load()
-    if request.state.user["role"] != "superadmin":
+    if user["role"] != "superadmin":
         # Admins dürfen Streaming-Ausgänge weder sehen noch ändern; ihre
         # Ziel-URLs enthalten in der Regel geheime Stream-Schlüssel.
         for output in config.stream_outputs:
@@ -134,7 +132,6 @@ async def get_config(request: Request):
         config.notifications = NotificationConfig.model_construct(
             enabled=config.notifications.enabled,
         )
-    user = request.state.user
     if not has_server(user):
         # Wehr-Admins sehen nur Quellen ihrer Organisationen (und solche
         # ohne Zuordnung); bearbeiten dürfen sie nur ihre eigenen.
@@ -147,7 +144,7 @@ async def get_config(request: Request):
 
 
 @router.put("/", dependencies=[SUPERADMIN])
-async def save_config(config: AppConfig, request: Request):
+async def save_config(config: AppConfig, user: User, loader: ConfigFiles, events: EventLog):
     # Admins speichern ausschließlich über PUT /config/sources.
     # Benachrichtigungen haben einen eigenen Endpunkt; ein veralteter Stand
     # aus dem Browser darf sie hier nicht überschreiben.
@@ -159,12 +156,12 @@ async def save_config(config: AppConfig, request: Request):
     _, submitted, receivers = keep_receivers(stored.sources, config.sources)
     config.sources = submitted + receivers
     result = await apply_config(config)
-    _log_change("Konfiguration gespeichert und aktiviert", request)
+    _log_change(events, "Konfiguration gespeichert und aktiviert", user)
     return result
 
 
 @router.put("/sources")
-async def save_sources(sources: list[SourceConfig], request: Request):
+async def save_sources(sources: list[SourceConfig], user: User, loader: ConfigFiles, events: EventLog):
     # Admins bearbeiten nur die Quellen. Alle ausschließlich für Superadmins
     # bestimmten Konfigurationsbereiche stammen unverändert vom Server.
     stored = loader.load()
@@ -173,7 +170,7 @@ async def save_sources(sources: list[SourceConfig], request: Request):
     current["sources"] = [
         source.model_dump()
         for source in merge_sources(
-            request.state.user,
+            user,
             editable,
             submitted,
             hidden_profiles=stored.hidden_source_profiles,
@@ -184,7 +181,7 @@ async def save_sources(sources: list[SourceConfig], request: Request):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     result = await apply_config(candidate)
-    _log_change("Drohnen gespeichert und aktiviert", request)
+    _log_change(events, "Drohnen gespeichert und aktiviert", user)
     return result
 
 
@@ -315,12 +312,14 @@ class SourceProfileRelease(BaseModel):
 
 
 @router.put("/source-profiles", dependencies=[SUPERADMIN])
-async def save_source_profiles(release: SourceProfileRelease, request: Request):
+async def save_source_profiles(
+    release: SourceProfileRelease, user: User, apply: ConfigApply, events: EventLog,
+):
     hidden = await run_in_threadpool(
-        config_apply_service.update_hidden_source_profiles,
+        apply.update_hidden_source_profiles,
         release.hidden,
     )
-    _log_change("Freigabe der Empfangsprofile gespeichert", request)
+    _log_change(events, "Freigabe der Empfangsprofile gespeichert", user)
     return {
         "success": True,
         "message": "Empfangsprofile wurden gespeichert.",
@@ -331,17 +330,20 @@ async def save_source_profiles(release: SourceProfileRelease, request: Request):
 @router.put("/media-capture", dependencies=[SUPERADMIN])
 async def save_media_capture(
     media_capture: MediaCaptureConfig,
-    request: Request,
+    user: User,
+    apply: ConfigApply,
+    loader: ConfigFiles,
+    events: EventLog,
 ):
     saved = await run_in_threadpool(
-        config_apply_service.update_media_capture,
+        apply.update_media_capture,
         media_capture,
     )
     names = {source.id: source.name for source in loader.load().sources}
     automatic = ", ".join(
         names.get(item, item) for item in saved.automatic_source_ids
     ) or "keine"
-    _log_change(f"Aufnahmesteuerung gespeichert (automatisch: {automatic})", request)
+    _log_change(events, f"Aufnahmesteuerung gespeichert (automatisch: {automatic})", user)
     return {
         "success": True,
         "message": "Aufnahmesteuerung wurde gespeichert.",
@@ -352,13 +354,15 @@ async def save_media_capture(
 @router.put("/storage", dependencies=[SUPERADMIN])
 async def save_storage(
     storage: StorageConfig,
-    request: Request,
+    user: User,
+    apply: ConfigApply,
+    events: EventLog,
 ):
     saved = await run_in_threadpool(
-        config_apply_service.update_storage,
+        apply.update_storage,
         storage,
     )
-    _log_change("Speicherschutz gespeichert", request)
+    _log_change(events, "Speicherschutz gespeichert", user)
     return {
         "success": True,
         "message": "Speicherschutz wurde gespeichert.",
@@ -367,10 +371,10 @@ async def save_storage(
 
 
 @router.post("/test", dependencies=[SERVER_ADMIN])
-async def test_config(config: AppConfig):
+async def test_config(config: AppConfig, apply: ConfigApply):
     try:
         checks = await run_in_threadpool(
-            config_apply_service.test,
+            apply.test,
             config,
         )
     except ConfigApplyError as exc:
@@ -393,10 +397,10 @@ async def test_config(config: AppConfig):
 
 
 @router.post("/restore", dependencies=[SUPERADMIN])
-async def restore_config(request: Request):
+async def restore_config(user: User, apply: ConfigApply, events: EventLog):
     try:
         message = await run_in_threadpool(
-            config_apply_service.restore_last_known_good
+            apply.restore_last_known_good
         )
     except ConfigApplyError as exc:
         raise HTTPException(
@@ -407,5 +411,5 @@ async def restore_config(request: Request):
             },
         ) from exc
 
-    _log_change("Letzte funktionierende Konfiguration geladen", request)
+    _log_change(events, "Letzte funktionierende Konfiguration geladen", user)
     return {"success": True, "message": message}

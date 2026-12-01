@@ -9,8 +9,9 @@ from urllib.parse import parse_qs
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, field_validator
 
-from open_bos_stream.core.container import auth_service, config
+from open_bos_stream.api.deps import Auth, Config
 from open_bos_stream.auth.guest_access import allowed_media_paths
+from open_bos_stream.auth.service import AuthService
 from open_bos_stream.auth.roles import PUBLIC
 
 logger = logging.getLogger(__name__)
@@ -65,6 +66,8 @@ def _publisher_credentials(
 async def authorize_mediamtx(
     payload: MediaMTXAuthRequest,
     request: Request,
+    auth: Auth,
+    config: Config,
 ) -> dict[str, bool]:
     """Schützt Publisher und Leser von MediaMTX in allen Profilen."""
 
@@ -83,7 +86,7 @@ async def authorize_mediamtx(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
 
     if payload.action == "read":
-        return _authorize_reader(payload)
+        return _authorize_reader(payload, auth, config)
 
     publisher_ip = payload.ip.split("%", 1)[0]
     if publisher_ip in LOOPBACK_ADDRESSES:
@@ -133,7 +136,7 @@ async def authorize_mediamtx(
     return {"authorized": True}
 
 
-def _authorize_reader(payload: MediaMTXAuthRequest) -> dict[str, bool]:
+def _authorize_reader(payload: MediaMTXAuthRequest, auth: AuthService, config) -> dict[str, bool]:
     """Lesen nur lokal oder mit gültigem Medien-Token aus der Sitzung.
 
     Lokale Leser sind Caddy (nach Prüfung der Open-BOS-Sitzung), die
@@ -148,7 +151,7 @@ def _authorize_reader(payload: MediaMTXAuthRequest) -> dict[str, bool]:
 
     path, token = _publisher_credentials(payload)
     user = (
-        auth_service.verify_token(token, purpose="media")
+        auth.verify_token(token, purpose="media")
         if payload.protocol in BROWSER_READ_PROTOCOLS
         else None
     )

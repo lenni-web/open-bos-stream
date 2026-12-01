@@ -318,13 +318,11 @@ def world(template: Path, tmp_path: Path, monkeypatch):
     ))
     counter = iter(range(100_000))
 
-    # Umgestellte Router lesen das Protokoll aus dem Container (api/deps.py).
+    # Die Router lesen das Protokoll aus dem Container (api/deps.py).
     monkeypatch.setattr(container, "server_event_log", ServerEventLog(None))
-    for module in (config_api, dashboard):
-        monkeypatch.setattr(module, "server_event_log", ServerEventLog(None))
     sources = _sources(ids)
     monkeypatch.setattr(container.config, "sources", sources)
-    monkeypatch.setattr(config_api.loader, "load",
+    monkeypatch.setattr(container.config_loader, "load",
                         lambda: container.config.model_copy(deep=True, update={"sources": _sources(ids)}))
     _fake_hardware(monkeypatch, tmp_path)
     monkeypatch.setattr(container.account_mail_service, "send_link", lambda *args: None)
@@ -933,7 +931,7 @@ def test_server_log_and_mail_settings_are_for_the_superadmin(world, monkeypatch)
 
     stored = container.config.model_copy(deep=True)
     stored.notifications.recipients = ["leitung@example.test"]
-    monkeypatch.setattr(config_api.loader, "load", lambda: stored.model_copy(deep=True))
+    monkeypatch.setattr(container.config_loader, "load", lambda: stored.model_copy(deep=True))
     _expect(world, "/dashboard/status", lambda data: ["log"] if "server_events" in data else [],
             {"log": who("super")})
     _expect(world, "/config/",
