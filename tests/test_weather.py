@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from open_bos_stream.core import container
 from open_bos_stream.core.models import WeatherConfig
 from open_bos_stream.weather.assessment import assess
 from open_bos_stream.weather.radar import (
@@ -350,7 +351,6 @@ def test_radar_reports_geoserver_errors() -> None:
 def client(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
 
-    from open_bos_stream.api import weather as weather_api
     from open_bos_stream.core.container import auth_service, config
     from open_bos_stream.core.event_log import ServerEventLog
     from open_bos_stream.main import app
@@ -365,17 +365,17 @@ def client(monkeypatch, tmp_path):
         ),
     )
     monkeypatch.setattr(type(auth_service), "configured", property(lambda self: True))
-    monkeypatch.setattr(weather_api, "server_event_log", ServerEventLog(None))
+    monkeypatch.setattr(container, "server_event_log", ServerEventLog(None))
     # Kein echtes Vorladen beim DWD in Tests; Aufrufe werden mitgeschrieben.
     warm_calls: list = []
     monkeypatch.setattr(
-        weather_api.radar_service,
+        container.radar_service,
         "warm",
         lambda *args, **kwargs: warm_calls.append(args) or True,
     )
-    weather_api.radar_service.warm_calls = warm_calls
+    container.radar_service.warm_calls = warm_calls
     monkeypatch.setattr(
-        weather_api,
+        container,
         "weather_service",
         WeatherService(fetch_json=fake_fetch(standard_responses(), [])),
     )
@@ -386,7 +386,7 @@ def client(monkeypatch, tmp_path):
         return weather
 
     monkeypatch.setattr(
-        weather_api.config_apply_service,
+        container.config_apply_service,
         "update_weather",
         update_weather,
     )
@@ -774,15 +774,13 @@ def test_timeline_is_warmed_around_the_location_starting_with_now() -> None:
 
 
 def test_frames_endpoint_warms_and_settled_tiles_are_cached_longer(client, monkeypatch) -> None:
-    from open_bos_stream.api import weather as weather_api
-
     test_client, _ = client
     login(test_client, "viewer")
     test_client.get("/api/weather/radar/frames")
-    assert weather_api.radar_service.warm_calls
+    assert container.radar_service.warm_calls
 
-    monkeypatch.setattr(weather_api.radar_service, "tile_at", lambda *args: b"\x89PNG")
-    monkeypatch.setattr(weather_api.radar_service, "is_settled", lambda stamp: stamp == "alt")
+    monkeypatch.setattr(container.radar_service, "tile_at", lambda *args: b"\x89PNG")
+    monkeypatch.setattr(container.radar_service, "is_settled", lambda stamp: stamp == "alt")
     old = test_client.get("/api/weather/radar/time/alt/7/67/40.png")
     new = test_client.get("/api/weather/radar/time/neu/7/67/40.png")
     assert old.headers["cache-control"] == "private, max-age=3600"

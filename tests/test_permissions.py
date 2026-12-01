@@ -281,7 +281,7 @@ def _fake_hardware(monkeypatch, directory: Path) -> None:
     monkeypatch.setattr(incidents_api, "capture_weather", lambda *args, **kwargs: True)
     monkeypatch.setattr(IncidentViews, "media",
                         lambda self, incident: [{"name": files[3], "type": "snapshot"}])
-    monkeypatch.setattr(dji_api, "load_config", lambda: SimpleNamespace(
+    monkeypatch.setattr(container.dji, "load_config", lambda: SimpleNamespace(
         licensed=True, app_id="1", app_key="k", license="l", platform_name="p",
         workspace=lambda: "w", public_address=lambda host: host,
         pilot_username="u", pilot_password="p",
@@ -313,14 +313,14 @@ def world(template: Path, tmp_path: Path, monkeypatch):
     ids = json.loads((template / "ids.json").read_text())
     real = container.auth_service
     result = SimpleNamespace(ids=ids, auth=None, published=[])
-    monkeypatch.setattr(dji_api, "_broker", SimpleNamespace(
+    monkeypatch.setattr(container.dji, "broker", SimpleNamespace(
         connected=True, publish=lambda topic, payload: result.published.append(topic) or True,
     ))
     counter = iter(range(100_000))
 
     # Umgestellte Router lesen das Protokoll aus dem Container (api/deps.py).
     monkeypatch.setattr(container, "server_event_log", ServerEventLog(None))
-    for module in (config_api, dashboard, dji_api, guest_api):
+    for module in (config_api, dashboard):
         monkeypatch.setattr(module, "server_event_log", ServerEventLog(None))
     sources = _sources(ids)
     monkeypatch.setattr(container.config, "sources", sources)
@@ -334,7 +334,7 @@ def world(template: Path, tmp_path: Path, monkeypatch):
         kept = [item for item in container.config.sources if item.id != source_id]
         container.config.sources = kept + ([changed] if changed else [])
 
-    monkeypatch.setattr(dji_api, "config_apply_service", SimpleNamespace(update_source=update_source))
+    monkeypatch.setattr(container.dji, "config_apply", SimpleNamespace(update_source=update_source))
 
     def reset() -> None:
         result.published.clear()
@@ -348,8 +348,8 @@ def world(template: Path, tmp_path: Path, monkeypatch):
         links = GuestLinkStore(directory / "guest_links.json")
         monkeypatch.setattr(real, "guest_links", links)
         monkeypatch.setattr(container, "guest_link_store", links)
-        monkeypatch.setattr(guest_api, "guest_link_store", links)
-        monkeypatch.setattr(checklists_api, "documents_directory", directory / "documents")
+        monkeypatch.setattr(container, "guest_link_store", links)
+        monkeypatch.setattr(container, "documents_directory", directory / "documents")
         result.auth = real
 
     def client(persona: str) -> TestClient:

@@ -8,7 +8,7 @@ import logging
 import pytest
 from starlette.websockets import WebSocketDisconnect
 
-from open_bos_stream.api import dji as dji_api
+from open_bos_stream.core import container
 from open_bos_stream.api import pilot as pilot_api
 from open_bos_stream.dji.config import DjiConfig
 from open_bos_stream.dji.mapsync import SHARED_GROUP_ID, changes, group_id
@@ -28,8 +28,8 @@ DRAWN = {"id": "11111111-2222-3333-4444-555555555555", "name": "Marke 1",
 
 @pytest.fixture
 def pilot(api, monkeypatch):  # noqa: F811
-    for module in (dji_api, pilot_api):
-        monkeypatch.setattr(module, "load_config", lambda: CONFIG)
+    # DJI-Router und Pilot-Karte lesen config/dji.yaml über die DJI-Laufzeit.
+    monkeypatch.setattr(container.dji, "load_config", lambda: CONFIG)
     monkeypatch.setattr(pilot_api, "PUSH_SECONDS", 0.05)
     return api
 
@@ -211,7 +211,7 @@ OTHER_RC, DRONE = "5YSZ0000000002", "1581F000000001"
 
 def send(serial: str, channel: str, data: dict, **extra) -> None:
     root = "sys" if channel == "status" else "thing"
-    dji_api.drone_service().handle(
+    container.dji.drones().handle(
         f"{root}/product/{serial}/{channel}", json.dumps({"data": data, **extra}))
 
 

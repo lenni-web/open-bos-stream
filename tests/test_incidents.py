@@ -229,10 +229,6 @@ def api(auth, tmp_path: Path, monkeypatch):  # noqa: F811
     store = GuestLinkStore(tmp_path / "guest_links.json")
     monkeypatch.setattr(real, "guest_links", store)
     monkeypatch.setattr(container, "guest_link_store", store)
-    from open_bos_stream.api import guest as guest_api
-
-    monkeypatch.setattr(guest_api, "guest_link_store", store)
-    monkeypatch.setattr(guest_api, "server_event_log", ServerEventLog(None))
     monkeypatch.setattr(container, "server_event_log", ServerEventLog(None))
     monkeypatch.setattr(incidents_api, "capture_weather", lambda *args, **kwargs: False)
     monkeypatch.setattr(container.push_service, "enqueue", lambda notice: True)
@@ -421,9 +417,9 @@ def test_weather_stored_before_history_is_kept() -> None:
 
 
 def test_weather_follows_the_incident_of_the_own_unit(api, monkeypatch) -> None:
-    from open_bos_stream.api import weather as weather_api
+    from open_bos_stream.core import container
 
-    monkeypatch.setattr(weather_api.weather_service, "report", lambda *args: {})
+    monkeypatch.setattr(container.weather_service, "report", lambda *args: {})
     api.login("b-team")
     created = api.post("/api/incidents", json={
         "lead_organization_id": api.ids["b"],

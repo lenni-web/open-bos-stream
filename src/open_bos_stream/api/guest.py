@@ -11,24 +11,29 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from open_bos_stream.api.deps import incident_map, incident_service
-from open_bos_stream.core.paths import TEMPLATES_DIR
+from open_bos_stream.api.deps import (
+    Auth,
+    Config,
+    Dashboard,
+    Dji,
+    EventLog,
+    GuestLinks,
+    Incidents,
+    Map,
+    OptionalUser,
+    User,
+)
 from open_bos_stream.auth.guest_access import (
     can_use_source,
     guest_sources,
     is_guest,
 )
 from open_bos_stream.auth.guest_links import MAX_HOURS, GuestLinkError
+from open_bos_stream.auth.identity import audit_name
 from open_bos_stream.auth.middleware import secure_cookies
 from open_bos_stream.auth.permissions import OPERATE, has_server, may
 from open_bos_stream.auth.roles import GUEST, PUBLIC, need
-from open_bos_stream.core.container import (
-    auth_service,
-    config,
-    dashboard_service,
-    guest_link_store,
-    server_event_log,
-)
+from open_bos_stream.core.paths import TEMPLATES_DIR
 from open_bos_stream.version import VERSION
 
 router = APIRouter(tags=["Gastzugang"])
@@ -67,7 +72,7 @@ def _link_url(request: Request, token: str) -> str:
     return str(request.base_url).rstrip("/") + f"/g/{token}"
 
 
-def _source_names() -> dict[str, str]:
+def _source_names(config) -> dict[str, str]:
     return {source.id: source.name for source in config.sources}
 
 
@@ -75,9 +80,9 @@ def _until(link) -> str:
     return time.strftime("%d.%m. %H:%M", time.localtime(link.expires_at))
 
 
-def _describe(link) -> dict:
+def _describe(link, config) -> dict:
     data = link.public()
-    names = _source_names()
+    names = _source_names(config)
     data["sources"] = [
         {"id": source_id, "name": names.get(source_id, source_id)}
         for source_id in link.source_ids
@@ -99,14 +104,13 @@ def _may_manage(user: dict, link) -> bool:
 
 
 @router.get("/guest-links", dependencies=[need(("guestlinks", OPERATE))])
-async def list_guest_links(request: Request) -> dict:
-    links = await run_in_threadpool(guest_link_store.list)
-    user = request.state.user
+async def list_guest_links(user: User, links: GuestLinks, config: Config) -> dict:
+    items = await run_in_threadpool(links.list)
     return {
         # Einsatz-Gastlinks verwaltet der Einsatz selbst.
         "links": [
-            _describe(link)
-            for link in links
+            _describe(link, config)
+            for link in items
             if link.incident_id is None and _may_manage(user, link)
         ],
         "max_hours": MAX_HOURS,
@@ -114,7 +118,10 @@ async def list_guest_links(request: Request) -> dict:
 
 
 @router.post("/guest-links", dependencies=[need(("guestlinks", OPERATE))])
-async def create_guest_link(payload: GuestLinkCreate, request: Request) -> dict:
+async def create_guest_link(
+    payload: GuestLinkCreate, request: Request,
+    user: User, links: GuestLinks, config: Config, events: EventLog,
+) -> dict:
     enabled = {source.id: source for source in config.sources if source.enabled}
     unknown = [item for item in payload.source_ids if item not in enabled]
     if unknown:
@@ -122,7 +129,6 @@ async def create_guest_link(payload: GuestLinkCreate, request: Request) -> dict:
             status_code=422,
             detail="Unbekannte oder deaktivierte Drohne ausgewählt.",
         )
-    user = request.state.user
     chosen = [enabled[item] for item in payload.source_ids]
     if not all(can_use_source(user, source, "guestlinks", OPERATE) for source in chosen):
         raise HTTPException(
@@ -133,10 +139,10 @@ async def create_guest_link(payload: GuestLinkCreate, request: Request) -> dict:
         (source.organization_id for source in chosen if source.organization_id),
         None,
     )
-    creator = request.state.user["username"]
+    creator = audit_name(user)
     try:
         link, token = await run_in_threadpool(
-            lambda: guest_link_store.create(
+            lambda: links.create(
                 label=payload.label,
                 source_ids=payload.source_ids,
                 hours=payload.hours,
@@ -153,8 +159,8 @@ async def create_guest_link(payload: GuestLinkCreate, request: Request) -> dict:
         ", ".join(link.source_ids),
         time.strftime("%d.%m.%Y %H:%M", time.localtime(link.expires_at)),
     )
-    names = _source_names()
-    server_event_log.record(
+    names = _source_names(config)
+    events.record(
         "info",
         f"🔗 Gastlink „{link.label}“ von {creator} erstellt · "
         + ", ".join(names.get(item, item) for item in link.source_ids)
@@ -165,34 +171,32 @@ async def create_guest_link(payload: GuestLinkCreate, request: Request) -> dict:
         "success": True,
         # Der Link wird nur einmal ausgeliefert; gespeichert ist nur der Hash.
         "url": _link_url(request, token),
-        "link": _describe(link),
+        "link": _describe(link, config),
     }
 
 
 @router.delete("/guest-links/{link_id}", dependencies=[need(("guestlinks", OPERATE))])
-async def revoke_guest_link(link_id: str, request: Request) -> dict:
+async def revoke_guest_link(
+    link_id: str, user: User, links: GuestLinks, config: Config, events: EventLog,
+) -> dict:
     existing = next(
-        (link for link in guest_link_store.list() if link.id == link_id),
+        (link for link in links.list() if link.id == link_id),
         None,
     )
-    if existing is not None and not _may_manage(request.state.user, existing):
+    if existing is not None and not _may_manage(user, existing):
         raise HTTPException(403, "Dieser Gastlink gehört zu einer anderen Organisation.")
-    user = request.state.user["username"]
+    actor = audit_name(user)
     try:
-        link = await run_in_threadpool(
-            guest_link_store.revoke,
-            link_id,
-            user,
-        )
+        link = await run_in_threadpool(links.revoke, link_id, actor)
     except KeyError as exc:
         raise HTTPException(404, "Gastlink wurde nicht gefunden.") from exc
-    logger.info("Gastlink „%s“ von %s gesperrt.", link.label, user)
-    server_event_log.record(
+    logger.info("Gastlink „%s“ von %s gesperrt.", link.label, actor)
+    events.record(
         "warning",
-        f"🔗 Gastlink „{link.label}“ von {user} gesperrt",
+        f"🔗 Gastlink „{link.label}“ von {actor} gesperrt",
         organization_id=link.organization_id,
     )
-    return {"success": True, "link": _describe(link)}
+    return {"success": True, "link": _describe(link, config)}
 
 
 # ----------------------------------------------------------------------
@@ -201,11 +205,14 @@ async def revoke_guest_link(link_id: str, request: Request) -> dict:
 
 
 @router.get("/g/{token}", response_class=HTMLResponse, dependencies=[PUBLIC])
-async def open_guest_link(token: str, request: Request):
-    link = await run_in_threadpool(guest_link_store.find_by_token, token)
+async def open_guest_link(
+    token: str, request: Request, current: OptionalUser,
+    links: GuestLinks, incidents: Incidents, events: EventLog, auth: Auth,
+):
+    link = await run_in_threadpool(links.find_by_token, token)
     incident = None
     if link is not None and link.incident_id is not None:
-        incident = await run_in_threadpool(incident_service().get, link.incident_id)
+        incident = await run_in_threadpool(incidents.get, link.incident_id)
         if incident is None or incident["status"] != "running":
             link = None
     if link is None:
@@ -215,7 +222,6 @@ async def open_guest_link(token: str, request: Request):
             context={"version": VERSION, "signed_in": None},
             status_code=410,
         )
-    current = getattr(request.state, "user", None)
     if current and not is_guest(current):
         # Eine bestehende Anmeldung nicht durch die Gastsitzung ersetzen.
         return templates.TemplateResponse(
@@ -225,23 +231,23 @@ async def open_guest_link(token: str, request: Request):
             status_code=409,
         )
     logger.info("Gastlink „%s“ geöffnet.", link.label)
-    server_event_log.record(
+    events.record(
         "success",
         f"🔗 Gastlink „{link.label}“ geöffnet",
         organization_id=link.organization_id,
     )
     if incident is not None:
         await run_in_threadpool(
-            incident_service().record,
+            incidents.record,
             incident["id"],
             f"Gastlink „{link.label}“ geöffnet",
             kind="guest",
         )
-    await run_in_threadpool(guest_link_store.touch, link.id)
+    await run_in_threadpool(links.touch, link.id)
     response = RedirectResponse("/guest", status_code=303)
     response.set_cookie(
-        auth_service.COOKIE_NAME,
-        auth_service.create_guest_token(link),
+        auth.COOKIE_NAME,
+        auth.create_guest_token(link),
         max_age=max(1, int(link.expires_at - time.time())),
         httponly=True,
         # "lax", damit der Link auch aus Messenger oder E-Mail heraus
@@ -254,8 +260,7 @@ async def open_guest_link(token: str, request: Request):
 
 
 @router.get("/guest", response_class=HTMLResponse, dependencies=[GUEST])
-async def guest_page(request: Request):
-    user = request.state.user
+async def guest_page(request: Request, user: User, auth: Auth):
     if not is_guest(user):
         return RedirectResponse("/", status_code=303)
     return templates.TemplateResponse(
@@ -264,19 +269,20 @@ async def guest_page(request: Request):
         context={
             "version": VERSION,
             "user": user,
-            "media_token": auth_service.create_media_token(user),
+            "media_token": auth.create_media_token(user),
             "expires_at": int(user["expires_at"]),
         },
     )
 
 
 @router.get("/guest/status", dependencies=[GUEST])
-async def guest_status(request: Request) -> dict:
-    user = request.state.user
+async def guest_status(
+    user: User, links: GuestLinks, dashboard: Dashboard, config: Config, incidents: Incidents,
+) -> dict:
     if not is_guest(user):
         raise HTTPException(403, "Nur für Gastzugänge.")
-    await run_in_threadpool(guest_link_store.touch, user["guest_link"])
-    status = await run_in_threadpool(dashboard_service.status)
+    await run_in_threadpool(links.touch, user["guest_link"])
+    status = await run_in_threadpool(dashboard.status)
     allowed = {source.id for source in guest_sources(user, config)}
     sources = [
         {
@@ -293,7 +299,7 @@ async def guest_status(request: Request) -> dict:
         "incident": None,
     }
     if user.get("incident_id"):
-        incident = await run_in_threadpool(incident_service().get, user["incident_id"])
+        incident = await run_in_threadpool(incidents.get, user["incident_id"])
         if incident:
             # Nur, was die externe Stelle zur Einordnung braucht.
             result["incident"] = {
@@ -303,36 +309,37 @@ async def guest_status(request: Request) -> dict:
     return result
 
 
-@router.get("/guest/incident-map", dependencies=[GUEST])
-async def guest_incident_map(request: Request, since: int | None = None) -> dict:
-    """Einsatzkarte für Einsatz-Gastlinks (nur lesen)."""
-
-    user = request.state.user
+async def _guest_incident(user: dict, incidents) -> dict:
     if not is_guest(user) or not user.get("incident_id"):
         raise HTTPException(404, "Kein Einsatz zu diesem Gastzugang.")
-    incident = await run_in_threadpool(incident_service().get, user["incident_id"])
+    incident = await run_in_threadpool(incidents.get, user["incident_id"])
     if incident is None:
         raise HTTPException(404, "Einsatz nicht gefunden.")
-    state = await run_in_threadpool(incident_map().snapshot, incident, since)
+    return incident
+
+
+@router.get("/guest/incident-map", dependencies=[GUEST])
+async def guest_incident_map(
+    user: User, incidents: Incidents, incident_map: Map, since: int | None = None,
+) -> dict:
+    """Einsatzkarte für Einsatz-Gastlinks (nur lesen)."""
+
+    incident = await _guest_incident(user, incidents)
+    state = await run_in_threadpool(incident_map.snapshot, incident, since)
     state["can_edit"] = False
     return state
 
 
 @router.get("/guest/incident-positions", dependencies=[GUEST])
-async def guest_incident_positions(request: Request, after: int = 0) -> dict:
+async def guest_incident_positions(
+    user: User, incidents: Incidents, dji: Dji, after: int = 0,
+) -> dict:
     """Drohnen für Einsatz-Gastlinks; Standorte von Personen bleiben intern."""
 
-    from open_bos_stream.api.dji import drone_service, incident_streams
-
-    user = request.state.user
-    if not is_guest(user) or not user.get("incident_id"):
-        raise HTTPException(404, "Kein Einsatz zu diesem Gastzugang.")
-    incident = await run_in_threadpool(incident_service().get, user["incident_id"])
-    if incident is None:
-        raise HTTPException(404, "Einsatz nicht gefunden.")
-    state = await run_in_threadpool(lambda: drone_service().positions(incident, after=max(0, after)))
+    incident = await _guest_incident(user, incidents)
+    state = await run_in_threadpool(lambda: dji.drones().positions(incident, after=max(0, after)))
     state["persons"] = []
-    state["streams"] = await run_in_threadpool(incident_streams, incident)
+    state["streams"] = await run_in_threadpool(dji.incident_streams, incident)
     for drone in state["drones"]:
         drone["controller"] = None
     return state

@@ -1,38 +1,42 @@
-from fastapi import APIRouter, HTTPException, Request, Response
-from starlette.concurrency import run_in_threadpool
+"""Wetter, Niederschlagsradar und Wettereinstellungen."""
 
-from open_bos_stream.api.deps import incident_service, org_service
-from open_bos_stream.auth.roles import GUEST, SERVER_ADMIN
-from open_bos_stream.core.container import (
-    config as runtime_config,
-    config_apply_service,
-    server_event_log,
-)
-from open_bos_stream.core.models import WeatherConfig
-from open_bos_stream.map.service import DEFAULT_CENTER
+from __future__ import annotations
+
 from datetime import datetime, timezone
 
+from fastapi import APIRouter, HTTPException, Response
+from starlette.concurrency import run_in_threadpool
+
+from open_bos_stream.api.deps import (
+    ConfigApply,
+    EventLog,
+    Incidents,
+    Orgs,
+    Radar,
+    User,
+    Weather,
+    runtime_config,
+)
+from open_bos_stream.auth.identity import audit_name
+from open_bos_stream.auth.roles import GUEST, SERVER_ADMIN
+from open_bos_stream.core.models import WeatherConfig
+from open_bos_stream.map.service import DEFAULT_CENTER
 from open_bos_stream.weather.places import weather_places
 from open_bos_stream.weather.radar import (
-    RadarService,
     RadarUnavailableError,
     TIMELINE_MAX_ZOOM,
     TIMELINE_STEP_MINUTES,
     timeline_frames,
 )
-from open_bos_stream.weather.service import WeatherService
 
 router = APIRouter(
     prefix="/api/weather",
     tags=["weather"],
 )
 
-weather_service = WeatherService()
-radar_service = RadarService()
-
 
 def _settings() -> WeatherConfig:
-    return runtime_config.weather
+    return runtime_config().weather
 
 
 def _require_enabled() -> WeatherConfig:
@@ -62,18 +66,12 @@ def default_location(settings: WeatherConfig) -> dict:
     }
 
 
-def _places(user: dict | None, settings: WeatherConfig) -> tuple[list[dict], str]:
-    return weather_places(
-        user,
-        org_service(),
-        incident_service(),
-        default_location(settings),
-    )
-
-
 @router.get("", dependencies=[GUEST])
 async def weather(
-    request: Request,
+    user: User,
+    org: Orgs,
+    incidents: Incidents,
+    weather_service: Weather,
     lat: float | None = None,
     lon: float | None = None,
     place: str | None = None,
@@ -104,11 +102,11 @@ async def weather(
         }
         if choices:
             places, automatic = await run_in_threadpool(
-                _places, getattr(request.state, "user", None), settings
+                weather_places, user, org, incidents, default_location(settings)
             )
     else:
         places, automatic = await run_in_threadpool(
-            _places, getattr(request.state, "user", None), settings
+            weather_places, user, org, incidents, default_location(settings)
         )
         by_key = {item["key"]: item for item in places}
         location = by_key.get(place) or by_key[automatic]
@@ -139,19 +137,19 @@ async def weather(
 
 
 @router.get("/radar", dependencies=[GUEST])
-def radar_layers() -> dict:
+def radar_layers(radar: Radar) -> dict:
     settings = _settings()
-    return {"enabled": settings.enabled, **radar_service.layers()}
+    return {"enabled": settings.enabled, **radar.layers()}
 
 
 @router.get(
     "/radar/tiles/{offset}/{z}/{x}/{y}.png",
     dependencies=[GUEST],
 )
-async def radar_tile(offset: int, z: int, x: int, y: int) -> Response:
+async def radar_tile(offset: int, z: int, x: int, y: int, radar: Radar) -> Response:
     _require_enabled()
     try:
-        data = await run_in_threadpool(radar_service.tile, offset, z, x, y)
+        data = await run_in_threadpool(radar.tile, offset, z, x, y)
     except KeyError as exc:
         raise HTTPException(
             status_code=404,
@@ -170,7 +168,7 @@ async def radar_tile(offset: int, z: int, x: int, y: int) -> Response:
 
 
 @router.get("/radar/frames", dependencies=[GUEST])
-def radar_frames(lat: float | None = None, lon: float | None = None) -> dict:
+def radar_frames(radar: Radar, lat: float | None = None, lon: float | None = None) -> dict:
     settings = _require_enabled()
     frames = timeline_frames(datetime.now(timezone.utc))
     location = default_location(settings)
@@ -178,12 +176,12 @@ def radar_frames(lat: float | None = None, lon: float | None = None) -> dict:
         location = {"latitude": lat, "longitude": lon, "name": "Wetter-Standort", "origin": "query"}
     # Zeitleiste rund um den Standort im Hintergrund vorladen: Der DWD
     # braucht mehrere Sekunden je Bild; danach kommen sie aus dem Speicher.
-    radar_service.warm(location["latitude"], location["longitude"], frames)
+    radar.warm(location["latitude"], location["longitude"], frames)
     return {
         "frames": frames,
         "step_minutes": TIMELINE_STEP_MINUTES,
         "location": location,
-        **radar_service.layers(),
+        **radar.layers(),
         "max_zoom": TIMELINE_MAX_ZOOM,
     }
 
@@ -192,11 +190,11 @@ def radar_frames(lat: float | None = None, lon: float | None = None) -> dict:
     "/radar/time/{stamp}/{z}/{x}/{y}.png",
     dependencies=[GUEST],
 )
-async def radar_tile_at(stamp: str, z: int, x: int, y: int) -> Response:
+async def radar_tile_at(stamp: str, z: int, x: int, y: int, radar: Radar) -> Response:
     _require_enabled()
     try:
-        data = await run_in_threadpool(radar_service.tile_at, stamp, z, x, y)
-        settled = radar_service.is_settled(stamp)
+        data = await run_in_threadpool(radar.tile_at, stamp, z, x, y)
+        settled = radar.is_settled(stamp)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RadarUnavailableError as exc:
@@ -217,18 +215,13 @@ def weather_settings() -> dict:
 
 @router.put("/settings", dependencies=[SERVER_ADMIN])
 async def save_weather_settings(
-    weather: WeatherConfig,
-    request: Request,
+    weather: WeatherConfig, user: User, apply: ConfigApply, events: EventLog,
 ) -> dict:
-    saved = await run_in_threadpool(
-        config_apply_service.update_weather,
-        weather,
-    )
-    user = getattr(request.state, "user", None) or {}
-    server_event_log.record(
+    saved = await run_in_threadpool(apply.update_weather, weather)
+    events.record(
         "info",
         "🌦 Wettereinstellungen gespeichert",
-        actor=user.get("username"),
+        actor=audit_name(user),
     )
     return {
         "success": True,

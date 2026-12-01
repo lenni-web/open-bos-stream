@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from sqlalchemy import update
 
+from open_bos_stream.core import container
 from open_bos_stream.db.schema import incident_participants
 from open_bos_stream.incidents.drone_history import drone_history
 from open_bos_stream.incidents.service import iso, local_now
@@ -83,11 +84,10 @@ def test_names_are_only_visible_with_access_to_the_incident(setup) -> None:  # n
 
 
 def test_history_api_covers_sources_and_dji_drones(api, monkeypatch) -> None:  # noqa: F811
-    from open_bos_stream.api import dji as dji_api
     from tests.test_dji import DRONE, osd, session_of_kreis, topology
 
-    monkeypatch.setattr(dji_api.config, "sources", [source("b1", api.ids["b"])])
-    service = dji_api.drone_service()
+    monkeypatch.setattr(container.config, "sources", [source("b1", api.ids["b"])])
+    service = container.dji.drones()
     topology(service)
     service.update_device(session_of_kreis(service), DRONE, organization_id=api.ids["b"])
     api.login("b-team")

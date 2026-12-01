@@ -31,6 +31,7 @@ from open_bos_stream.core.container import push_service
 from open_bos_stream.core.container import guest_link_store
 from open_bos_stream.core.container import server_event_log
 from open_bos_stream.core.container import config_apply_service
+from open_bos_stream.core.container import dji
 from open_bos_stream.core.container import config as runtime_config
 from open_bos_stream.notifications.monitor import NotificationMonitor
 from open_bos_stream.core.status_events import StatusEventTracker
@@ -77,11 +78,7 @@ from open_bos_stream.api.mediamtx_auth import (
 from open_bos_stream.api.notifications import (
     router as notifications_router,
 )
-from open_bos_stream.api.dji import (
-    router as dji_router,
-    start_broker,
-    stop_broker,
-)
+from open_bos_stream.api.dji import router as dji_router
 from open_bos_stream.api.guest import router as guest_router
 from open_bos_stream.api.weather import router as weather_router
 from open_bos_stream.api.organizations import router as organizations_router
@@ -232,7 +229,7 @@ async def lifespan(app: FastAPI):
 
     # DJI-Anbindung (nur mit config/dji.yaml).
     try:
-        start_broker()
+        dji.start()
     except Exception:
         logger.exception("DJI-Anbindung konnte nicht gestartet werden.")
 
@@ -250,7 +247,7 @@ async def lifespan(app: FastAPI):
             with suppress(asyncio.CancelledError):
                 await task
 
-    stop_broker()
+    dji.stop()
     server_event_log.record("info", "🚒 Open BOS Drohnen wird beendet")
 
     # Vor dem Aufnahmeende, damit beim Beenden keine Umwandlung mehr startet.

@@ -6,6 +6,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import func, select
 
+from open_bos_stream.core import container
 from open_bos_stream.db.schema import drone_records
 from open_bos_stream.dji.config import load_config, public_addresses
 from open_bos_stream.dji.service import DroneService, utc_now
@@ -230,10 +231,9 @@ def test_config_is_disabled_without_file(tmp_path) -> None:
 
 
 def test_api_pilot_page_config_and_incident_data(api, monkeypatch, tmp_path) -> None:  # noqa: F811
-    from open_bos_stream.api import dji as dji_api
     from open_bos_stream.dji.config import DjiConfig
 
-    monkeypatch.setattr(dji_api, "load_config", lambda: DjiConfig(
+    monkeypatch.setattr(container.dji, "load_config", lambda: DjiConfig(
         app_id="1", app_key="schluessel", license="lizenz", pilot_username="pilot", pilot_password="geheim",
     ))
     api.cookies.clear()
@@ -250,7 +250,7 @@ def test_api_pilot_page_config_and_incident_data(api, monkeypatch, tmp_path) -> 
     incident_id = api.post("/api/incidents", json={
         "lead_organization_id": api.ids["b"], "keyword": "Suche",
     }).json()["incident"]["id"]
-    service = dji_api.drone_service()
+    service = container.dji.drones()
     topology(service)
     service.update_device(session_of_kreis(service), DRONE, organization_id=api.ids["b"])
     osd(service)
@@ -287,10 +287,9 @@ def test_api_pilot_page_config_and_incident_data(api, monkeypatch, tmp_path) -> 
 
 
 def test_viewers_see_only_their_own_drones_without_secrets(api, monkeypatch) -> None:  # noqa: F811
-    from open_bos_stream.api import dji as dji_api
     from tests.test_organizations import source
 
-    monkeypatch.setattr(dji_api.config, "sources",
+    monkeypatch.setattr(container.config, "sources",
                         [source("b1", api.ids["b"]), source("a1", api.ids["a"]), source("frei", None)])
     api.login("b-zuschauer")
     response = api.get("/api/drones/sources")
@@ -298,7 +297,7 @@ def test_viewers_see_only_their_own_drones_without_secrets(api, monkeypatch) -> 
     assert len(sources) == 1 and set(sources[0]) == {"id", "name", "drone_type", "enabled", "organization_name"}
     assert "token" not in response.text and "rtmp://" not in response.text
 
-    service = dji_api.drone_service()
+    service = container.dji.drones()
     topology(service)
     service.update_device(session_of_kreis(service), DRONE, organization_id=api.ids["b"])
     devices = api.get("/api/dji/devices").json()["devices"]
@@ -417,7 +416,7 @@ def test_api_gives_each_controller_its_own_account(api, monkeypatch) -> None:  #
     from open_bos_stream.api import dji as dji_api
     from open_bos_stream.dji.config import DjiConfig
 
-    monkeypatch.setattr(dji_api, "load_config", lambda: DjiConfig(
+    monkeypatch.setattr(container.dji, "load_config", lambda: DjiConfig(
         app_id="1", app_key="k", license="l", device_accounts=True))
     created: list = []
     monkeypatch.setattr(dji_api.accounts, "create", lambda serial: created.append(serial) or "geheim")
@@ -434,8 +433,6 @@ def test_api_gives_each_controller_its_own_account(api, monkeypatch) -> None:  #
 
 
 def test_incident_map_lists_live_streams(api, monkeypatch) -> None:  # noqa: F811
-    from open_bos_stream.api import dji as dji_api
-
     incident_id = api.login("b-team") or api.post("/api/incidents", json={
         "lead_organization_id": api.ids["b"], "keyword": "Suche",
     }).json()["incident"]["id"]
@@ -443,8 +440,8 @@ def test_incident_map_lists_live_streams(api, monkeypatch) -> None:  # noqa: F81
     from tests.test_organizations import source
 
     video = source("b1", api.ids["b"])
-    monkeypatch.setattr(dji_api.config, "sources", [video])
-    dji_api.drone_service().incidents.add_source(
+    monkeypatch.setattr(container.config, "sources", [video])
+    container.dji.drones().incidents.add_source(
         {"username": "t", "role": "admin", "platform_admin": True}, incident_id, video)
     assert api.get(f"/api/incidents/{incident_id}/positions").json()["streams"] == [
         {"source_id": "b1", "name": video.name, "viewer_path": video.viewer_path},
@@ -452,20 +449,18 @@ def test_incident_map_lists_live_streams(api, monkeypatch) -> None:  # noqa: F81
 
 
 def test_live_is_set_up_directly_on_the_drone(api, monkeypatch, tmp_path) -> None:  # noqa: F811
-    from open_bos_stream.api import dji as dji_api
-
     saved: list = []
 
     class Apply:
         def update_source(self, source_id, source) -> None:
-            others = [item for item in dji_api.config.sources if item.id != source_id]
-            monkeypatch.setattr(dji_api.config, "sources", others + ([source] if source else []))
+            others = [item for item in container.config.sources if item.id != source_id]
+            monkeypatch.setattr(container.config, "sources", others + ([source] if source else []))
             saved.append((source_id, source))
 
-    monkeypatch.setattr(dji_api.config, "sources", [])
-    monkeypatch.setattr(dji_api, "config_apply_service", Apply())
+    monkeypatch.setattr(container.config, "sources", [])
+    monkeypatch.setattr(container.dji, "config_apply", Apply())
     api.login("kreis")
-    service = dji_api.drone_service()
+    service = container.dji.drones()
     topology(service)
     api.patch(f"/api/dji/devices/{DRONE}", json={"name": "Florian 1", "organization_id": api.ids["b"]})
     url = f"/api/dji/devices/{DRONE}/live"
@@ -474,30 +469,29 @@ def test_live_is_set_up_directly_on_the_drone(api, monkeypatch, tmp_path) -> Non
     drone = next(item for item in api.put(url, json={"enabled": True}).json()["devices"]
                  if item["serial"] == DRONE)
     assert drone["receiver"] == {"enabled": True, "profile": "direct", "record": True, "quality": 0}
-    source = dji_api.config.sources[0]
+    source = container.config.sources[0]
     assert source.dji_serial == DRONE and source.name == "Florian 1" and source.publish_token
     assert source.organization_id == api.ids["b"]
     assert source.publish_token not in api.get("/api/dji/devices").text
     assert api.get("/api/drones/sources").json()["sources"] == []
 
     api.put(url, json={"record": False, "autostart": True})
-    assert dji_api.config.sources[0].incident_recording is False
+    assert container.config.sources[0].incident_recording is False
     api.patch(f"/api/dji/devices/{DRONE}", json={"name": "Florian 2"})
-    assert dji_api.config.sources[0].name == "Florian 2"
+    assert container.config.sources[0].name == "Florian 2"
     drone = next(item for item in api.put(url, json={"enabled": False}).json()["devices"]
                  if item["serial"] == DRONE)
     assert drone["receiver"]["enabled"] is False and drone["autostart"] is False
-    assert dji_api.config.sources[0].id == source.id  # Aufnahmen bleiben zugeordnet
+    assert container.config.sources[0].id == source.id  # Aufnahmen bleiben zugeordnet
 
     api.login("b-team")
     assert api.put(url, json={"enabled": True}).status_code == 403
     api.login("kreis")
     api.delete(f"/api/dji/devices/{DRONE}")
-    assert dji_api.config.sources == []
+    assert container.config.sources == []
 
 
 def test_existing_link_is_adopted(setup, monkeypatch) -> None:  # noqa: F811
-    from open_bos_stream.api import dji as dji_api
     from open_bos_stream.dji.receiver import Receivers
 
     service = DroneService(setup.incidents)
@@ -513,9 +507,9 @@ def test_existing_link_is_adopted(setup, monkeypatch) -> None:  # noqa: F811
         def sources(self):
             return stored["sources"]
 
-    monkeypatch.setattr(dji_api, "drone_service", lambda: service)
-    monkeypatch.setattr(dji_api, "receivers", lambda: Receivers(Apply(), Config()))
-    dji_api.adopt_linked_sources()
+    monkeypatch.setattr(container.dji, "drones", lambda: service)
+    monkeypatch.setattr(container.dji, "receivers", lambda: Receivers(Apply(), Config()))
+    container.dji.adopt_linked_sources()
     adopted = stored["sources"][0]
     assert adopted.id == "v1" and adopted.dji_serial == DRONE
     assert adopted.name == video.name and adopted.publish_token == video.publish_token

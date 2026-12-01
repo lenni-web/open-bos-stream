@@ -15,8 +15,9 @@ ob sie die Route überhaupt aufrufen darf, prüfen die Abhängigkeiten aus
 ``auth/roles.py``. Diese Funktionen liefern sie nur aus.
 
 Umgestellt sind bisher die Router für Organisationen, Einsätze, Aufnahmen,
-Snapshots, Medien, Stream, Weiterleitungen, System, Benachrichtigungen und
-Karte; die übrigen importieren noch direkt aus dem Container.
+Snapshots, Medien, Stream, Weiterleitungen, System, Benachrichtigungen,
+Karte, Wetter, Checklisten, Gastzugang, DJI und Pilot 2; die übrigen
+importieren noch direkt aus dem Container.
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 
 from open_bos_stream.auth.guest_links import GuestLinkStore
+from open_bos_stream.checklists.documents import DocumentStore
+from open_bos_stream.checklists.service import ChecklistService
 from open_bos_stream.auth.permissions import is_guest
 from open_bos_stream.auth.rate_limit import LoginRateLimiter
 from open_bos_stream.auth.service import AuthService
@@ -33,6 +36,9 @@ from open_bos_stream.core import container
 from open_bos_stream.core.config_apply import ConfigApplyService
 from open_bos_stream.core.event_log import ServerEventLog
 from open_bos_stream.core.models import AppConfig
+from open_bos_stream.dashboard.service import DashboardService
+from open_bos_stream.dji.runtime import DjiRuntime
+from open_bos_stream.dji.service import DroneService
 from open_bos_stream.incidents.map import IncidentMap
 from open_bos_stream.incidents.service import IncidentService
 from open_bos_stream.incidents.views import IncidentViews
@@ -54,6 +60,8 @@ from open_bos_stream.stream_output.service import StreamOutputService
 from open_bos_stream.system.administration import SystemAdministrationService
 from open_bos_stream.system.health import HealthService
 from open_bos_stream.system.info import SystemInfoService
+from open_bos_stream.weather.radar import RadarService
+from open_bos_stream.weather.service import WeatherService
 
 # ---------------------------------------------------------
 # Angemeldete Person
@@ -67,6 +75,12 @@ def current_user(request: Request) -> dict:
     if not user:
         raise HTTPException(status_code=401, detail="Anmeldung erforderlich.")
     return user
+
+
+def optional_user(request: Request) -> dict | None:
+    """Die angemeldete Person oder None (öffentliche Seiten)."""
+
+    return getattr(request.state, "user", None)
 
 
 def current_account(request: Request) -> dict:
@@ -179,6 +193,34 @@ def basemap_service() -> BasemapService:
     return container.basemap_service
 
 
+def dashboard_service() -> DashboardService:
+    return container.dashboard_service
+
+
+def weather_service() -> WeatherService:
+    return container.weather_service
+
+
+def radar_service() -> RadarService:
+    return container.radar_service
+
+
+def checklist_service() -> ChecklistService:
+    return container.checklist_service
+
+
+def document_store() -> DocumentStore:
+    return DocumentStore(container.checklist_service, container.documents_directory)
+
+
+def dji_runtime() -> DjiRuntime:
+    return container.dji
+
+
+def drone_service() -> DroneService:
+    return container.dji.drones()
+
+
 # ---------------------------------------------------------
 # Zusammengesetzte Dienste
 # ---------------------------------------------------------
@@ -195,9 +237,6 @@ def incident_map() -> IncidentMap:
 
 
 def incident_views() -> IncidentViews:
-    # Erst hier importiert: api/dji.py nutzt selbst diese Abhängigkeiten.
-    from open_bos_stream.api.dji import drone_service
-
     return IncidentViews(
         incidents=incident_service(),
         drones=drone_service(),
@@ -242,3 +281,11 @@ SystemInfo = Annotated[SystemInfoService, Depends(system_info_service)]
 SystemAdministration = Annotated[SystemAdministrationService, Depends(system_administration_service)]
 Dipul = Annotated[DipulService, Depends(dipul_service)]
 Basemaps = Annotated[BasemapService, Depends(basemap_service)]
+OptionalUser = Annotated[dict | None, Depends(optional_user)]
+Dashboard = Annotated[DashboardService, Depends(dashboard_service)]
+Weather = Annotated[WeatherService, Depends(weather_service)]
+Radar = Annotated[RadarService, Depends(radar_service)]
+Checklists = Annotated[ChecklistService, Depends(checklist_service)]
+Documents = Annotated[DocumentStore, Depends(document_store)]
+Dji = Annotated[DjiRuntime, Depends(dji_runtime)]
+Drones = Annotated[DroneService, Depends(drone_service)]

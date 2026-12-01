@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from open_bos_stream.core import container
 from open_bos_stream.checklists.documents import DocumentStore
 from open_bos_stream.checklists.service import (
     ChecklistAccessError,
@@ -171,9 +172,7 @@ def test_organizations_keep_their_own_documents(setup, service, tmp_path: Path) 
 
 
 def test_checklist_api_and_report(api, tmp_path: Path, monkeypatch) -> None:  # noqa: F811
-    from open_bos_stream.api import checklists as checklists_api
-
-    monkeypatch.setattr(checklists_api, "documents_directory", tmp_path / "documents")
+    monkeypatch.setattr(container, "documents_directory", tmp_path / "documents")
     api.login("kreis")
     template = api.post("/api/checklists/templates", json={"title": "Vorflugkontrolle", "items": ITEMS}).json()["template"]
 

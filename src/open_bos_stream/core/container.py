@@ -12,7 +12,9 @@ from open_bos_stream.core.config_preflight import ConfigPreflightValidator
 from open_bos_stream.core.paths import config_path
 from open_bos_stream.core.process import ProcessRunner
 
+from open_bos_stream.checklists.service import ChecklistService
 from open_bos_stream.dashboard.service import DashboardService
+from open_bos_stream.dji.runtime import DjiRuntime
 from open_bos_stream.map.basemaps import BasemapService
 from open_bos_stream.map.dipul import DipulService
 from open_bos_stream.map.tile_cache import TileDiskCache
@@ -55,6 +57,8 @@ from open_bos_stream.system.info import (
 from open_bos_stream.system.administration import (
     SystemAdministrationService,
 )
+from open_bos_stream.weather.radar import RadarService
+from open_bos_stream.weather.service import WeatherService
 
 # ---------------------------------------------------------
 # Konfiguration
@@ -220,6 +224,24 @@ basemap_service = BasemapService(
         if config.map.aerial_cache_gb > 0
         else None
     )
+)
+
+# ---------------------------------------------------------
+# Wetter, Checklisten, DJI
+# ---------------------------------------------------------
+
+weather_service = WeatherService()
+radar_service = RadarService()
+
+# Eine Instanz: gemeinsame Sperre für alle Anfragen.
+checklist_service = ChecklistService(incident_service)
+
+# MQTT-Verbindung startet main.lifespan (nur mit config/dji.yaml).
+dji = DjiRuntime(
+    config=config,
+    config_apply=config_apply_service,
+    # Zur Laufzeit gelesen, damit Tests den Einsatzdienst tauschen können.
+    incidents=lambda: incident_service,
 )
 
 # Einheitliche Dokumente des Landkreises (Checklisten-Modul).

@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
+from open_bos_stream.core import container
 from open_bos_stream.auth.guest_access import media_uri_allowed
 from open_bos_stream.auth.guest_links import (
     GuestLinkError,
@@ -167,14 +168,13 @@ def test_guest_session_ends_with_link_expiry(tmp_path, monkeypatch) -> None:
 
 @pytest.fixture
 def guest_env(tmp_path, monkeypatch):
-    from open_bos_stream.api import guest as guest_api
     from open_bos_stream.core import container
     from open_bos_stream.main import app
 
     auth = container.auth_service
     store = store_in(tmp_path)
     monkeypatch.setattr(auth, "guest_links", store)
-    monkeypatch.setattr(guest_api, "guest_link_store", store)
+    monkeypatch.setattr(container, "guest_link_store", store)
     monkeypatch.setattr(auth, "secret_file", tmp_path / "auth.secret")
     monkeypatch.setattr(auth, "_secret_cache", None)
     monkeypatch.setattr(auth, "revoked_file", tmp_path / "revoked.json")
@@ -369,12 +369,11 @@ def test_guest_link_does_not_replace_existing_login(guest_env, monkeypatch) -> N
 def test_guest_link_events_reach_superadmins_only(guest_env, monkeypatch) -> None:
     client, store, link, token, source_id = guest_env
     from open_bos_stream.api import dashboard as dashboard_api
-    from open_bos_stream.api import guest as guest_api
     from open_bos_stream.core.container import auth_service, dashboard_service
     from open_bos_stream.core.event_log import ServerEventLog
 
     events = ServerEventLog(None)
-    monkeypatch.setattr(guest_api, "server_event_log", events)
+    monkeypatch.setattr(container, "server_event_log", events)
     monkeypatch.setattr(dashboard_api, "server_event_log", events)
     monkeypatch.setattr(dashboard_service, "status", lambda: {"sources": []})
 

@@ -14,6 +14,11 @@ Dieses Projekt orientiert sich an den Empfehlungen von
   über Importe aus dem Container: Aufnahmen, Snapshots, Medien, Stream,
   Weiterleitungen, System, Benachrichtigungen und Karte. Geozonen- und
   Grundkartendienst entstehen jetzt im Container statt im Karten-Router.
+- Intern: Ebenso Wetter, Checklisten, Gastzugang, DJI und Pilot 2. Wetter-,
+  Radar- und Checklistendienst liegen im Container. Drohnendienst,
+  MQTT-Verbindung und Empfangsstellen der DJI-Anbindung hält
+  `dji/runtime.py`; der Anwendungsstart verbindet sie wie bisher nur mit
+  eingerichteter `config/dji.yaml`.
 
 ---
 

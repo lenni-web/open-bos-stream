@@ -21,7 +21,7 @@ from starlette.concurrency import run_in_threadpool
 
 from open_bos_stream.api import deps
 from open_bos_stream.api.deps import Account, EventLog, GuestLinks, Incidents, Map, Push, Views
-from open_bos_stream.api.weather import default_location, weather_service
+from open_bos_stream.api.weather import default_location
 from open_bos_stream.auth.guest_access import can_use_source
 from open_bos_stream.auth.guest_links import MAX_HOURS, GuestLinkError
 from open_bos_stream.auth.identity import audit_name, display_name
@@ -77,7 +77,7 @@ def capture_weather(incident: dict, actor: str = "System") -> bool:
     else:
         location = default_location(settings)
     try:
-        report = weather_service.report(settings, location["latitude"], location["longitude"])
+        report = deps.weather_service().report(settings, location["latitude"], location["longitude"])
     except Exception:  # Wetter darf das Anlegen nie verhindern.
         logger.exception("Wetter für Einsatz %s nicht erfasst.", incident["id"])
         return False

@@ -17,14 +17,13 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from open_bos_stream.api import deps
+from open_bos_stream.api.deps import Account, Auth, Dji
+from open_bos_stream.api.dji import AccountRequest, _call
 from open_bos_stream.auth.identity import display_name
-from open_bos_stream.api.deps import current_account
-from open_bos_stream.api.dji import AccountRequest, _call, drone_service
 from open_bos_stream.auth.permissions import OPERATE, anywhere, may
 from open_bos_stream.auth.roles import PUBLIC, need
-from open_bos_stream.core.container import auth_service
 from open_bos_stream.dji import accounts, situation
-from open_bos_stream.dji.config import load_config
 from open_bos_stream.dji.mapsync import PilotMap, changes, refresh_all
 from open_bos_stream.incidents.service import IncidentError
 
@@ -61,20 +60,25 @@ for _name in ("uvicorn.error", "uvicorn.access"):
     logging.getLogger(_name).addFilter(_HideToken())
 
 
+# Die Hilfen unten laufen auch im WebSocket (ohne FastAPI-Abhängigkeiten)
+# und lesen die Dienste deshalb bei jedem Aufruf über api/deps.py.
+
+
 def pilot_map() -> PilotMap:
-    return PilotMap(drone_service().incidents)
+    return PilotMap(deps.incident_service())
 
 
 def _session(token: str | None) -> tuple[dict, dict] | None:
     """Konto und Fernsteuerung eines Tokens, oder None ohne Zugang."""
 
-    if not load_config().licensed:
+    if not deps.dji_runtime().load_config().licensed:
         return None
-    user = auth_service.verify_token(token, purpose=TOKEN_PURPOSE)
+    auth = deps.auth_service()
+    user = auth.verify_token(token, purpose=TOKEN_PURPOSE)
     if user is None:
         return None
-    serial = auth_service.token_claim(token, "serial")
-    device = drone_service().device(str(serial or ""))
+    serial = auth.token_claim(token, "serial")
+    device = deps.drone_service().device(str(serial or ""))
     if device is None or device["kind"] != "controller" or device["blocked"]:
         return None
     if device["organization_id"]:
@@ -86,16 +90,15 @@ def _session(token: str | None) -> tuple[dict, dict] | None:
 
 
 @router.post("/api/dji/pilot-token", dependencies=[need(("drones", OPERATE))])
-async def pilot_token(payload: AccountRequest, request: Request):
+async def pilot_token(payload: AccountRequest, user: Account, dji: Dji, auth: Auth):
     """Token, mit dem diese Fernsteuerung die Karte abruft."""
 
-    user = current_account(request)
     serial = payload.serial.strip()
-    if not load_config().licensed or not accounts.SERIAL.match(serial):
+    if not dji.load_config().licensed or not accounts.SERIAL.match(serial):
         raise HTTPException(status_code=422, detail="Für diese Fernsteuerung gibt es keine Karte.")
-    await _call(drone_service().register_controller, user, serial)
+    await _call(dji.drones().register_controller, user, serial)
     token = await run_in_threadpool(
-        lambda: auth_service.create_token(
+        lambda: auth.create_token(
             user, purpose=TOKEN_PURPOSE, claims={"serial": serial}, seconds=TOKEN_SECONDS))
     return JSONResponse(
         {"token": token, "user_name": display_name(user)},
@@ -121,7 +124,7 @@ async def _handle(request: Request, workspace_id: str, action):
     session = await run_in_threadpool(_session, request.headers.get("x-auth-token"))
     if session is None:
         return _answer(status=401, code=401, message="Anmeldung abgelaufen. Bitte /dji neu öffnen.")
-    if workspace_id != load_config().workspace():
+    if workspace_id != deps.dji_runtime().load_config().workspace():
         return _answer(status=404, code=404, message="Unbekannter Arbeitsbereich.")
     try:
         return _answer(await run_in_threadpool(action, *session))
@@ -184,7 +187,7 @@ async def device_topologies(workspace_id: str, request: Request):
 
 
 def _situation(user: dict, controller: dict) -> dict:
-    return situation.Situation(drone_service()).snapshot(user, controller["serial"])
+    return situation.Situation(deps.drone_service()).snapshot(user, controller["serial"])
 
 
 # ----------------------------------------------------------------------

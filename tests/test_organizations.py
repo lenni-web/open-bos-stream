@@ -7,6 +7,7 @@ import pytest
 import yaml
 from fastapi import HTTPException
 
+from open_bos_stream.core import container
 from open_bos_stream.auth.guest_access import (
     allowed_media_paths,
     can_admin_source,
@@ -383,12 +384,11 @@ def test_operator_may_create_guest_links_only_for_own_sources(api, monkeypatch, 
         "sources",
         [source("a1", ids["a"]), source("b1", ids["b"])],
     )
-    from open_bos_stream.api import guest as guest_api
     from open_bos_stream.auth.guest_links import GuestLinkStore
     from open_bos_stream.core.event_log import ServerEventLog
 
-    monkeypatch.setattr(guest_api, "guest_link_store", GuestLinkStore(tmp_path / "links.json"))
-    monkeypatch.setattr(guest_api, "server_event_log", ServerEventLog(None))
+    monkeypatch.setattr(container, "guest_link_store", GuestLinkStore(tmp_path / "links.json"))
+    monkeypatch.setattr(container, "server_event_log", ServerEventLog(None))
 
     api.login("b-zuschauer")
     assert api.get("/guest-links").status_code == 403
