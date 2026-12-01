@@ -8,6 +8,7 @@ Sende-Schlüssel: Sie wird weder protokolliert noch aufgezeichnet.
 from __future__ import annotations
 
 import json
+import logging
 import secrets
 import uuid
 from datetime import datetime, timedelta
@@ -15,6 +16,8 @@ from urllib.parse import quote
 
 from open_bos_stream.incidents.service import IncidentError
 
+
+logger = logging.getLogger(__name__)
 
 ANSWER_SECONDS = 15
 RETRY_SECONDS = 60
@@ -24,8 +27,9 @@ RUNNING = ("starting", "live")
 # video_quality laut Cloud-API-Doku.
 QUALITIES = {0: "Automatisch", 1: "Flüssig", 2: "Standard", 3: "HD", 4: "Ultra-HD"}
 LENSES = {"normal": "Standard", "wide": "Weitwinkel", "zoom": "Zoom", "thermal": "Wärmebild", "ir": "Wärmebild"}
-# Falls die Fernsteuerung keine umschaltbaren Linsen meldet.
-DEFAULT_LENSES = {(77, 0): ["wide", "zoom"], (77, 1): ["wide", "zoom", "thermal"]}
+# Falls die Fernsteuerung keine umschaltbaren Linsen meldet. Wärmebild heißt
+# in der Cloud API "ir".
+DEFAULT_LENSES = {(77, 0): ["wide", "zoom"], (77, 1): ["wide", "zoom", "ir"]}
 
 
 class LiveControl:
@@ -162,6 +166,7 @@ class LiveControl:
                 else:
                     label = "Linse" if what == "lens" else "Qualität"
                     stream["message"] = f"{label} nicht umgeschaltet (Fehler {result})."
+                    logger.warning("%s von %s nicht umgeschaltet (%s): Fehler %s.", label, serial, value, result)
             return None
         for serial, stream in self.streams.items():
             if stream["tid"] != message.get("tid") or stream["status"] != "starting":

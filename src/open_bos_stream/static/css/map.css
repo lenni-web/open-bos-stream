@@ -625,20 +625,27 @@ html[data-color-scheme="dark"] .map-layer-legend small {
 .map-unit-list li { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 /* Links oben, damit das Bedienfeld der Einsatzkarte frei bleibt. */
 .map-video { position: absolute; top: 64px; left: 12px; z-index: 6; width: min(340px, calc(100% - 24px));
+    display: flex; flex-direction: column; max-height: calc(100% - 76px);
     overflow: hidden; border-radius: 10px; background: #0b0f14; color: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); }
+/* Dunkle Knöpfe: Die hellen Standardknöpfe wären hier weiß auf weiß. */
+.map-video .bos-button:not(.bos-button-green):not(.bos-button-red) {
+    border-color: #3a4553; background: #1b222b; color: #fff; }
+.map-video .bos-button:not(.bos-button-green):not(.bos-button-red):hover {
+    border-color: #56657a; background: #2a3441; color: #fff; }
 .map-video.is-large { width: calc(100% - 24px); z-index: 20; }
 .map-video-head { display: flex; gap: 8px; align-items: center; padding: 6px 8px; }
 .map-video-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-video-head small { flex: 1; min-width: 0; font-size: 11px; opacity: 0.75; }
-.map-video-head .bos-button { color: inherit; }
-.map-video video { display: block; width: 100%; max-height: 60vh; aspect-ratio: 16 / 9; background: #000; }
+/* Das Bild schrumpft, damit das Fenster nicht über den Kartenrand ragt. */
+.map-video video { display: block; flex: 1 1 auto; width: 100%; min-height: 0; max-height: 60vh;
+    aspect-ratio: 16 / 9; object-fit: contain; background: #000; }
+.map-video.is-large video { max-height: none; }
+.map-video-head, .map-video-controls { flex: none; }
 @media (max-width: 640px) {
     .map-video { top: 56px; right: 8px; left: 8px; width: auto; }
     .map-video.is-large { width: auto; }
 }
 .map-video-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; }
 .map-video-controls[hidden] { display: none; }
-.map-video-controls .bos-button { color: inherit; }
-.map-video-controls .bos-button-green { color: #fff; }
 .map-video-controls .bos-input { width: auto; min-height: 32px; padding: 2px 6px; background: #1b222b; color: #fff; }
 .map-video-controls small { flex-basis: 100%; color: #ff9aa2; }

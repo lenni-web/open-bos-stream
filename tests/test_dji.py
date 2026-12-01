@@ -532,7 +532,7 @@ def test_lens_and_quality(setup) -> None:  # noqa: F811
     _, sent = linked(setup, service)
     team = session(setup.auth, "b-team")
     osd(service)
-    assert service.devices(team)[0]["lenses"] == ["wide", "zoom", "thermal"]
+    assert service.devices(team)[0]["lenses"] == ["wide", "zoom", "ir"]
 
     service.set_quality(team, DRONE, 1)  # ohne laufendes Livebild nur gemerkt
     assert sent == []
@@ -540,12 +540,12 @@ def test_lens_and_quality(setup) -> None:  # noqa: F811
     assert sent[-1][1]["data"]["video_quality"] == 1
     reply(service, sent[-1][1])
 
-    service.set_lens(team, DRONE, "thermal")
+    service.set_lens(team, DRONE, "ir")
     command = sent[-1][1]
     assert command["method"] == "live_lens_change"
-    assert command["data"] == {"video_id": f"{DRONE}/67-0-0/normal-0", "video_type": "thermal"}
+    assert command["data"] == {"video_id": f"{DRONE}/67-0-0/normal-0", "video_type": "ir"}
     reply(service, command)
-    assert service.devices(team)[0]["live"] == {"status": "live", "message": "", "lens": "thermal"}
+    assert service.devices(team)[0]["live"] == {"status": "live", "message": "", "lens": "ir"}
 
     service.set_quality(team, DRONE, 3)
     assert sent[-1][1]["method"] == "live_set_quality" and sent[-1][1]["data"]["video_quality"] == 3

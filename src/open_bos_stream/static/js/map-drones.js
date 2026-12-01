@@ -258,7 +258,7 @@ function renderMapVideoControls() {
             ${qualities.map((label, value) => `<option value="${value}"
                 ${value === dji.quality ? "selected" : ""}>${label}</option>`).join("")}
         </select>
-        <small role="alert">${escapeHTML(video.message ?? "")}</small>`;
+        <small role="alert">${escapeHTML(video.message || dji.message || "")}</small>`;
     if (root.dataset.html === html || document.activeElement?.closest(".map-video-controls select")) {
         return;
     }
