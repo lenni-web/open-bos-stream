@@ -743,10 +743,11 @@ function renderIncidentMapSection(detail) {
     });
     return `
         <section class="bos-card incident-section" id="incident-sec-map">
-            ${incidentSectionHead("Einsatzkarte", {count: items.length || null, actions: `<button class="bos-button bos-button-small" type="button"
+            ${incidentSectionHead("Einsatzkarte", {actions: `<button class="bos-button bos-button-small" type="button"
                 onclick="openIncidentMap(${Number(detail.incident.id)})">Karte öffnen</button>`})}
             ${items.length ? `
-                <p class="incident-hint">${Object.entries(statusCounts)
+                <p class="incident-hint">${items.length} ${items.length === 1 ? "Quadrant" : "Quadranten"}:
+                    ${Object.entries(statusCounts)
                     .map(([label, count]) => `${count} ${escapeHTML(label)}`).join(" · ")}</p>
                 <ul class="incident-quadrants">
                     ${items.map(item => `
