@@ -270,6 +270,13 @@ async function createMap() {
         "top-right"
     );
 
+    // Maßstab unten links neben dem Vollbild-Knopf, damit sich Flächen
+    // und Abstände im Luftbild einschätzen lassen.
+    map.addControl(
+        new maplibregl.ScaleControl({maxWidth: 120, unit: "metric"}),
+        "bottom-left"
+    );
+
     map.addControl(
         new maplibregl.AttributionControl({
             compact: true,

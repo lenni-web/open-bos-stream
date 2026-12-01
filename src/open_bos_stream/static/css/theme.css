@@ -165,6 +165,10 @@ html[data-color-scheme="dark"] .maplibregl-ctrl-attrib {
     color: var(--bos-muted);
 }
 
+html[data-color-scheme="dark"] .map-container .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale {
+    background: rgba(22, 29, 38, 0.85);
+}
+
 html[data-color-scheme="dark"] .maplibregl-ctrl-attrib a {
     color: var(--bos-dark);
 }

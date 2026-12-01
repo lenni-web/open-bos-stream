@@ -146,6 +146,15 @@
     z-index: 20;
 }
 
+/* Maßstab rechts neben dem Vollbild-Knopf (12px + 48px + Abstand). */
+.map-container .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale {
+    margin: 0 0 14px 72px;
+    border-color: var(--bos-dark, #1f2328);
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--bos-dark, #1f2328);
+    font-size: 12px;
+}
+
 .map-button {
     display: flex;
     align-items: center;

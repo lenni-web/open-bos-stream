@@ -16,6 +16,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
   Pilot 2 jetzt „Von den Fernsteuerungen“; im Einsatztagebuch steht
   „Quadrant … von der Fernsteuerung übernommen“.
 
+### Added
+- Maßstabsleiste unten links auf der Karte, damit sich Flächen und Abstände
+  im Luftbild einschätzen lassen (z. B. die Fläche eines Quadranten).
+
 ---
 
 ## [0.29.0] - 2026-12-01
