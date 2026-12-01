@@ -57,6 +57,7 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.24** (2026-12-01): Korrektur von 0.28.23 (startete nicht)
 - **0.28.23** (2026-12-01): Flächen aus Pilot 2 als Quadrant übernehmen,
   MediaMTX nur bei Änderungen neu starten, Livebild und Aufnahme nach Neustart
 - **0.28.22** (2026-12-01): Ebene „Aus Pilot 2“ auf der Einsatzkarte,

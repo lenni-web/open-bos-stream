@@ -11,6 +11,16 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.28.24] - 2026-12-01
+
+Korrektur von 0.28.23: Diese Version startete nicht.
+
+### Fixed
+- 0.28.23 enthielt versehentlich Teile einer unfertigen Änderung
+  (Verlauf der Systemlast) ohne die zugehörige Datei und brach beim Start mit
+  einem Importfehler ab. Diese Teile sind entfernt; sonst gleicher Stand wie
+  0.28.23. Bitte 0.28.23 überspringen.
+
 ## [0.28.23] - 2026-12-01
 
 Flächen aus Pilot 2 als Quadrant übernehmen; Livebilder überstehen Updates.
