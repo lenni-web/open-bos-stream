@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.17** (2026-12-01): Einrichtungscode nicht mehr im Journal, Rechte
+  statt Rollennamen, Paketprüfung in der CI, Dokumentation unter `docs/`
 - **0.28.16** (2026-12-01): Intern: Anmeldung, MediaMTX und Konfiguration
   auf gemeinsame Abhängigkeiten, Container entsteht erst beim Start
 - **0.28.15** (2026-12-01): Intern: 13 weitere Router auf gemeinsame

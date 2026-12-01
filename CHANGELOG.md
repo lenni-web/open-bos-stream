@@ -9,6 +9,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.28.17] - 2026-12-01
+
 ### Security
 - Der Einrichtungscode für den ersten Superadmin steht nicht mehr im
   Journal, nur noch der Ort der Datei (`config/setup.code`, nur für den
