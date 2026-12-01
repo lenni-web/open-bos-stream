@@ -118,6 +118,18 @@ def test_system_diagnostics_controls_remain_available() -> None:
     assert "api.rebootSystem()" in system_admin
     assert system_admin.count("window.confirm(") == 2
 
+    system_card = (
+        ROOT / "templates" / "components" / "system_card.html"
+    ).read_text(encoding="utf-8")
+    assert 'data-load-chart="cpu"' in system_card
+    assert 'data-load-chart="ram"' in system_card
+    load_chart = (
+        ROOT / "static" / "js" / "system_load_chart.js"
+    ).read_text(encoding="utf-8")
+    assert "api.loadHistory()" in load_chart
+    css = (ROOT / "static" / "css" / "modern.css").read_text(encoding="utf-8")
+    assert ".load-chart-line" in css
+
 
 def test_app_shell_has_status_user_menu_and_theme_switch() -> None:
     ids = template_ids("header.html")

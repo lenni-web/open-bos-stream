@@ -62,6 +62,7 @@ from open_bos_stream.stream_output.service import StreamOutputService
 from open_bos_stream.system.administration import SystemAdministrationService
 from open_bos_stream.system.health import HealthService
 from open_bos_stream.system.info import SystemInfoService
+from open_bos_stream.system.load_history import LoadHistory
 from open_bos_stream.weather.radar import RadarService
 from open_bos_stream.weather.service import WeatherService
 from open_bos_stream.web_access.manager import WebAccessManager
@@ -141,6 +142,7 @@ class Container:
             mediamtx_service=self.mediamtx_service,
         )
         self.system_info_service = SystemInfoService(self.process_runner)
+        self.load_history = LoadHistory()
         self.system_administration_service = SystemAdministrationService(self.process_runner)
 
         # -------------------------------------------------

@@ -199,6 +199,10 @@ class OBSApi {
 
     }
 
+    async loadHistory() {
+        return await this.get("/system/load-history");
+    }
+
     async streamLog() {
         return await this.get("/system/stream-log");
     }

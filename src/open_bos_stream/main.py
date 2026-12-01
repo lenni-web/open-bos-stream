@@ -141,6 +141,20 @@ async def storage_protection_loop() -> None:
         await asyncio.sleep(30)
 
 
+async def load_history_loop() -> None:
+    """Misst CPU und Arbeitsspeicher für den Verlauf auf der Systemseite."""
+
+    history = container.load_history
+    while True:
+        try:
+            await asyncio.to_thread(history.sample)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Auslastungsverlauf konnte nicht gemessen werden.")
+        await asyncio.sleep(history.interval)
+
+
 def report_expired_guest_links(previously_active: set[str]) -> set[str]:
     """Meldet Gastlinks, die seit der letzten Prüfung abgelaufen sind."""
 
@@ -248,11 +262,12 @@ async def lifespan(app: FastAPI):
     recording_task = asyncio.create_task(automatic_recording_loop())
     storage_task = asyncio.create_task(storage_protection_loop())
     notification_task = asyncio.create_task(notification_loop())
+    load_history_task = asyncio.create_task(load_history_loop())
 
     try:
         yield
     finally:
-        tasks = (recording_task, storage_task, notification_task)
+        tasks = (recording_task, storage_task, notification_task, load_history_task)
         for task in tasks:
             task.cancel()
         for task in tasks:

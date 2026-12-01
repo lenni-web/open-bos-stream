@@ -61,6 +61,7 @@ from open_bos_stream.stream_output.service import StreamOutputService
 from open_bos_stream.system.administration import SystemAdministrationService
 from open_bos_stream.system.health import HealthService
 from open_bos_stream.system.info import SystemInfoService
+from open_bos_stream.system.load_history import LoadHistory
 from open_bos_stream.weather.radar import RadarService
 from open_bos_stream.weather.service import WeatherService
 
@@ -182,6 +183,10 @@ def system_info_service() -> SystemInfoService:
     return container.system_info_service
 
 
+def load_history() -> LoadHistory:
+    return container.load_history
+
+
 def system_administration_service() -> SystemAdministrationService:
     return container.system_administration_service
 
@@ -287,6 +292,7 @@ Stream = Annotated[StreamService, Depends(stream_service)]
 StreamOutputs = Annotated[StreamOutputService, Depends(stream_output_service)]
 Health = Annotated[HealthService, Depends(health_service)]
 SystemInfo = Annotated[SystemInfoService, Depends(system_info_service)]
+LoadHistoryDep = Annotated[LoadHistory, Depends(load_history)]
 SystemAdministration = Annotated[SystemAdministrationService, Depends(system_administration_service)]
 Dipul = Annotated[DipulService, Depends(dipul_service)]
 Basemaps = Annotated[BasemapService, Depends(basemap_service)]

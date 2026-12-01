@@ -910,6 +910,72 @@ body {
     letter-spacing: -0.03em;
 }
 
+/* Kleiner Verlauf der letzten Stunde unter CPU und Arbeitsspeicher. */
+.metric-panel-chart {
+    flex-wrap: wrap;
+    align-content: flex-start;
+}
+
+.load-chart {
+    flex: 1 0 100%;
+    margin: 0;
+}
+
+.load-chart svg {
+    display: block;
+    width: 100%;
+    height: 48px;
+    overflow: visible;
+}
+
+.load-chart-grid {
+    stroke: var(--bos-gray);
+    stroke-dasharray: 3 3;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.load-chart-line {
+    fill: none;
+    stroke: var(--bos-blue);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.load-chart-area {
+    fill: var(--bos-blue);
+    opacity: 0.12;
+}
+
+.load-chart[data-level="warning"] .load-chart-line {
+    stroke: var(--bos-yellow);
+}
+
+.load-chart[data-level="warning"] .load-chart-area {
+    fill: var(--bos-yellow);
+}
+
+.load-chart[data-level="critical"] .load-chart-line {
+    stroke: var(--bos-red);
+}
+
+.load-chart[data-level="critical"] .load-chart-area {
+    fill: var(--bos-red);
+}
+
+.load-chart figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.metric-panel .load-chart figcaption span {
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+
 .stream-diagnostics,
 .storage-panel {
     padding: 20px;

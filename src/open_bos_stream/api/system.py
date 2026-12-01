@@ -7,7 +7,12 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException
 from starlette.concurrency import run_in_threadpool
 
-from open_bos_stream.api.deps import Health, SystemAdministration, SystemInfo
+from open_bos_stream.api.deps import (
+    Health,
+    LoadHistoryDep,
+    SystemAdministration,
+    SystemInfo,
+)
 from open_bos_stream.auth.roles import SERVER_ADMIN, SUPERADMIN
 from open_bos_stream.core.installation import (
     installation_profile,
@@ -30,6 +35,13 @@ async def system_health(health: Health):
 @router.get("/info")
 async def system_info(info: SystemInfo):
     return await run_in_threadpool(_system_info_payload, info)
+
+
+@router.get("/load-history")
+async def system_load_history(history: LoadHistoryDep):
+    """CPU und Arbeitsspeicher der letzten Stunde (nur im Arbeitsspeicher)."""
+
+    return history.snapshot()
 
 
 @router.get("/backup")

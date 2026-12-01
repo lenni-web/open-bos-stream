@@ -65,13 +65,29 @@
         <div id="system-alerts" class="system-alerts" role="status" hidden></div>
 
         <section class="system-metrics{% if installation_profile != "local" %} without-temperature{% endif %}">
-            <article class="metric-panel bos-card">
+            <article class="metric-panel metric-panel-chart bos-card">
                 <span>CPU</span>
                 <strong id="system-cpu">—</strong>
+                <figure class="load-chart" data-load-chart="cpu">
+                    <svg viewBox="0 0 240 48" preserveAspectRatio="none" role="img" aria-label="CPU der letzten Stunde">
+                        <line class="load-chart-grid" x1="0" y1="24" x2="240" y2="24"></line>
+                        <path class="load-chart-area" d=""></path>
+                        <path class="load-chart-line" d=""></path>
+                    </svg>
+                    <figcaption><span>vor 60 min</span><span data-load-chart-peak>Spitze —</span><span>jetzt</span></figcaption>
+                </figure>
             </article>
-            <article class="metric-panel bos-card">
+            <article class="metric-panel metric-panel-chart bos-card">
                 <span>Arbeitsspeicher</span>
                 <strong id="system-ram">—</strong>
+                <figure class="load-chart" data-load-chart="ram">
+                    <svg viewBox="0 0 240 48" preserveAspectRatio="none" role="img" aria-label="Arbeitsspeicher der letzten Stunde">
+                        <line class="load-chart-grid" x1="0" y1="24" x2="240" y2="24"></line>
+                        <path class="load-chart-area" d=""></path>
+                        <path class="load-chart-line" d=""></path>
+                    </svg>
+                    <figcaption><span>vor 60 min</span><span data-load-chart-peak>Spitze —</span><span>jetzt</span></figcaption>
+                </figure>
             </article>
             {% if installation_profile == "local" %}
             <article class="metric-panel bos-card">
