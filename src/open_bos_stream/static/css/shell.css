@@ -2697,6 +2697,72 @@ body {
     min-width: 0;
 }
 
+/* Drohnen im Einsatz: Name und Status oben, Infozeile, Aktionen darunter. */
+.incident-drone-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.incident-drone {
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--bos-gray);
+    border-radius: var(--shell-radius-small);
+}
+
+.incident-drone-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+}
+
+.incident-drone-chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.org-chip.is-live {
+    background: var(--shell-danger-soft);
+    color: var(--bos-red);
+    font-weight: 600;
+}
+
+.incident-drone-meta {
+    color: var(--bos-muted);
+}
+
+.incident-drone-meta .is-error {
+    color: var(--bos-red);
+}
+
+.incident-drone-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.incident-drone-earlier summary {
+    cursor: pointer;
+    color: var(--bos-muted);
+    font-size: 0.85rem;
+}
+
+.incident-drone-earlier ul {
+    display: grid;
+    gap: 2px;
+    margin: 6px 0 0;
+    padding-left: 18px;
+    font-size: 0.85rem;
+}
+
 .incident-section h2,
 .incident-section h3 {
     margin: 0;

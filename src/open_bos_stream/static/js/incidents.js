@@ -491,13 +491,17 @@ function renderIncidentAlarm(detail) {
         </section>`;
 }
 
-function incidentLiveText(drone) {
+// Status des Livebilds als Chip; Fehlermeldung folgt in der Infozeile.
+function incidentLiveChip(drone) {
     if (!drone?.source_id) {
         return "";
     }
-    const text = {starting: "Livebild startet …", live: "Livebild läuft", error: "Livebild-Fehler",
-        stopped: "Livebild aus"}[drone.live?.status] ?? "";
-    return `· ${text}${drone.live?.message ? `: ${escapeHTML(drone.live.message)}` : ""}`;
+    const [label, kind] = {
+        starting: ["Livebild startet …", "is-muted"],
+        live: ["● Livebild", "is-live"],
+        error: ["Livebild-Fehler", "is-expired"],
+    }[drone.live?.status] ?? ["Livebild aus", "is-muted"];
+    return `<span class="org-chip ${kind}">${label}</span>`;
 }
 
 function incidentLiveButton(drone) {
@@ -521,7 +525,8 @@ async function switchIncidentLive(serial, start) {
     await loadIncidentDetail(incidentState.openId, {quiet: true});
 }
 
-// Livebild-Drohnen (Quellen) und DJI-Drohnen der Cloud-Anbindung in einer Liste.
+// Livebild-Drohnen (Quellen) und DJI-Drohnen der Cloud-Anbindung in einer
+// Liste: je Drohne Name und Status, eine Infozeile, darunter die Aktionen.
 function renderIncidentSources(detail) {
     const can = detail.can;
     const cloud = incidentState.drones?.id === detail.incident.id ? incidentState.drones.data : null;
@@ -535,49 +540,70 @@ function renderIncidentSources(detail) {
     const earlier = [...detail.sources, ...dji].filter(item => !item.active);
     const available = detail.available_sources || [];
     const availableDji = cloud?.available || [];
-    const since = item => `seit ${escapeHTML(incidentTime(item.added_at, false))} Uhr`;
+    const since = item => `im Einsatz seit ${escapeHTML(incidentTime(item.added_at, false))} Uhr`;
+    const row = (name, chips, meta, actions) => `
+        <li class="incident-drone">
+            <div class="incident-drone-head">
+                <strong>${escapeHTML(name)}</strong>
+                <span class="incident-drone-chips">${chips}</span>
+            </div>
+            <small class="incident-drone-meta">${meta}</small>
+            ${actions.trim() ? `<div class="incident-drone-actions">${actions}</div>` : ""}
+        </li>`;
+    const sourceRows = active.map(item => row(
+        item.name,
+        '<span class="org-chip">Livebild</span>',
+        since(item),
+        item.can_remove ? `<button class="bos-button bos-button-small" type="button"
+            onclick="removeIncidentSource('${escapeHTML(item.source_id)}')">Aus Einsatz nehmen</button>` : "",
+    ));
+    const djiRows = activeDji.map(item => {
+        const drone = cloudState.get(item.serial);
+        const online = drone?.state?.online;
+        const battery = online && drone.state.battery != null ? `Akku ${Number(drone.state.battery)} %` : "";
+        const meta = [escapeHTML(item.model || "DJI"), battery, since(item),
+            drone?.live?.message ? `<span class="is-error">${escapeHTML(drone.live.message)}</span>` : ""];
+        return row(
+            item.name,
+            `<span class="org-chip ${online ? "is-valid" : "is-muted"}">${online ? "sendet" : "keine Daten"}</span>
+                ${incidentLiveChip(drone)}`,
+            meta.filter(Boolean).join(" · "),
+            `${incidentLiveButton(drone)}
+            ${drone?.can_release ? `<button class="bos-button bos-button-small" type="button"
+                data-serial="${escapeHTML(item.serial)}"
+                onclick="setIncidentDrone(this.dataset.serial, false)">Aus Einsatz nehmen</button>` : ""}`,
+        );
+    });
+    const notes = [
+        allActive.length ? "Alle beteiligten Wehren sehen die Livebilder, solange der Einsatz läuft." : "",
+        activeDji.length ? "Die Daten der DJI-Drohnen werden mit dem Einsatz aufgezeichnet." : "",
+    ].filter(Boolean).join(" ");
     return `
         <section class="bos-card incident-section">
             <div class="org-block-header">
                 <h3>Drohnen im Einsatz</h3>
                 ${allActive.length ? `<button class="bos-button bos-button-small" type="button" onclick="showPage('streams')">Livebilder</button>` : ""}
             </div>
-            ${active.length || activeDji.length ? `<ul class="org-memberships">
-                ${active.map(item => `
-                    <li>
-                        <span><strong>${escapeHTML(item.name)}</strong>
-                            <small class="is-muted">Livebild · ${since(item)}</small></span>
-                        ${item.can_remove ? `<button class="bos-button bos-button-small" type="button"
-                            onclick="removeIncidentSource('${escapeHTML(item.source_id)}')">Aus Einsatz nehmen</button>` : ""}
-                    </li>`).join("")}
-                ${activeDji.map(item => `
-                    <li>
-                        <span><strong>${escapeHTML(item.name)}</strong>
-                            <small class="is-muted">DJI Cloud${item.model ? ` · ${escapeHTML(item.model)}` : ""} · ${since(item)}
-                                · ${cloudState.get(item.serial)?.state?.online ? "sendet" : "derzeit keine Daten"}
-                                ${incidentLiveText(cloudState.get(item.serial))}</small></span>
-                        ${incidentLiveButton(cloudState.get(item.serial))}
-                        ${cloudState.get(item.serial)?.can_release ? `<button class="bos-button bos-button-small" type="button"
-                            data-serial="${escapeHTML(item.serial)}"
-                            onclick="setIncidentDrone(this.dataset.serial, false)">Aus Einsatz nehmen</button>` : ""}
-                    </li>`).join("")}
-            </ul>` : '<p class="incident-empty">Keine Drohne zugeordnet.</p>'}
-            ${earlier.length ? `<p class="incident-hint">Vorher im Einsatz: ${earlier.map(item =>
-                `${escapeHTML(item.name)} (${escapeHTML(incidentTime(item.added_at, false))}–${escapeHTML(incidentTime(item.removed_at, false))})`).join(", ")}</p>` : ""}
+            ${sourceRows.length || djiRows.length
+                ? `<ul class="incident-drone-list">${[...djiRows, ...sourceRows].join("")}</ul>`
+                : '<p class="incident-empty">Keine Drohne zugeordnet.</p>'}
             ${can.edit && detail.incident.status === "running" && (available.length || availableDji.length) ? `
-                <div class="org-inline-add">
-                    <select id="incident-add-source" class="bos-input" aria-label="Drohne">
+                <div class="org-inline-add incident-drone-add">
+                    <select id="incident-add-source" class="bos-input" aria-label="Drohne zuordnen">
+                        ${availableDji.map(item => `<option value="dji:${escapeHTML(item.serial)}">
+                            ${escapeHTML(item.name)} (DJI${item.online ? ", sendet" : ""})</option>`).join("")}
                         ${available.map(item => `<option value="source:${escapeHTML(item.id)}">
                             ${escapeHTML(item.name)} (Livebild)</option>`).join("")}
-                        ${availableDji.map(item => `<option value="dji:${escapeHTML(item.serial)}">
-                            ${escapeHTML(item.name)} (DJI Cloud${item.online ? ", sendet" : ""})</option>`).join("")}
                     </select>
                     <button class="bos-button bos-button-small" type="button" onclick="addIncidentSource()">Zuordnen</button>
                 </div>` : ""}
-            ${allActive.length ? `<p class="incident-hint">Alle beteiligten Wehren sehen die Livebilder dieser
-                Drohnen, solange der Einsatz läuft.</p>` : ""}
-            ${activeDji.length ? `<p class="incident-hint">Die Daten der DJI-Drohnen werden mit dem Einsatz
-                aufgezeichnet.</p>` : ""}
+            ${earlier.length ? `<details class="incident-drone-earlier" ${incidentState.earlierOpen ? "open" : ""}
+                ontoggle="incidentState.earlierOpen = this.open">
+                <summary>Vorher im Einsatz (${earlier.length})</summary>
+                <ul>${earlier.map(item => `<li>${escapeHTML(item.name)}
+                    <small class="is-muted">${escapeHTML(incidentTime(item.added_at, false))}–${escapeHTML(incidentTime(item.removed_at, false))} Uhr</small></li>`).join("")}</ul>
+            </details>` : ""}
+            ${notes ? `<p class="incident-hint">${notes}</p>` : ""}
         </section>`;
 }
 

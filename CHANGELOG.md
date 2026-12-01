@@ -14,6 +14,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
   in der Drohnenzeile, „Fernsteuerung 74 %“) und auf der Seite „Drohnen“ –
   auch, wenn die Fernsteuerung keine GPS-Position meldet.
 
+### Changed
+- Einsatz, „Drohnen im Einsatz“: übersichtlicher – je Drohne ein Kasten mit
+  Name und Status-Chips („sendet“, „● Livebild“), einer Infozeile (Modell,
+  Akku, seit wann im Einsatz) und den Knöpfen darunter. Frühere Drohnen
+  stehen zusammengeklappt unter „Vorher im Einsatz“.
+
 ---
 
 ## [0.28.25] - 2026-12-01
