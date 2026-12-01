@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.28.22** (2026-12-01): Ebene „Aus Pilot 2“ auf der Einsatzkarte,
+  Kurzname der Wehr statt Kontoname in Pilot 2, Auswahl „Zuständig“ bleibt offen
 - **0.28.21** (2026-12-01): Linse des DJI-Livebilds folgt Pilot 2 (Knöpfe
   entfallen), Hinweis bei fehlender Antwort zur Qualität
 - **0.28.20** (2026-12-01): Livebild-Fenster der Einsatzkarte lesbar und

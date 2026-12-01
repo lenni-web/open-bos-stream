@@ -11,6 +11,31 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.28.22] - 2026-12-01
+
+Zeichnungen aus Pilot 2 auf der Einsatzkarte, Wehr statt Person in Pilot 2.
+
+### Added
+- Einsatzkarte: neue Ebene „Aus Pilot 2“ mit den in DJI Pilot 2 gezeichneten
+  Punkten, Linien und Flächen der eigenen Wehr – in ihrer Farbe, mit Name,
+  Zeichner und Uhrzeit beim Antippen, ein- und ausblendbar unter
+  „Kartenebenen“. Neue Zeichnungen erscheinen nach wenigen Sekunden. Nicht
+  für Gastlinks.
+
+### Changed
+- DJI Pilot 2 zeigt in der Cloud-Verbindung und vor gezeichneten Elementen
+  den Kurznamen der Wehr der Fernsteuerung (sonst ihren Namen) statt des
+  Kontos, mit dem `/dji` geöffnet wurde (Fernsteuerungen werden geteilt). Ohne Wehr steht dort
+  „Open BOS Drohnen“. Wer gezeichnet hat, hält der Server weiter fest.
+- Doku: Stand der Gerätetests mit der Mavic 3T (Livebild, Quadranten,
+  geteilte Standorte, gezeichnete Elemente).
+
+### Fixed
+- Einsatzkarte: Die Auswahl „Zuständig“ eines Quadranten schließt sich nicht
+  mehr von selbst, wenn kurz nach dem Antippen die Drohnenliste nachlädt.
+
+---
+
 ## [0.28.21] - 2026-12-01
 
 Linse des DJI-Livebilds wird in Pilot 2 gewählt.
