@@ -46,7 +46,10 @@ Changelog und Commits: **Deutsch**.
   Der Server nutzt das installierte Paket; fehlt ein Muster, liefert er 404
   (so fehlten in 0.28.12 die Icons).
 - DJI-Anbindung zur Laufzeit (Drohnendienst, MQTT, Empfangsstellen):
-  `dji/runtime.py`, Instanz `container.dji`.
+  `dji/runtime.py`, Instanz `container.dji`. Der Drohnendienst
+  `DroneService` (`dji/service.py`) besteht aus Abschnitten unter
+  `dji/drones/` (Nachrichten, Zuordnung, Geräte, Livebild, Konten,
+  Standorte, Auswertung); neue Methoden in den passenden Abschnitt.
 - **Hintergrundaufgaben** (Schleifen unabhängig vom Browser) in
   `core/background.py` anlegen und in `LOOPS` eintragen, nicht in `main.py`.
 

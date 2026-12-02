@@ -13,6 +13,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 - Intern: Die Hintergrundaufgaben (automatische Aufnahmen, Speicherschutz,
   Störungsmeldungen, Lastverlauf) liegen in `core/background.py` statt in
   `main.py`; der Start startet und beendet sie gesammelt.
+- Intern: Der Drohnendienst (`dji/service.py`, bisher 1.030 Zeilen) ist in
+  Abschnitte unter `dji/drones/` geteilt – Nachrichten, Zuordnung, Geräte,
+  Livebild, Konten, Standorte, Auswertung. `DroneService` setzt sie
+  zusammen; Verhalten und Schnittstelle bleiben gleich.
 
 ---
 
