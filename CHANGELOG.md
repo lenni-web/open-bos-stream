@@ -9,6 +9,11 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Changed
+- Intern: Die Hintergrundaufgaben (automatische Aufnahmen, Speicherschutz,
+  Störungsmeldungen, Lastverlauf) liegen in `core/background.py` statt in
+  `main.py`; der Start startet und beendet sie gesammelt.
+
 ---
 
 ## [0.29.2] - 2026-12-01

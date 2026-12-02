@@ -409,7 +409,7 @@ def test_guest_link_events_reach_superadmins_only(guest_env, monkeypatch) -> Non
 
 
 def test_expired_guest_links_are_reported_once(tmp_path, monkeypatch) -> None:
-    import open_bos_stream.main as main
+    from open_bos_stream.core import background
     from open_bos_stream.core.event_log import ServerEventLog
 
     store = store_in(tmp_path)
@@ -423,13 +423,13 @@ def test_expired_guest_links_are_reported_once(tmp_path, monkeypatch) -> None:
         label="Gesperrt", source_ids=["q"], hours=1, created_by="admin"
     )
 
-    active = main.report_expired_guest_links(set())
+    active = background.report_expired_guest_links(set())
     assert active == {expiring.id, revoked.id}
     store.revoke(revoked.id, "admin")
     now = time.time()
     monkeypatch.setattr(time, "time", lambda: now + 3601)
-    active = main.report_expired_guest_links(active)
-    active = main.report_expired_guest_links(active)
+    active = background.report_expired_guest_links(active)
+    active = background.report_expired_guest_links(active)
 
     messages = [event["message"] for event in events.recent()["events"]]
     assert messages == ["🔗 Gastlink „Kurz“ abgelaufen"]

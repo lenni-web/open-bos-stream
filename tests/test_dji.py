@@ -633,7 +633,7 @@ def test_flight_track_stays_small(setup) -> None:  # noqa: F811
 def test_restart_notes_interrupted_recording_in_incident(setup) -> None:  # noqa: F811
     """Beim Beenden erklärt das Protokoll, warum es zwei Aufnahmedateien gibt."""
 
-    from open_bos_stream.main import note_interrupted_recordings
+    from open_bos_stream.core.background import note_interrupted_recordings
 
     service = DroneService(setup.incidents, Clock())
     video, _ = linked(setup, service)

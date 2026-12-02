@@ -47,6 +47,8 @@ Changelog und Commits: **Deutsch**.
   (so fehlten in 0.28.12 die Icons).
 - DJI-Anbindung zur Laufzeit (Drohnendienst, MQTT, Empfangsstellen):
   `dji/runtime.py`, Instanz `container.dji`.
+- **Hintergrundaufgaben** (Schleifen unabhängig vom Browser) in
+  `core/background.py` anlegen und in `LOOPS` eintragen, nicht in `main.py`.
 
 ## Entwicklung (Mac)
 
