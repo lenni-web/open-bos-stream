@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.29.3** (2026-12-02): Intern: Hintergrundaufgaben in `core/background.py`,
+  Drohnendienst in Abschnitte unter `dji/drones/` geteilt
 - **0.29.2** (2026-12-01): Einsatzkarte in der Einsatzansicht nennt die
   Quadranten ausgeschrieben („3 Quadranten: 3 offen“)
 - **0.29.1** (2026-12-01): Einsatzübersicht als Tabelle mit Filtern und

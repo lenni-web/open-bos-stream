@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.29.3] - 2026-12-02
+
+Intern aufgeräumt: Hintergrundaufgaben und Drohnendienst neu gegliedert.
+
 ### Changed
 - Intern: Die Hintergrundaufgaben (automatische Aufnahmen, Speicherschutz,
   Störungsmeldungen, Lastverlauf) liegen in `core/background.py` statt in
