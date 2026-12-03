@@ -85,12 +85,13 @@ Die Datei enthält Zugangsdaten: nicht kopieren, nicht ins Repository.
 Nach dem Verbinden über `/dji` übergibt die Seite Pilot 2 die
 Empfangsadresse der Drohne an dieser Fernsteuerung. Sie zeigt dann
 „Livebild von … lässt sich auch in Pilot 2 starten.“ Der Pilot startet und
-stoppt das Livebild in Pilot 2 über die Livestream-Funktion (Liveshare)
-der Kameraansicht. Open BOS erkennt Start und Stopp nach einigen
-Sekunden, trägt beides ins Einsatztagebuch ein und startet ein dort
-beendetes Livebild im selben Einsatz nicht per Autostart neu.
+stoppt das Livebild in Pilot 2 über das Wolkensymbol der Cloud-Verbindung:
+Antippen öffnet die Übersicht mit dem Startknopf für das Livebild.
+Open BOS erkennt Start und Stopp nach einigen Sekunden, trägt beides ins
+Einsatztagebuch ein und startet ein dort beendetes Livebild im selben
+Einsatz nicht per Autostart neu.
 
-> **Stand:** Am Gerät noch nicht geprüft.
+> **Stand:** Mit der Mavic 3T und Pilot 2 geprüft.
 
 Das Bild kommt per RTMP an (Port 1935, unverschlüsselt); die Cloud-Verbindung
 überträgt nur den Startbefehl. Open BOS verwaltet Empfangsadresse und
