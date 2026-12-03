@@ -17,6 +17,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
   Open BOS, trägt sie ins Einsatztagebuch ein und startet ein dort
   beendetes Livebild im selben Einsatz nicht per Autostart neu.
 
+### Changed
+- Ereignisprotokoll: Jeder Eintrag zeigt jetzt Datum und Uhrzeit
+  (z. B. „03.12. 14:05:12“) statt nur der Uhrzeit, weil das Protokoll
+  über mehrere Tage reicht. Beim Überfahren erscheint der volle Zeitpunkt
+  mit Jahr.
+
 ---
 
 ## [0.29.3] - 2026-12-02

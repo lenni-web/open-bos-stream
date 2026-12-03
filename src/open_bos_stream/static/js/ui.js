@@ -109,10 +109,13 @@ function addEvent(
     const at = timestamp ? timestamp * 1000 : Date.now();
     entry.dataset.at = String(at);
 
+    // Das Protokoll reicht über mehrere Tage: Datum immer mit anzeigen.
+    const date = new Date(at);
     time.textContent =
-        new Date(at).toLocaleTimeString(
-            "de-DE"
-        );
+        date.toLocaleDateString("de-DE", {day: "2-digit", month: "2-digit"}) +
+        " " +
+        date.toLocaleTimeString("de-DE");
+    time.title = date.toLocaleString("de-DE");
 
     const text =
         document.createElement(
