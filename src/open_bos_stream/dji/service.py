@@ -67,8 +67,9 @@ class DroneService(
         self.publish = lambda topic, payload: False
         # Kommt auf diesem MediaMTX-Pfad gerade ein Bild an?
         self.media_ready = lambda path: False
-        # Nach dem Start einmal je Drohne geprüft, ob ihr Livebild schon läuft.
-        self._live_checked: set[str] = set()
+        # Letzter Abgleich des Livebilds je Drohne mit dem Videodienst
+        # (Start und Stopp in Pilot 2, Übernahme nach einem Neustart).
+        self._live_checked: dict[str, datetime] = {}
 
     @property
     def _engine(self):

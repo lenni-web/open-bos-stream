@@ -162,7 +162,15 @@ async function djiLoadMap() {
 }
 
 // Ohne dieses Modul meldet Pilot 2 keine Kameras und nimmt keine
-// Livebild-Befehle an. "video-on-demand": Der Server startet und stoppt.
+// Livebild-Befehle an. "video-demand-aux-manual": Der Server startet und
+// stoppt, der Pilot kann es zusätzlich in Pilot 2 selbst.
+// Typ laut DJI-Beispiel (Cloud-API-Demo-Web): 1 Agora, 2 RTMP, 3 RTSP, 4 GB28181.
+const DJI_LIVE_RTMP = 2;
+const DJI_LIVE_CHECK_MS = 30000;
+const djiLive = document.getElementById("dji-live");
+let djiLiveUrl = null;
+let djiLiveTimer = null;
+
 function djiLoadLiveshare() {
     if (djiLink.live) {
         return;
@@ -170,12 +178,47 @@ function djiLoadLiveshare() {
     djiLink.live = true;
     try {
         djiCall("platformLoadComponent", "liveshare", JSON.stringify({
-            videoPublishType: "video-on-demand",
+            videoPublishType: "video-demand-aux-manual",
             statusCallback: "openBosDjiLiveStatus",
         }));
     } catch (error) {
         djiLink.live = false;
         djiLog(error.message);
+        return;
+    }
+    djiLiveUrl = null;
+    djiPrepareLive();
+}
+
+// Empfangsadresse der Drohne an Pilot 2 geben, damit der Pilot das Livebild
+// dort starten kann. Sie enthält den Sende-Schlüssel: nie anzeigen oder
+// protokollieren. Wechselt die Drohne, holt die Seite die neue Adresse.
+async function djiPrepareLive() {
+    window.clearTimeout(djiLiveTimer);
+    djiLiveTimer = window.setTimeout(djiPrepareLive, DJI_LIVE_CHECK_MS);
+    try {
+        const serial = String(djiCall("platformGetRemoteControllerSN"));
+        const response = await fetch("/api/dji/pilot-live", {
+            method: "POST",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({serial}),
+        });
+        const live = await response.json();
+        if (!response.ok) {
+            throw new Error(typeof live.detail === "string" ? live.detail : `Fehler ${response.status}`);
+        }
+        if (live.url && live.url !== djiLiveUrl) {
+            djiCall("liveshareSetConfig", DJI_LIVE_RTMP, JSON.stringify({url: live.url}));
+            djiLiveUrl = live.url;
+        }
+        djiLive.hidden = false;
+        djiLive.textContent = live.url
+            ? `Livebild von „${live.drone}“ lässt sich auch in Pilot 2 starten.`
+            : `Livebild in Pilot 2: ${live.message}`;
+    } catch (error) {
+        djiLog(`Livebild: ${error.message}`);
     }
 }
 

@@ -417,6 +417,63 @@ def test_running_live_is_taken_over_after_restart(setup) -> None:  # noqa: F811
     assert asked == [video.id]  # nur einmal nachgefragt
 
 
+def test_live_started_and_stopped_in_pilot(setup) -> None:  # noqa: F811
+    """Pilot 2 erhält die Empfangsadresse; Start und Stopp dort erkennt der Server."""
+
+    clock = Clock()
+    service = DroneService(setup.incidents, clock)
+    team = session(setup.auth, "b-team")
+    service.register_controller(team, RC)
+    assert service.pilot_live(team, RC)["url"] is None  # noch keine Drohne
+
+    video, sent = linked(setup, service)
+    answer = service.pilot_live(team, RC)
+    assert answer["drone"] == "Florian 1" and answer["message"] == ""
+    assert answer["url"].startswith("rtmp://beispiel.de:1935/v1?token=")
+    assert video.publish_token in answer["url"]
+    with pytest.raises(IncidentAccessError):
+        service.pilot_live(session(setup.auth, "a-admin"), RC)
+    with pytest.raises(LookupError):
+        service.pilot_live(team, DRONE)
+    video.enabled = False
+    assert service.pilot_live(team, RC)["url"] is None
+    video.enabled = True
+
+    incident = create(setup, alarm_at=None)
+    service.set_live(team, DRONE, autostart=True)
+    ready = {"value": False}
+    service.media_ready = lambda path: ready["value"]
+    def later(seconds: int) -> list:
+        """OSD alle 10 s, wie von einer fliegenden Drohne."""
+        commands = []
+        for _ in range(seconds // 10):
+            clock.tick(seconds=10)
+            commands += [item for item in osd(service) if item[0].endswith("/services")]
+        return commands
+
+    # Autostart, Pilot 2 meldet Erfolg, das Bild läuft.
+    started = [json.loads(payload) for topic, payload in osd(service) if topic.endswith("/services")]
+    reply(service, started[0])
+    ready["value"] = True
+    later(40)
+    assert service.devices(team)[0]["live"]["status"] == "live"
+
+    # In Pilot 2 beendet: erkannt, und der Autostart startet nicht erneut.
+    ready["value"] = False
+    assert not later(20)
+    assert service.devices(team)[0]["live"]["status"] == "stopped"
+    assert not later(120)
+
+    # In Pilot 2 wieder gestartet.
+    ready["value"] = True
+    assert not later(20)
+    assert service.devices(team)[0]["live"]["status"] == "live"
+    texts = [entry["text"] for entry in setup.incidents.log(incident["id"])]
+    assert any("an der Fernsteuerung beendet" in text for text in texts)
+    assert any("an der Fernsteuerung gestartet" in text for text in texts)
+    assert not any(video.publish_token in text for text in texts)
+
+
 def test_live_link_and_controller_account_rules(setup) -> None:  # noqa: F811
     service = DroneService(setup.incidents)
     with pytest.raises(IncidentError, match="derselben Wehr"):

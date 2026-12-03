@@ -121,6 +121,14 @@ async def pilot_account(payload: AccountRequest, user: Account, dji: Dji):
     )
 
 
+@router.post("/api/dji/pilot-live", dependencies=[need(("drones", OPERATE))])
+async def pilot_live(payload: AccountRequest, user: Account, dji: Dji):
+    """Empfangsadresse, mit der der Pilot das Livebild in Pilot 2 startet."""
+
+    answer = await _call(dji.drones().pilot_live, user, payload.serial.strip())
+    return JSONResponse(answer, headers={"Cache-Control": "no-store"})
+
+
 async def _drop_account(dji: DjiRuntime, serial: str) -> None:
     """Zugang einer gesperrten oder entfernten Fernsteuerung löschen."""
 

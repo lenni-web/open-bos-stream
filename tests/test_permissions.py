@@ -462,6 +462,7 @@ GATES = {
     """,
     "operator": """
         GET /api/dji/pilot-config; POST /api/dji/pilot-account; POST /api/dji/pilot-token
+        POST /api/dji/pilot-live
         GET /guest-links; POST /guest-links
         DELETE /guest-links/{link_id}; GET /media/files
         GET /recording/files; GET /recording/download/{filename}; GET /recording/play/{filename}
@@ -769,6 +770,8 @@ def _device_rules() -> list:
              {"serial": "RCB00001"}, "Fernsteuerung der Wehr"),
         rule("POST /api/dji/pilot-account", "/api/dji/pilot-account", who("ab_team"),
              {"serial": "RCNEU0001"}, "unbekannte Fernsteuerung"),
+        rule("POST /api/dji/pilot-live", "/api/dji/pilot-live", who("bedient_b"),
+             {"serial": "RCB00001"}, "Fernsteuerung der Wehr"),
     ]
 
 

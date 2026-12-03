@@ -6,19 +6,20 @@ Mixin von ``DroneService`` (``dji/service.py``); nutzt dessen Zustand.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import update
 
 from open_bos_stream.auth.identity import audit_name, display_name
 from open_bos_stream.auth.permissions import (
     OPERATE,
+    anywhere,
     may,
 )
 from open_bos_stream.db.schema import (
     dji_devices,
 )
-from open_bos_stream.dji.live import QUALITIES, RUNNING
+from open_bos_stream.dji.live import QUALITIES, RUNNING, LiveControl
 from open_bos_stream.incidents.service import (
     IncidentAccessError,
     IncidentError,
@@ -26,6 +27,12 @@ from open_bos_stream.incidents.service import (
 
 
 logger = logging.getLogger(__name__)
+
+# Abstand der Abgleiche mit dem Videodienst je Drohne.
+LIVE_CHECK_SECONDS = 10
+# So lange nach einem Befehl des Servers nicht abgleichen: Das Bild kommt
+# erst einige Sekunden nach der Antwort an bzw. läuft nach dem Stopp nach.
+LIVE_SETTLE_SECONDS = 30
 
 
 class DroneLive:
@@ -138,6 +145,47 @@ class DroneLive:
             if command is None or not self.publish(*command):
                 raise IncidentError("Der Nachrichtendienst ist nicht erreichbar.")
 
+    def pilot_live(self, user: dict, controller_serial: str) -> dict:
+        """Empfangsadresse für den Start in Pilot 2 (Liveshare-Modul).
+
+        Gilt für die zuletzt gesehene Drohne an dieser Fernsteuerung. Die
+        Adresse enthält den Sende-Schlüssel; nur wer das Livebild der Drohne
+        bedienen darf, erhält sie. Ohne Adresse erklärt ``message`` warum.
+        """
+
+        controller = self.device(controller_serial)
+        if controller is None or controller["kind"] != "controller" or controller["blocked"]:
+            raise LookupError("Fernsteuerung nicht gefunden.")
+        if controller["organization_id"]:
+            allowed = may(user, "drones", OPERATE, controller["organization_id"])
+        else:
+            allowed = anywhere(user, "drones", OPERATE)
+        if not allowed:
+            raise IncidentAccessError("Das Livebild bedient das Drohnenteam der Wehr.")
+        aircraft = sorted(
+            (item for item in self._all_devices()
+             if item["kind"] == "aircraft" and item["gateway_serial"] == controller_serial
+             and not item["blocked"]),
+            key=lambda item: item["last_seen"] or "",
+        )
+        if not aircraft:
+            return {"url": None, "drone": "", "message": "Noch keine Drohne an dieser Fernsteuerung."}
+        device = aircraft[-1]
+        name = device["name"] or device["model"] or device["serial"]
+        answer = {"url": None, "drone": name}
+        if not device["source_id"]:
+            return answer | {"message": f"Für „{name}“ ist das Livebild nicht eingeschaltet."}
+        if not self.can_operate(user, device):
+            return answer | {"message": "Das Livebild dieser Drohne bedient das Drohnenteam ihrer Wehr."}
+        source = self.source_lookup(device["source_id"])
+        if source is None or not source.enabled:
+            return answer | {"message": f"Das Livebild von „{name}“ ist abgeschaltet."}
+        try:
+            url = LiveControl.rtmp_url(self.rtmp_host(), source)
+        except IncidentError as exc:
+            return answer | {"message": str(exc)}
+        return answer | {"url": url, "message": ""}
+
     def _live_answer(self, message: dict) -> None:
         answered = self.live.reply(message)
         if not answered:
@@ -167,9 +215,7 @@ class DroneLive:
             with self._engine.connect() as connection:
                 active = self._active(connection, [serial])
             incident_id = active[-1].incident_id if active else None
-            stream = self.live.streams.get(serial)
-            if stream is None:
-                stream = self._recover_live(target, incident_id, now)
+            stream = self._sync_live(target, incident_id, now)
             if stream and stream["status"] in RUNNING and stream["incident_id"] not in (None, incident_id):
                 command = self.live.stop(target, now=now)
                 if command:
@@ -189,22 +235,48 @@ class DroneLive:
                 logger.info("Autostart des Livebilds von %s: %s", serial, exc)
         return commands
 
-    def _recover_live(self, aircraft: dict, incident_id: int | None, now: datetime) -> dict | None:
-        """Nach einem Neustart: sendet die Drohne schon, das Livebild übernehmen
-        statt es (per Autostart) ein zweites Mal zu starten."""
+    def _sync_live(self, aircraft: dict, incident_id: int | None, now: datetime) -> dict | None:
+        """Stand des Livebilds mit dem Videodienst abgleichen.
+
+        Erkennt Start und Stopp in Pilot 2 (am Server vorbei) und übernimmt
+        nach einem Neustart ein schon laufendes Bild, statt es (per Autostart)
+        ein zweites Mal zu starten.
+        """
 
         serial = aircraft["serial"]
-        if serial in self._live_checked or not aircraft["source_id"]:
-            return None
-        self._live_checked.add(serial)
+        stream = self.live.streams.get(serial)
+        if not aircraft["source_id"] or (stream and stream["status"] == "starting"):
+            return stream
+        if stream and now - stream["at"] < timedelta(seconds=LIVE_SETTLE_SECONDS):
+            return stream
+        checked = self._live_checked.get(serial)
+        if checked and now - checked < timedelta(seconds=LIVE_CHECK_SECONDS):
+            return stream
+        self._live_checked[serial] = now
         source = self.source_lookup(aircraft["source_id"])
         if source is None or not source.enabled:
-            return None
+            return stream
         try:
             ready = self.media_ready(source.id)
-        except Exception:  # noqa: BLE001 – ohne Videodienst wie bisher
-            ready = False
-        if not ready:
-            return None
-        logger.info("Livebild von %s läuft bereits und wird übernommen.", serial)
-        return self.live.adopt(aircraft, incident_id=incident_id, now=now)
+        except Exception:  # noqa: BLE001 – ohne Videodienst nichts ändern
+            return stream
+        name = aircraft["name"] or aircraft["model"]
+        if ready and (stream is None or stream["status"] not in RUNNING):
+            if stream is None:
+                logger.info("Livebild von %s läuft bereits und wird übernommen.", serial)
+                return self.live.adopt(aircraft, incident_id=incident_id, now=now)
+            logger.info("Livebild von %s wurde an der Fernsteuerung gestartet.", serial)
+            stream = self.live.adopt(aircraft, incident_id=incident_id, now=now)
+            if stream and incident_id:
+                self.incidents.record(
+                    incident_id, f"Livebild von „{name}“ an der Fernsteuerung gestartet", kind="source")
+            return stream
+        if not ready and stream and stream["status"] == "live":
+            logger.info("Livebild von %s wurde an der Fernsteuerung beendet.", serial)
+            # Der Autostart startet es in diesem Einsatz nicht wieder.
+            stream.update(status="stopped", at=now, hold=incident_id, message="An der Fernsteuerung beendet.")
+            if stream["incident_id"]:
+                self.incidents.record(
+                    stream["incident_id"], f"Livebild von „{name}“ an der Fernsteuerung beendet",
+                    kind="source")
+        return stream

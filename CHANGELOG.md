@@ -9,6 +9,14 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Added
+- DJI-Livebild: Der Pilot kann das Livebild jetzt auch direkt in Pilot 2
+  starten und stoppen. Die Seite `/dji` gibt Pilot 2 dazu die
+  Empfangsadresse der Drohne; das Bild landet wie bisher bei der
+  verknüpften Drohne in Open BOS. Start und Stopp in Pilot 2 erkennt
+  Open BOS, trägt sie ins Einsatztagebuch ein und startet ein dort
+  beendetes Livebild im selben Einsatz nicht per Autostart neu.
+
 ---
 
 ## [0.29.3] - 2026-12-02

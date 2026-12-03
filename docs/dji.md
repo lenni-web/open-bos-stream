@@ -73,11 +73,24 @@ Die Datei enthält Zugangsdaten: nicht kopieren, nicht ins Repository.
 
 1. Unter „Drohnen“ bei der DJI-Drohne (mit Wehr) „Livebild“ einschalten.
 2. Bei Bedarf Empfangsprofil, „Im Einsatz aufnehmen“ und „Autostart“ wählen.
-3. Starten und stoppen an der Drohne, im Einsatz oder automatisch.
+3. Starten und stoppen an der Drohne, im Einsatz, automatisch oder direkt
+   in Pilot 2 (siehe unten).
 4. „Bildqualität“ senkt bei schwachem Netz das Datenvolumen.
 5. Die Linse (Weitwinkel, Zoom, Wärmebild) wählt der Pilot in Pilot 2; das
    Livebild folgt ihr. Aus Open BOS lässt sie sich nicht umschalten: Pilot 2
    beantwortet den Befehl dafür nicht (mit der Mavic 3T geprüft).
+
+### Start in Pilot 2
+
+Nach dem Verbinden über `/dji` übergibt die Seite Pilot 2 die
+Empfangsadresse der Drohne an dieser Fernsteuerung. Sie zeigt dann
+„Livebild von … lässt sich auch in Pilot 2 starten.“ Der Pilot startet und
+stoppt das Livebild in Pilot 2 über die Livestream-Funktion (Liveshare)
+der Kameraansicht. Open BOS erkennt Start und Stopp nach einigen
+Sekunden, trägt beides ins Einsatztagebuch ein und startet ein dort
+beendetes Livebild im selben Einsatz nicht per Autostart neu.
+
+> **Stand:** Am Gerät noch nicht geprüft.
 
 Das Bild kommt per RTMP an (Port 1935, unverschlüsselt); die Cloud-Verbindung
 überträgt nur den Startbefehl. Open BOS verwaltet Empfangsadresse und
