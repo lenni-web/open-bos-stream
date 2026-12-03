@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.29.4** (2026-12-03): Livebild direkt in DJI Pilot 2 starten und
+  stoppen (Wolkensymbol), Ereignisprotokoll zeigt Datum und Uhrzeit
 - **0.29.3** (2026-12-02): Intern: Hintergrundaufgaben in `core/background.py`,
   Drohnendienst in Abschnitte unter `dji/drones/` geteilt
 - **0.29.2** (2026-12-01): Einsatzkarte in der Einsatzansicht nennt die

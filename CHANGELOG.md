@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.29.4] - 2026-12-03
+
+Livebild direkt in DJI Pilot 2 starten; Ereignisprotokoll mit Datum.
+
 ### Added
 - DJI-Livebild: Der Pilot kann das Livebild jetzt auch direkt in Pilot 2
   starten und stoppen. Die Seite `/dji` gibt Pilot 2 dazu die
