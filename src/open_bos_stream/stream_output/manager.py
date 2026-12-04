@@ -4,6 +4,8 @@ Streaming Output Manager
 
 from __future__ import annotations
 
+import logging
+
 from open_bos_stream.core.models import (
     AppConfig,
     StreamOutputConfig,
@@ -16,6 +18,8 @@ from open_bos_stream.stream_output.command import (
 from open_bos_stream.stream_output.process import (
     StreamOutputProcess,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class StreamOutputManager:
@@ -166,10 +170,7 @@ class StreamOutputManager:
 
         command = self._builder.build(output)
 
-        print(
-            f"Starting output '{output.name}' "
-            f"({output.type})..."
-        )
+        logger.info("Weiterleitung „%s“ (%s) wird gestartet.", output.name, output.type)
 
         process.start(command)
 

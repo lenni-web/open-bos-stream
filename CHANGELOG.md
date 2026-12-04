@@ -9,6 +9,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Changed
+- Der Start einer Weiterleitung steht mit Zeit und Stufe im Protokoll
+  (vorher als einfache Textausgabe ohne Zeitstempel).
+
 ---
 
 ## [0.29.4] - 2026-12-03
