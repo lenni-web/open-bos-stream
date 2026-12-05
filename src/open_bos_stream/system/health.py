@@ -9,8 +9,8 @@ import shutil
 
 import psutil
 
-from open_bos_stream.core.models import (
-    AppConfig,
+from open_bos_stream.core.models import AppConfig
+from open_bos_stream.core.status_models import (
     ComponentStatus,
     HealthStatus,
     StreamStatus,

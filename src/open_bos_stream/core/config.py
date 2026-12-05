@@ -11,23 +11,21 @@ from open_bos_stream.core.paths import config_file as default_config_file
 
 logger = logging.getLogger(__name__)
 
-# Veraltete Konfigurationsformate aus den Versionen vor 0.11 (Einzelstream
-# mit `capture`/`input` sowie RTMP-Slots unter `rtmp_inputs`). Sie werden
-# noch eingelesen und beim nächsten Speichern ins aktuelle Format überführt;
-# Version 1.0 liest sie nicht mehr.
-_deprecation_logged: set[str] = set()
+class LegacyConfigError(ValueError):
+    """Konfiguration im Einzelstream-Format von vor Version 0.11.
 
+    Bis 0.29.4 wurde dieses Format beim Einlesen umgewandelt; seitdem nicht
+    mehr. Eine solche Datei hat noch keine Liste ``sources``.
+    """
 
-def _warn_deprecated(key: str, message: str) -> None:
-    if key in _deprecation_logged:
-        return
-    _deprecation_logged.add(key)
-    logger.warning(
-        "Veraltetes Konfigurationsformat (%s): %s Die Unterstützung "
-        "entfällt mit Version 1.0; bitte die Einstellungen einmal speichern.",
-        key,
-        message,
-    )
+    def __init__(self, path: Path) -> None:
+        super().__init__(
+            f"{path} hat das Format von vor Version 0.11 (ohne `sources`) und "
+            "wird nicht mehr umgewandelt. Bitte einmal mit Version 0.29.4 "
+            "starten, unter Einstellungen speichern und dann aktualisieren – "
+            "oder die Datei aus config/stream.example.yaml neu anlegen."
+        )
+        self.path = path
 
 
 class ConfigLoader:
@@ -48,178 +46,8 @@ class ConfigLoader:
 
             data = yaml.safe_load(file)
 
-        # ---------------------------------------------------------
-        # Migration: capture -> input
-        # ---------------------------------------------------------
-
-        if "input" not in data:
-
-            _warn_deprecated(
-                "capture",
-                "Der Abschnitt `capture` wird nach `input` übertragen.",
-            )
-            capture = data.get(
-                "capture",
-                {},
-            )
-
-            data["input"] = {
-
-                "type": "v4l2",
-
-                "mode": "transcode",
-
-                "device": capture.get(
-                    "device",
-                    "/dev/video0",
-                ),
-
-                "url": None,
-
-                "width": capture.get(
-                    "width",
-                    1280,
-                ),
-
-                "height": capture.get(
-                    "height",
-                    720,
-                ),
-
-                "fps": capture.get(
-                    "fps",
-                    25,
-                ),
-
-                "format": capture.get(
-                    "format",
-                    "v4l2",
-                ),
-
-            }
-
-            data["input"].setdefault(
-                "mode",
-                "transcode",
-            )
-
-        # Alte RTMP-Slots zunächst weiterhin einlesen.
-        if "rtmp_inputs" not in data:
-            data["rtmp_inputs"] = []
-            input_config = data.get("input", {})
-            input_url = input_config.get("url")
-            if input_config.get("type") == "rtmp" and input_url:
-                from urllib.parse import urlparse
-
-                path = urlparse(input_url).path.strip("/")
-                if path:
-                    data["rtmp_inputs"].append({
-                        "id": "quelle-1",
-                        "name": "Drohne 1",
-                        "path": path,
-                        "viewer_path": (
-                            data.get("stream", {}).get("name")
-                            if input_config.get("mode") == "copy_repair"
-                            else None
-                        ),
-                        "enabled": True,
-                    })
-
-        # Migration: Hauptquelle und zusätzliche RTMP-Slots werden einmalig
-        # in eine gemeinsame Liste gleichwertiger Quellen überführt.
-        # Ältere Dateien enthielten teils bereits `sources: []`, obwohl die
-        # Hauptquelle noch migriert werden musste. Neu gespeicherte Dateien
-        # tragen deshalb einen expliziten Marker, damit eine bewusst geleerte
-        # Quellenliste nicht wieder aufgefüllt wird.
-        sources_configured = bool(
-            data.get("sources_configured", False)
-        )
-        if (
-            "sources" not in data
-            or (
-                not data.get("sources")
-                and not sources_configured
-            )
-        ):
-            _warn_deprecated(
-                "sources",
-                "Hauptquelle und `rtmp_inputs` werden in `sources` überführt.",
-            )
-            sources: list[dict] = []
-            input_config = data.get("input", {})
-            source_profile = data.get("source_profile")
-
-            profile = {
-                "rtmp_passthrough": "direct",
-                "rtmp_repair": "copy_repair",
-                "capture_card": "transcode",
-            }.get(
-                source_profile,
-                (
-                    "copy_repair"
-                    if input_config.get("mode") == "copy_repair"
-                    else (
-                        "direct"
-                        if input_config.get("type") in {"rtmp", "rtsp"}
-                        else "transcode"
-                    )
-                ),
-            )
-
-            primary_id = "quelle-1"
-            if input_config.get("type") == "rtmp":
-                from urllib.parse import urlparse
-
-                path = urlparse(input_config.get("url") or "").path.strip("/")
-                matching = next(
-                    (
-                        item
-                        for item in data.get("rtmp_inputs", [])
-                        if item.get("path") == path
-                    ),
-                    None,
-                )
-                if matching:
-                    primary_id = matching.get("id", primary_id)
-
-            sources.append({
-                "id": primary_id,
-                "name": "Drohne 1",
-                "type": input_config.get("type", "v4l2"),
-                "profile": profile,
-                "enabled": True,
-                "url": input_config.get("url"),
-                "device": input_config.get("device"),
-                "width": input_config.get("width", 1280),
-                "height": input_config.get("height", 720),
-                "fps": input_config.get("fps", 30),
-                "format": input_config.get("format", "mjpeg"),
-                "transport": input_config.get("transport", "tcp"),
-                "codec": data.get("encoder", {}).get("codec"),
-                # Bestehende Installationen behalten ihr bisheriges Audio.
-                "audio_mode": "copy",
-            })
-
-            known_ids = {primary_id}
-            for item in data.get("rtmp_inputs", []):
-                item_id = item.get("id")
-                if not item_id or item_id in known_ids:
-                    continue
-                sources.append({
-                    "id": item_id,
-                    "name": item.get("name") or item_id,
-                    "type": "rtmp",
-                    "profile": (
-                        "copy_repair"
-                        if item.get("viewer_path")
-                        else "direct"
-                    ),
-                    "enabled": item.get("enabled", True),
-                    "audio_mode": "copy",
-                })
-                known_ids.add(item_id)
-
-            data["sources"] = sources[:8]
+        if isinstance(data, dict) and "sources" not in data:
+            raise LegacyConfigError(self.config_file)
 
         publisher_tokens_need_migration = any(
             source.get("type") == "rtmp"
@@ -248,6 +76,8 @@ class ConfigLoader:
         )
 
         data = config.model_dump()
+        # Markierung für Versionen bis 0.29.4: Eine bewusst geleerte
+        # Quellenliste wird dort beim Zurückrollen nicht wieder aufgefüllt.
         data["sources_configured"] = True
 
         descriptor, temporary = tempfile.mkstemp(

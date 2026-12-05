@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import time
 
-from open_bos_stream.core.models import AppConfig, StreamStatus
+from open_bos_stream.core.models import AppConfig
+from open_bos_stream.core.status_models import StreamStatus
 from open_bos_stream.core.process import ProcessRunner
 from open_bos_stream.mediamtx.service import MediaMTXService
 

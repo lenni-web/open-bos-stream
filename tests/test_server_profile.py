@@ -64,7 +64,7 @@ def test_dashboard_uses_runtime_installation_metadata() -> None:
 
 def test_health_uses_rolling_cpu_and_optional_temperature() -> None:
     health = read("src/open_bos_stream/system/health.py")
-    models = read("src/open_bos_stream/core/models.py")
+    models = read("src/open_bos_stream/core/status_models.py")
 
     assert health.count("psutil.cpu_percent(interval=None)") == 2
     assert '"coretemp"' in health

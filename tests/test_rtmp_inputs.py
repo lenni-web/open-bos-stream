@@ -131,72 +131,41 @@ def test_duplicate_rtmp_paths_are_rejected() -> None:
         AppConfig.model_validate(data)
 
 
-def test_legacy_rtmp_config_becomes_first_input(
+def test_config_from_before_0_11_is_rejected_with_a_clear_message(
     tmp_path: Path,
 ) -> None:
-    data = ConfigLoader().load().model_dump()
-    data.pop("rtmp_inputs")
-    data["input"]["type"] = "rtmp"
-    data["input"]["mode"] = "copy_repair"
-    data["input"]["url"] = (
-        "rtmp://127.0.0.1:1935/live/drohne"
-    )
-    data["stream"]["name"] = "drohne"
-    config_file = tmp_path / "stream.yaml"
-    config_file.write_text(
-        yaml.safe_dump(data),
-        encoding="utf-8",
-    )
+    """Das Einzelstream-Format ohne `sources` wird seit 0.29.5 nicht mehr
+    umgewandelt; die Meldung sagt, was zu tun ist."""
 
-    config = ConfigLoader(str(config_file)).load()
+    from open_bos_stream.core.config import LegacyConfigError
 
-    assert config.rtmp_inputs[0].path == "live/drohne"
-    assert config.rtmp_inputs[0].viewer_path == "drohne"
-
-
-def test_legacy_main_and_rtmp_slots_become_equal_sources(
-    tmp_path: Path,
-) -> None:
     data = ConfigLoader().load().model_dump()
     data.pop("sources")
-    data["source_profile"] = "rtmp_repair"
-    data["input"]["type"] = "rtmp"
-    data["input"]["mode"] = "copy_repair"
-    data["input"]["url"] = (
-        "rtmp://127.0.0.1:1935/live/drohne"
-    )
-    data["rtmp_inputs"] = [
-        {
-            "id": "drohne",
-            "name": "Drohne",
-            "path": "live/drohne",
-            "viewer_path": "drohne-alt",
-            "enabled": True,
-        },
-        {
-            "id": "kamera-2",
-            "name": "Kamera 2",
-            "path": "live/kamera-2",
-            "enabled": True,
-        },
-    ]
     config_file = tmp_path / "stream.yaml"
-    config_file.write_text(
-        yaml.safe_dump(data),
-        encoding="utf-8",
-    )
+    config_file.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+    with pytest.raises(LegacyConfigError) as error:
+        ConfigLoader(str(config_file)).load()
+
+    assert "vor Version 0.11" in str(error.value)
+    assert "0.29.4" in str(error.value)
+    assert error.value.path == config_file
+
+
+def test_missing_legacy_sections_use_defaults(tmp_path: Path) -> None:
+    """Fehlende Altabschnitte (`input`, `rtmp_inputs`) sind kein Altformat:
+    Die Einzelstream-Felder folgen weiter der ersten aktiven Quelle."""
+
+    data = ConfigLoader().load().model_dump()
+    data.pop("input")
+    data.pop("rtmp_inputs")
+    config_file = tmp_path / "stream.yaml"
+    config_file.write_text(yaml.safe_dump(data), encoding="utf-8")
 
     config = ConfigLoader(str(config_file)).load()
 
-    assert [source.id for source in config.sources] == [
-        "drohne",
-        "kamera-2",
-    ]
-    assert config.sources[0].profile == "copy_repair"
-    assert config.sources[1].profile == "direct"
-    assert config.sources[0].url == (
-        "rtmp://127.0.0.1:1935/drohne"
-    )
+    assert config.rtmp_inputs == []
+    assert config.input.type == config.sources[0].type
 
 
 def test_explicit_empty_source_list_stays_empty(

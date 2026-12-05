@@ -16,7 +16,7 @@ from open_bos_stream.version import (
     VERSION,
 )
 from open_bos_stream.core.process import ProcessRunner
-from open_bos_stream.core.models import (
+from open_bos_stream.core.status_models import (
     ApplicationInfo,
     HardwareInfo,
     NetworkInfo,

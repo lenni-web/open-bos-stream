@@ -4,7 +4,7 @@ MediaMTX Service
 
 from __future__ import annotations
 
-from open_bos_stream.core.models import (
+from open_bos_stream.core.status_models import (
     MediaMTXStatus,
     StreamInfo,
 )

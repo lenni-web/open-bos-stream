@@ -14,6 +14,19 @@ Dieses Projekt orientiert sich an den Empfehlungen von
   (vorher als einfache Textausgabe ohne Zeitstempel).
 - Der Hinweis „Hohe Serverauslastung“ in der Übersicht erscheint nur noch
   für Superadmins (vorher für alle mit Zugriff auf die Übersicht).
+- Konfigurationen im Einzelstream-Format von vor Version 0.11 (ohne
+  `sources`) werden nicht mehr still umgewandelt. Der Server bricht beim
+  Start mit einer klaren Meldung ab. Abhilfe: einmal mit 0.29.4 starten und
+  unter Einstellungen speichern oder die Datei aus
+  `config/stream.example.yaml` neu anlegen. Gespeicherte Dateien ab 0.11
+  sind nicht betroffen.
+- Intern: Statusmodelle (Streamer, MediaMTX, System) liegen jetzt in
+  `core/status_models.py`, getrennt von den Konfigurationsmodellen.
+
+### Removed
+- Doku: Abschnitt zum alten Passthrough-Konfigurationsformat in
+  `docs/quellen.md`; dafür gibt es das Empfangsprofil „Direkt / Stream Copy“
+  je Quelle.
 
 ---
 

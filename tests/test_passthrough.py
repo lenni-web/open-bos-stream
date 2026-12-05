@@ -3,9 +3,9 @@ from pathlib import Path
 from open_bos_stream.core.config import ConfigLoader
 from open_bos_stream.core.models import (
     AppConfig,
-    MediaMTXStatus,
     SourceConfig,
 )
+from open_bos_stream.core.status_models import MediaMTXStatus
 from open_bos_stream.stream.command import FFmpegCommandBuilder
 from open_bos_stream.stream.service import StreamService
 from open_bos_stream.stream.inputs.rtmp import repair_input_url
