@@ -57,6 +57,9 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.29.5** (2026-12-05): Fehlende Wiedergabekopien nach dem Start und
+  nachts nachholen, Serverauslastung nur für Superadmins, Altformat von vor
+  0.11 wird nicht mehr umgewandelt (klare Fehlermeldung)
 - **0.29.4** (2026-12-03): Livebild direkt in DJI Pilot 2 starten und
   stoppen (Wolkensymbol), Ereignisprotokoll zeigt Datum und Uhrzeit
 - **0.29.3** (2026-12-02): Intern: Hintergrundaufgaben in `core/background.py`,

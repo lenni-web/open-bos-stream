@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.29.5] - 2026-12-05
+
+Wiedergabekopien werden nachgeholt; Altformat von vor 0.11 entfernt.
+
 ### Added
 - Fehlende Wiedergabekopien von Aufnahmen werden zwei Minuten nach dem
   Serverstart und jede Nacht um 3 Uhr im Hintergrund nachgeholt (Aufnahmen
