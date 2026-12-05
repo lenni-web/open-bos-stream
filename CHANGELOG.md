@@ -9,6 +9,15 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Added
+- Fehlende Wiedergabekopien von Aufnahmen werden zwei Minuten nach dem
+  Serverstart und jede Nacht um 3 Uhr im Hintergrund nachgeholt (Aufnahmen
+  der letzten 21 Tage, neueste zuerst). Bisher entstanden Kopien, deren
+  Umwandlung durch Neustart, Update oder knappen Speicher ausgefallen war,
+  erst beim ersten Abspielen, das dann lange dauerte.
+- Wiedergabekopien bleiben 21 Tage nach dem letzten Abspielen erhalten
+  (vorher 7 Tage), passend zum Nachholen.
+
 ### Changed
 - Der Start einer Weiterleitung steht mit Zeit und Stufe im Protokoll
   (vorher als einfache Textausgabe ohne Zeitstempel).

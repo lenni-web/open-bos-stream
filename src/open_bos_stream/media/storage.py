@@ -23,7 +23,7 @@ CLEANUP_MARGIN_PERCENT = 2
 
 # Browserkompatible Wiedergabekopien lassen sich jederzeit neu erzeugen.
 # Länger ungenutzte Kopien werden deshalb unabhängig vom Füllstand entfernt.
-PLAYBACK_CACHE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60
+PLAYBACK_CACHE_MAX_AGE_SECONDS = 21 * 24 * 60 * 60
 PLAYBACK_CACHE_PRUNE_INTERVAL_SECONDS = 60 * 60
 
 

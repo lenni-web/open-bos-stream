@@ -237,7 +237,7 @@ def test_unused_playback_copies_expire(tmp_path) -> None:
         auto_cleanup=False,
     )
     now = __import__("time").time()
-    write_media(cache_dir / "alt-1-1.mp4", 10, now - 8 * 24 * 3600)
+    write_media(cache_dir / "alt-1-1.mp4", 10, now - 22 * 24 * 3600)
     write_media(cache_dir / "frisch-1-1.mp4", 10, now - 3600)
 
     removed = service.prune_playback_cache(force=True)

@@ -12,9 +12,11 @@ import asyncio
 import logging
 import time
 from contextlib import suppress
+from datetime import datetime, timedelta
 
 from open_bos_stream.core import container
 from open_bos_stream.core.status_events import StatusEventTracker
+from open_bos_stream.media.storage import PLAYBACK_CACHE_MAX_AGE_SECONDS
 from open_bos_stream.notifications.monitor import NotificationMonitor
 from open_bos_stream.system.backup_status import backup_health
 
@@ -77,6 +79,55 @@ async def load_history_loop() -> None:
         await asyncio.sleep(history.interval)
 
 
+# Nachts ist am wenigsten los; die Umwandlung läuft trotzdem mit nice.
+PLAYBACK_CATCH_UP_HOUR = 3
+PLAYBACK_CATCH_UP_START_DELAY = 120
+
+
+def seconds_until_hour(hour: int, now: datetime | None = None) -> float:
+    """Sekunden bis zur nächsten vollen Stunde ``hour`` (Ortszeit)."""
+
+    now = now or datetime.now()
+    target = now.replace(hour=hour, minute=0, second=0, microsecond=0)
+    if target <= now:
+        target += timedelta(days=1)
+    return (target - now).total_seconds()
+
+
+def catch_up_playback_copies() -> int:
+    """Fehlende Wiedergabekopien der letzten Tage einplanen.
+
+    Nur Aufnahmen, deren Kopie die Speicherbereinigung nicht ohnehin als
+    ungenutzt wieder löschen würde; ältere entstehen beim Abspielen.
+    """
+
+    scheduled = container.playback_cache.schedule_missing(
+        container.recording_library.directory,
+        max_age=PLAYBACK_CACHE_MAX_AGE_SECONDS,
+    )
+    if scheduled:
+        logger.info(
+            "%s Wiedergabekopien werden im Hintergrund nachgeholt.", scheduled
+        )
+    return scheduled
+
+
+async def playback_catch_up_loop() -> None:
+    """Holt fehlende Wiedergabekopien nach dem Start und jede Nacht nach."""
+
+    # Nach dem Start haben Livebild und Aufnahmen zunächst Vorrang.
+    delay = PLAYBACK_CATCH_UP_START_DELAY
+    while True:
+        await asyncio.sleep(delay)
+        try:
+            await asyncio.to_thread(catch_up_playback_copies)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Wiedergabekopien konnten nicht nachgeholt werden.")
+        delay = seconds_until_hour(PLAYBACK_CATCH_UP_HOUR)
+
+
 def report_expired_guest_links(previously_active: set[str]) -> set[str]:
     """Meldet Gastlinks, die seit der letzten Prüfung abgelaufen sind."""
 
@@ -137,6 +188,7 @@ LOOPS = (
     storage_protection_loop,
     notification_loop,
     load_history_loop,
+    playback_catch_up_loop,
 )
 
 

@@ -7,6 +7,7 @@ import logging
 import shutil
 import subprocess
 import threading
+import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable
@@ -36,6 +37,9 @@ class RecordingPlaybackCache:
         self._processes: dict[str, subprocess.Popen] = {}
         self._cancelled: set[str] = set()
         self._pending: dict[str, Future] = {}
+        # Aufnahmen, die Browser direkt abspielen (Name, Größe, Zeitstempel):
+        # beim Nachholen nicht jedes Mal erneut mit ffprobe prüfen.
+        self._direct: set[tuple[str, int, int]] = set()
         self._executor: ThreadPoolExecutor | None = None
         self._closed = False
         self._has_capacity = has_capacity
@@ -66,9 +70,62 @@ class RecordingPlaybackCache:
             self._pending[source.name] = future
             return future
 
+    def schedule_missing(
+        self,
+        directory: Path,
+        *,
+        max_age: float | None = None,
+    ) -> int:
+        """Fehlende Wiedergabekopien nachholen, neueste Aufnahmen zuerst.
+
+        Für Aufnahmen, deren Umwandlung nach Aufnahmeende abgebrochen oder
+        übersprungen wurde (Neustart, Update, Speicher knapp). Laufende
+        Aufnahmen schreiben in ``.name.mp4.part`` und fallen nicht darunter.
+        Liefert die Zahl der eingeplanten Aufnahmen.
+        """
+
+        now = time.time()
+        candidates = []
+        for source in directory.glob("*.mp4"):
+            try:
+                stat = source.stat()
+            except OSError:
+                continue
+            if max_age is not None and now - stat.st_mtime > max_age:
+                continue
+            candidates.append((stat.st_mtime, source))
+        scheduled = 0
+        for _, source in sorted(candidates, reverse=True):
+            try:
+                if self._key(source) in self._direct:
+                    continue
+                if self.copy_path(source).exists():
+                    continue
+            except OSError:
+                continue
+            if self.schedule(source) is not None:
+                scheduled += 1
+        return scheduled
+
+    @staticmethod
+    def _key(source: Path) -> tuple[str, int, int]:
+        stat = source.stat()
+        return source.name, stat.st_size, stat.st_mtime_ns
+
+    def copy_path(self, source: Path) -> Path:
+        """Pfad der Wiedergabekopie zum aktuellen Stand der Aufnahme."""
+
+        stat = source.stat()
+        return self._directory / (
+            f"{source.stem}-{stat.st_size}-{stat.st_mtime_ns}.mp4"
+        )
+
     def _prepare_in_background(self, source: Path) -> None:
         try:
-            if not source.exists() or not self.needs_conversion(source):
+            if not source.exists():
+                return
+            if not self.needs_conversion(source):
+                self._direct.add(self._key(source))
                 return
             if self._has_capacity is not None and not self._has_capacity():
                 logger.warning(
@@ -135,10 +192,7 @@ class RecordingPlaybackCache:
     # -----------------------------------------------------
 
     def prepare(self, source: Path, *, background: bool = False) -> Path:
-        stat = source.stat()
-        target = self._directory / (
-            f"{source.stem}-{stat.st_size}-{stat.st_mtime_ns}.mp4"
-        )
+        target = self.copy_path(source)
         with self._lock:
             source_lock = self._source_locks.setdefault(
                 source.name, threading.Lock()

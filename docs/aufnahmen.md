@@ -76,8 +76,14 @@ der Systemseite angezeigt. Reicht das nicht aus, bleibt die Sperre bestehen.
 Browserkompatible Wiedergabekopien in `recordings/.playback-cache` zählen
 ebenfalls zum Speicherschutz. Sie werden bei Speichermangel immer zuerst
 entfernt, unabhängig davon, ob die automatische Bereinigung aktiviert ist, da
-sie beim nächsten Abspielen neu erzeugt werden können. Kopien, die sieben
-Tage nicht abgespielt wurden, entfernt die Anwendung automatisch.
+sie beim nächsten Abspielen neu erzeugt werden können. Kopien, die 21 Tage
+nicht abgespielt wurden, entfernt die Anwendung automatisch.
+
+Die Kopien entstehen nach Aufnahmeende im Hintergrund. Fiel das aus (Neustart,
+Update, knapper Speicher), holt die Anwendung fehlende Kopien der Aufnahmen
+der letzten 21 Tage zwei Minuten nach dem Start und jede Nacht um 3 Uhr nach.
+Ältere Aufnahmen werden beim ersten Abspielen umgewandelt, was je nach Länge
+einige Zeit dauert.
 
 Wichtige Medien lassen sich in der Mediathek mit dem Schloss-Symbol als
 „Behalten“ markieren. Sie werden nie automatisch gelöscht; manuelles Löschen

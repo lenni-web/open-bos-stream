@@ -1,4 +1,6 @@
 import json
+import os
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -143,3 +145,52 @@ def test_closed_cache_accepts_no_more_work(tmp_path: Path) -> None:
     cache.close()
 
     assert cache.schedule(tmp_path / "recording_test.mp4") is None
+
+
+def test_schedule_missing_skips_ready_copies_and_old_recordings(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    new = tmp_path / "recording_new.mp4"
+    ready = tmp_path / "recording_ready.mp4"
+    old = tmp_path / "recording_old.mp4"
+    running = tmp_path / ".recording_running.mp4.part"
+    for item in (new, ready, old, running):
+        item.write_bytes(b"original")
+    limit = 21 * 24 * 60 * 60
+    os.utime(old, (time.time() - limit - 60,) * 2)
+
+    cache = RecordingPlaybackCache(tmp_path)
+    copy = cache.copy_path(ready)
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(b"compatible")
+    scheduled: list[str] = []
+    monkeypatch.setattr(
+        cache, "schedule",
+        lambda source: scheduled.append(source.name) or object(),
+    )
+
+    assert cache.schedule_missing(tmp_path, max_age=limit) == 1
+    assert scheduled == ["recording_new.mp4"]
+
+
+def test_schedule_missing_remembers_directly_playable_recordings(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    source = tmp_path / "recording_h264.mp4"
+    source.write_bytes(b"original")
+    probes: list[str] = []
+
+    def probe(command, **kwargs):
+        probes.append(command[-1])
+        return SimpleNamespace(stdout=json.dumps({"streams": [
+            {"codec_type": "video", "codec_name": "h264", "pix_fmt": "yuv420p"},
+        ]}))
+
+    monkeypatch.setattr("open_bos_stream.recording.playback.subprocess.run", probe)
+    cache = RecordingPlaybackCache(tmp_path)
+
+    assert cache.schedule_missing(tmp_path) == 1
+    cache._pending["recording_h264.mp4"].result(timeout=5)
+    assert cache.schedule_missing(tmp_path) == 0
+    assert len(probes) == 1
+    cache.close()
