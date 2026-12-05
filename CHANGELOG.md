@@ -12,6 +12,8 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 ### Changed
 - Der Start einer Weiterleitung steht mit Zeit und Stufe im Protokoll
   (vorher als einfache Textausgabe ohne Zeitstempel).
+- Der Hinweis „Hohe Serverauslastung“ in der Übersicht erscheint nur noch
+  für Superadmins (vorher für alle mit Zugriff auf die Übersicht).
 
 ---
 

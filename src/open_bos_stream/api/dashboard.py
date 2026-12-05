@@ -11,7 +11,6 @@ from starlette.concurrency import run_in_threadpool
 
 from open_bos_stream.api import deps
 from open_bos_stream.api.deps import Config, Dashboard, EventLog, Fullscreen, User, org_service
-from open_bos_stream.system.load import message as load_message
 from open_bos_stream.stream.probe import ProbeBusyError
 from open_bos_stream.auth.guest_access import (
     require_source_access,
@@ -40,6 +39,7 @@ async def status(
         data = filter_status_sources(data, visible)
     data = with_organization_names(data)
     data = with_capture_rights(data, user, config)
+    data = with_server_load_rights(data, user)
     if is_superadmin(user):
         # Das Ereignisprotokoll ist nur für Superadmins. Der Browser fragt
         # nur Einträge nach seinem letzten Stand ab.
@@ -101,21 +101,20 @@ def filter_status_sources(data: dict, visible: set[str]) -> dict:
             if item.get("source_id", item.get("id")) in visible
         ]
 
-    load = data.get("server_load")
-    if load:
-        # Gesamtzahl der Quellen anderer Wehren nicht verraten.
-        load = {
-            **load,
-            "active_sources": None,
-            "message": load_message(load.get("level", "ok"), load.get("reasons") or [], 0),
-        }
     return {
         **data,
         "sources": keep(data.get("sources")),
         "recordings": keep(data.get("recordings")),
         "stream_outputs": keep(data.get("stream_outputs")),
-        "server_load": load,
     }
+
+
+def with_server_load_rights(data: dict, user: dict | None) -> dict:
+    """Hinweis auf hohe Serverauslastung nur für Superadmins."""
+
+    if is_superadmin(user):
+        return data
+    return {**data, "server_load": None}
 
 
 @router.post("/sources/{source_id}/probe", dependencies=[need(("drones", MANAGE))])

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from open_bos_stream.api.dashboard import filter_status_sources
+from open_bos_stream.api.dashboard import with_server_load_rights
 from open_bos_stream.core.status_events import StatusEventTracker
 from open_bos_stream.notifications.monitor import NotificationMonitor
 from open_bos_stream.system.load import ServerLoadMonitor
@@ -73,11 +73,12 @@ def test_overload_is_reported_after_two_minutes_and_logged() -> None:
     assert tracker.evaluate(status) == [("error", "🖥 Server überlastet (CPU 97 %) bei 12 aktiven Drohnen")]
 
 
-def test_restricted_users_do_not_learn_total_source_count() -> None:
+def test_only_superadmins_see_server_load() -> None:
     data = {"sources": [], "server_load": {
         "level": "warning", "reasons": ["CPU 85 %"], "active_sources": 14,
         "message": "Hohe Serverauslastung (CPU 85 %) bei 14 aktiven Drohnen.",
     }}
-    filtered = filter_status_sources(data, set())["server_load"]
-    assert filtered["active_sources"] is None
-    assert "14" not in filtered["message"] and "CPU 85 %" in filtered["message"]
+    assert with_server_load_rights(data, {"role": "superadmin"})["server_load"]["active_sources"] == 14
+    for user in ({"role": "admin", "server_admin": True}, {"role": "viewer"}, None):
+        assert with_server_load_rights(data, user)["server_load"] is None
+    assert data["server_load"] is not None  # zwischengespeicherter Status bleibt unverändert
