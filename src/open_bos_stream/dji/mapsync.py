@@ -10,6 +10,7 @@ auch Rechteänderungen und Einsatzende ohne eigene Meldungen.
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 import uuid
@@ -50,6 +51,9 @@ MAX_ELEMENTS_PER_CONTROLLER = 500
 KEEP_DAYS = 30
 # Ab so vielen Änderungen einer Ebene lädt Pilot sie besser neu.
 REFRESH_FROM = 10
+# Zeichnungen gehören zu einem Einsatz, wenn sie seit Einsatzbeginn höchstens
+# so weit entfernt entstanden sind (wie im Bedienfeld der Einsatzkarte).
+INCIDENT_RADIUS_M = 10_000
 
 
 def _uuid(*parts) -> str:
@@ -87,6 +91,27 @@ def _millis(value) -> int:
         return int(datetime.fromisoformat(str(value)).timestamp() * 1000)
     except ValueError:
         return 0
+
+
+def _distance(first, second) -> float:
+    lon1, lat1 = first
+    lon2, lat2 = second
+    radians = math.pi / 180
+    x = (lon2 - lon1) * radians * math.cos((lat1 + lat2) / 2 * radians)
+    y = (lat2 - lat1) * radians
+    return math.hypot(x, y) * 6371008.8
+
+
+def _first_point(geometry: dict):
+    """Erster Punkt einer Geometrie als ``[lon, lat]`` oder ``None``."""
+
+    point = geometry.get("coordinates") if isinstance(geometry, dict) else None
+    while isinstance(point, list) and point and isinstance(point[0], list):
+        point = point[0]
+    if isinstance(point, list) and len(point) >= 2 \
+            and all(isinstance(value, (int, float)) for value in point[:2]):
+        return [float(point[0]), float(point[1])]
+    return None
 
 
 def _element(element_id: str, name: str, kind: int, geometry: dict, color: str,
@@ -352,6 +377,68 @@ class PilotMap:
             actor=display_name(user), kind="map")
         return created["id"]
 
+    # -----------------------------------------------------
+    # Einsatzende
+    # -----------------------------------------------------
+
+    def _scope(self, incident: dict, incident_map: IncidentMap, until: int) -> dict:
+        if incident.get("latitude") is not None and incident.get("longitude") is not None:
+            anchors = [[incident["longitude"], incident["latitude"]]]
+        else:
+            anchors = [point for point in (_first_point(item["geometry"])
+                                           for item in incident_map.items(incident["id"])) if point]
+        return {"organizations": set(incident["organization_ids"]), "anchors": anchors,
+                "since": _millis(incident.get("created_at")), "until": until}
+
+    @staticmethod
+    def _belongs(row, scope: dict) -> bool:
+        if row.organization_id not in scope["organizations"]:
+            return False
+        if not scope["since"] <= row.created_ms <= scope["until"]:
+            return False
+        if not scope["anchors"]:
+            return True
+        point = _first_point((json.loads(row.resource).get("content") or {}).get("geometry"))
+        return point is not None and any(
+            _distance(anchor, point) <= INCIDENT_RADIUS_M for anchor in scope["anchors"])
+
+    def end_incident(self, incident_id: int) -> list[str]:
+        """Nicht übernommene Zeichnungen eines beendeten Einsatzes löschen.
+
+        Gemeint sind Zeichnungen der beteiligten Wehren zwischen Einsatzbeginn
+        und -ende, höchstens 10 km vom Einsatz entfernt. Gehört eine Zeichnung
+        auch zu einem anderen laufenden Einsatz, bleibt sie. Übernommene
+        Quadranten sind Teil des Einsatzes und bleiben ohnehin erhalten.
+        """
+
+        incident = self.incidents.get(incident_id)
+        if incident is None or incident["status"] == "running":
+            return []
+        incident_map = IncidentMap(self.incidents)
+        now = self._now()
+        ended = _millis(incident.get("ended_at"))
+        # Zeiten im Einsatz sind sekundengenau: die ganze letzte Sekunde zählt mit.
+        scope = self._scope(incident, incident_map, ended + 999 if ended else now)
+        others = [self._scope(other, incident_map, now)
+                  for other in self.incidents.list(status="running")]
+        with self.incidents._lock, self._engine.begin() as connection:
+            rows = connection.execute(
+                select(pilot_elements).order_by(pilot_elements.c.created_ms, pilot_elements.c.id)
+            ).all()
+            gone = [row for row in rows if self._belongs(row, scope)
+                    and not any(self._belongs(row, other) for other in others)]
+            if gone:
+                connection.execute(delete(pilot_elements).where(
+                    pilot_elements.c.id.in_([row.id for row in gone])))
+        if gone:
+            labels = ", ".join(" ".join(str(row.name or "").split()) or "ohne Namen" for row in gone)
+            self.incidents.record(
+                incident_id,
+                f"{len(gone)} nicht übernommene Zeichnung(en) der Fernsteuerungen "
+                f"mit dem Einsatzende entfernt: {labels}",
+                kind="map")
+        return [row.id for row in gone]
+
     def remove(self, user: dict, element_id: str) -> str:
         with self.incidents._lock, self._engine.begin() as connection:
             self._own_row(connection, user, element_id)
@@ -381,6 +468,8 @@ def changes(old: dict, new: dict, serial: str, now: int) -> list[dict]:
     """Meldungen, die ``old`` auf den Stand ``new`` bringen.
 
     Eigene Elemente der Fernsteuerung ``serial`` werden nicht zurückgemeldet.
+    Verschwindet eines davon auf dem Server (übernommen, Einsatzende), lädt
+    sie die Ebene neu; ein Löschen von ihr selbst kostet so nur ein Neuladen.
     """
 
     messages: list[dict] = []
@@ -392,8 +481,13 @@ def changes(old: dict, new: dict, serial: str, now: int) -> list[dict]:
             refresh.append(key)
             continue
         found = []
+        own_gone = False
         for element_id, element in before.items():
-            if element_id not in after and element.get("serial") != serial:
+            if element_id in after:
+                continue
+            if element.get("serial") == serial:
+                own_gone = True
+            else:
                 found.append(_message("map_element_delete", {"id": element_id, "group_id": key}, now))
         for element_id, element in after.items():
             if element.get("serial") == serial:
@@ -406,7 +500,7 @@ def changes(old: dict, new: dict, serial: str, now: int) -> list[dict]:
             # Einsatz beendet: Elemente einzeln entfernen, dann die Ebenen neu laden.
             messages += found
             refresh.append(key)
-        elif len(found) > REFRESH_FROM:
+        elif len(found) > REFRESH_FROM or own_gone:
             refresh.append(key)
         else:
             messages += found

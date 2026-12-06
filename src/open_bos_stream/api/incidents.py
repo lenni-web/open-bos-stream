@@ -280,6 +280,7 @@ async def change_status(
                 incidents.record, incident_id,
                 f"{revoked} Gastlink(s) mit dem Einsatzende gesperrt", kind="guest",
             )
+        await run_in_threadpool(PilotMap(incidents).end_incident, incident_id)
     if payload.status == "ended":
         events.record(
             "info",

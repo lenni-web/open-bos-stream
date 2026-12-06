@@ -118,7 +118,7 @@ Sekunden an, mit dem Einsatzende verschwindet die Ebene.
 
 Die Einsatz-Ebene ist in Pilot 2 schreibgeschützt; Quadranten werden in
 Open BOS bearbeitet. Gezeichnet wird in Pilot 2 in der Ebene „Von den Fernsteuerungen“.
-Diese Punkte, Linien und Flächen werden 30 Tage gespeichert, an
+Diese Punkte, Linien und Flächen werden höchstens 30 Tage gespeichert, an
 Fernsteuerungen der eigenen Wehr weitergegeben und auf der Einsatzkarte als
 Ebene „Von den Fernsteuerungen“ angezeigt (nur lesen, mit Name, Wehr und Uhrzeit).
 
@@ -129,6 +129,14 @@ entfernt gezeichnet wurden. „Als Quadrant übernehmen“ (im Bedienfeld oder
 beim Antippen der Fläche) macht daraus einen normalen Quadranten mit Status,
 Zuständigkeit und Eintrag im Einsatzbericht; die Zeichnung in Pilot 2
 entfällt dabei.
+
+Mit dem Einsatzende werden die nicht übernommenen Zeichnungen des Einsatzes
+gelöscht, auf der Einsatzkarte wie in Pilot 2. Dazu zählen alle Zeichnungen
+der beteiligten Wehren zwischen Einsatzbeginn und -ende, die höchstens 10 km
+vom Einsatzort entfernt sind (ohne Einsatzort: von einem Quadranten). Gehört
+eine Zeichnung auch zu einem anderen laufenden Einsatz, bleibt sie stehen.
+Das Einsatztagebuch nennt die entfernten Zeichnungen. Quadranten des
+Einsatzes, auch übernommene, bleiben erhalten.
 
 Der Zugang der Karte gilt sieben Tage ab dem Öffnen von `/dji`. Er endet
 sofort, wenn die Fernsteuerung gesperrt oder entfernt, das Konto deaktiviert

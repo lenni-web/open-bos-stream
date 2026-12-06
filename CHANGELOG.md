@@ -9,6 +9,20 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Changed
+- In DJI Pilot 2 gezeichnete Flächen, Linien und Punkte, die nicht als
+  Quadrant übernommen wurden, verschwinden mit dem Einsatzende von der
+  Einsatzkarte und aus Pilot 2. Gelöscht werden Zeichnungen der beteiligten
+  Wehren zwischen Einsatzbeginn und -ende, höchstens 10 km vom Einsatz
+  entfernt, sofern sie nicht zu einem anderen laufenden Einsatz gehören. Das
+  Einsatztagebuch nennt die entfernten Zeichnungen. Quadranten des Einsatzes
+  bleiben erhalten. Bisher blieben die Zeichnungen 30 Tage auf der Karte.
+
+### Fixed
+- Die Fernsteuerung, die eine Fläche gezeichnet hat, lädt die Ebene „Von den
+  Fernsteuerungen“ neu, wenn die Fläche auf dem Server entfällt (übernommen
+  oder Einsatzende). Bisher blieb sie dort bis zum nächsten Verbinden stehen.
+
 ---
 
 ## [0.29.5] - 2026-12-05

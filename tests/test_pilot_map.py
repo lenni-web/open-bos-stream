@@ -364,3 +364,66 @@ def test_pilot_area_becomes_a_quadrant(pilot) -> None:
     assert item["status"] == "open" and item["geometry"]["coordinates"][0] == [*open_ring, open_ring[0]]
     assert [feature["id"] for feature in pilot.get("/api/pilot-elements").json()["features"]] == [DRAWN["id"]]
     assert pilot.post(url + area["id"]).status_code == 404  # schon übernommen
+
+
+def drawing(element_id: str, name: str, longitude: float) -> dict:
+    return {"id": element_id, "name": name, "resource": {"type": 2, "content": {
+        "type": "Feature", "properties": {"color": "#2D8CF0"},
+        "geometry": {"type": "Polygon", "coordinates": [
+            [[longitude, 53.0], [longitude + 0.001, 53.0], [longitude + 0.001, 53.001]]]}}}}
+
+
+def test_incident_end_removes_its_drawings(pilot) -> None:
+    from sqlalchemy import update as sql_update
+
+    from open_bos_stream.db.schema import pilot_elements
+
+    key = token(pilot)
+    headers = {"x-auth-token": key}
+    shared = f"{BASE}/element-groups/{SHARED_GROUP_ID}/elements"
+    pilot.cookies.clear()
+    old = drawing("33333333-0000-0000-0000-000000000001", "Alt", 9.001)
+    assert pilot.post(shared, json=old, headers=headers).status_code == 200
+    # Vor Einsatzbeginn gezeichnet: gehört nicht zum Einsatz.
+    with container.incident_service.org.db.engine.begin() as connection:
+        connection.execute(sql_update(pilot_elements).values(created_ms=1000))
+
+    created = incident(pilot)
+    other = incident(pilot, latitude=53.0, longitude=9.5)  # läuft weiter, ~33 km entfernt
+    pilot.cookies.clear()
+    near = drawing("33333333-0000-0000-0000-000000000002", "Fläche Nord", 9.002)
+    far = drawing("33333333-0000-0000-0000-000000000003", "Weit weg", 9.501)
+    for item in (near, far):
+        assert pilot.post(shared, json=item, headers=headers).status_code == 200
+
+    with pilot.websocket_connect(f"/pilot/ws?x-auth-token={key}") as socket:
+        socket.receive_json()  # erstes Neuladen aller Ebenen
+        pilot.login("b-team")
+        pilot.post(f"/api/incidents/{created['id']}/status", json={"status": "ended"})
+        # Die zeichnende Fernsteuerung lädt die geteilte Ebene neu.
+        refreshed: set[str] = set()
+        for _ in range(10):
+            message = socket.receive_json()
+            if message["biz_code"] == "map_group_refresh":
+                refreshed |= set(message["data"]["ids"])
+            if SHARED_GROUP_ID in refreshed:
+                break
+        assert refreshed == {SHARED_GROUP_ID, group_id(created["id"])}
+
+    remaining = {feature["id"] for feature in pilot.get("/api/pilot-elements").json()["features"]}
+    assert remaining == {old["id"], far["id"]}
+    log = pilot.get(f"/api/incidents/{created['id']}").json()
+    assert "Fläche Nord" in json.dumps(log, ensure_ascii=False)
+    # Quadranten des Einsatzes bleiben.
+    assert [item["name"] for item in pilot.get(f"/api/incidents/{created['id']}/map").json()["items"]] == ["B2"]
+
+    # Ende des zweiten Einsatzes: seine Zeichnung geht, die alte bleibt.
+    pilot.post(f"/api/incidents/{other['id']}/status", json={"status": "ended"})
+    assert {feature["id"] for feature in pilot.get("/api/pilot-elements").json()["features"]} == {old["id"]}
+
+
+def test_changes_reload_when_own_element_is_gone() -> None:
+    before = {"g": {"name": "G", "elements": {"a": element("a", RC)}}}
+    after = {"g": {"name": "G", "elements": {}}}
+    assert changes(before, after, RC, 1) == [
+        {"biz_code": "map_group_refresh", "version": "1.0", "timestamp": 1, "data": {"ids": ["g"]}}]
