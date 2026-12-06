@@ -9,6 +9,12 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.29.6] - 2026-12-06
+
+Zeichnungen aus Pilot 2 enden mit dem Einsatz.
+
 ### Changed
 - In DJI Pilot 2 gezeichnete Flächen, Linien und Punkte, die nicht als
   Quadrant übernommen wurden, verschwinden mit dem Einsatzende von der

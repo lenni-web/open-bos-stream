@@ -57,6 +57,8 @@ funktional weiterentwickelt.
 
 # Letzte Releases
 
+- **0.29.6** (2026-12-06): Nicht übernommene Zeichnungen aus Pilot 2
+  verschwinden mit dem Einsatzende von Karte und Fernsteuerung
 - **0.29.5** (2026-12-05): Fehlende Wiedergabekopien nach dem Start und
   nachts nachholen, Serverauslastung nur für Superadmins, Altformat von vor
   0.11 wird nicht mehr umgewandelt (klare Fehlermeldung)
