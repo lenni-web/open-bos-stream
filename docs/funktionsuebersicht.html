@@ -130,8 +130,9 @@ ul { margin: 0; padding-left: 13px; display: flex; flex-direction: column; gap: 
 <ul>
 <li>Raster und Suchflächen zeichnen, Einsatzort setzen</li>
 <li>Status und Zuständigkeit je Quadrant, sofort für alle sichtbar</li>
-<li>Schätzung von Flugzeit und Akkus je Fläche</li>
+<li>Schätzung von Flugzeit und Akkus je Fläche, überflogener Anteil je Quadrant</li>
 <li>Drohnen, Fernsteuerungen und Livebilder auf der Karte</li>
+<li>Funde mit Push an alle, taktische Zeichen angelehnt an DV&nbsp;102</li>
 <li>In DJI Pilot 2 Gezeichnetes als eigene Ebene, Flächen als Quadrant übernehmen</li>
 </ul>
 </article>
@@ -151,7 +152,7 @@ ul { margin: 0; padding-left: 13px; display: flex; flex-direction: column; gap: 
 <li>Position, Höhe und Akku von Drohne und Fernsteuerung live</li>
 <li>Livebild starten und stoppen, Qualität wählen; die Linse folgt Pilot 2</li>
 <li>Einsatzort und Quadranten auf der Karte der Fernsteuerung</li>
-<li>Flugdaten je Einsatz aufgezeichnet</li>
+<li>Flugdaten je Einsatz, automatisches Flugbuch und Akku-Hinweise</li>
 </ul>
 </article>
 <article class="tile">
@@ -198,7 +199,7 @@ ul { margin: 0; padding-left: 13px; display: flex; flex-direction: column; gap: 
 <a class="site" href="https://www.ffw-stream.de">www.ffw-stream.de</a>
 <span>Läuft auf Debian-Server und Raspberry Pi</span>
 </div>
-<div class="foot-right">Open Source (MIT-Lizenz) · github.com/lenni-web/open-bos-stream<br>Stand: Dezember 2026 · Version 0.29 · Seite 1 von 2</div>
+<div class="foot-right">Open Source (MIT-Lizenz) · github.com/lenni-web/open-bos-stream<br>Stand: Dezember 2026 · Version 0.30 · Seite 1 von 2</div>
 </footer>
 
 </div>
@@ -259,7 +260,7 @@ ul { margin: 0; padding-left: 13px; display: flex; flex-direction: column; gap: 
 <span class="phase-label">Führen</span>
 <ul>
 <li>Quadranten zeichnen, vergeben und abarbeiten – live für alle</li>
-<li>Livebilder als Fenster auf der Karte</li>
+<li>Livebilder als Fenster auf der Karte, Funde direkt aus dem Bild</li>
 <li>Checklisten gemeinsam abhaken</li>
 <li>Gastlink für Leitstelle oder Polizei; er endet mit dem Einsatz</li>
 </ul>
@@ -269,7 +270,7 @@ ul { margin: 0; padding-left: 13px; display: flex; flex-direction: column; gap: 
 <span class="phase-label">Abschließen</span>
 <ul>
 <li>Verlauf mit Uhrzeit und Namen, Nachträge nach dem Einsatz</li>
-<li>Einsatzbericht zum Drucken oder als PDF</li>
+<li>Einsatzbericht mit Funden, Flügen und überflogener Fläche, zum Drucken oder als PDF</li>
 <li>Einsatzpaket (ZIP): Bericht, Verlauf, Karte, Videos, Snapshots, Drohnendaten und Prüfsummen</li>
 </ul>
 </div>
@@ -283,7 +284,7 @@ ul { margin: 0; padding-left: 13px; display: flex; flex-direction: column; gap: 
 <li>In Pilot 2 Gezeichnetes erscheint auf der Einsatzkarte (Ebene „Von den Fernsteuerungen“)</li>
 <li>Flächen aus Pilot 2 mit einem Klick als Quadrant</li>
 <li>Freiwillig geteilte Standorte mit Alter der Messung</li>
-<li class="trial">In Erprobung: andere Drohnen aus laufenden Einsätzen</li>
+<li class="trial">In Erprobung: andere Drohnen aus laufenden Einsätzen, Funde per Punkt „Fund …“, überflogener Anteil am Quadranten</li>
 </ul>
 </article>
 <article class="tile">
@@ -325,12 +326,12 @@ ul { margin: 0; padding-left: 13px; display: flex; flex-direction: column; gap: 
 </ul>
 </article>
 <article class="tile soft">
-<div class="tile-head"><span class="icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0b2d4d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"></path></svg></span><h3>Technik</h3></div>
+<div class="tile-head"><span class="icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0b2d4d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h11.5a2 2 0 0 1 2 2v15H7a2 2 0 0 1-2-2Z"></path><path d="M5 18.5a2 2 0 0 1 2-2h11.5"></path><path d="M9 8h6M9 11.5h4"></path></svg></span><h3>Flugbuch &amp; Akkus</h3></div>
 <ul>
-<li>Debian-Server mit Caddy (HTTPS), MediaMTX und WebRTC</li>
-<li>Alle Daten bleiben auf dem eigenen Server</li>
-<li>Installation, Updates und Sicherung per Skript</li>
-<li>Open Source unter MIT-Lizenz</li>
+<li>Jeder Flug automatisch erfasst: Pilot, Dauer, Höhe, Einsatz</li>
+<li>Summen je Pilot und Drohne, eigene Flüge im Konto, CSV-Export</li>
+<li>Ladezyklen und Temperaturen je Akku</li>
+<li>Auffällige Akkus per Push und im Ereignisprotokoll</li>
 </ul>
 </article>
 </section>
@@ -340,7 +341,7 @@ ul { margin: 0; padding-left: 13px; display: flex; flex-direction: column; gap: 
 <a class="site" href="https://www.ffw-stream.de">www.ffw-stream.de</a>
 <span class="thanks">Danke an alle helfenden Hände im Einsatz, besonders der FF Agathenburg.</span>
 </div>
-<div class="foot-right nowrap">Stand: Dezember 2026 · Version 0.29<br>Seite 2 von 2</div>
+<div class="foot-right nowrap">Stand: Dezember 2026 · Version 0.30<br>Seite 2 von 2</div>
 </footer>
 
 </div>
