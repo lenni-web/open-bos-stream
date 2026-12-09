@@ -73,6 +73,9 @@ Organisationen, Einsätze, Checklisten und DJI-Anbindung im Einzelnen unter
 
 # Letzte Releases
 
+- **0.30.0** (2026-12-09): Einsatzauswertung aus den Flugdaten:
+  automatisches Flugbuch, Akku-Hinweise, überflogene Fläche je Quadrant,
+  Funde (Web, Livebild, Pilot 2) und taktische Zeichen angelehnt an die DV 102
 - **0.29.7** (2026-12-09): Intern: Fachregeln der Router für DJI, Pilot 2
   und Gastlinks in die Dienste verschoben; Roadmap-Stand aktualisiert
 - **0.29.6** (2026-12-06): Nicht übernommene Zeichnungen aus Pilot 2

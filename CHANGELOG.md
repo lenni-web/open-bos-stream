@@ -9,6 +9,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.30.0] - 2026-12-09
+
 ### Hinzugefügt
 
 - **Flugbuch:** Jeder Flug einer DJI-Drohne wird automatisch erfasst (Start,
