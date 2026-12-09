@@ -9,6 +9,13 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.29.7] - 2026-12-09
+
+Intern aufgeräumt: Fachregeln aus den Routern für DJI, Pilot 2 und Gastlinks
+in die Dienste verschoben. Verhalten unverändert.
+
 ### Changed
 - Intern: Die Regeln zum Einrichten des Drohnen-Livebilds, die Geräteübersicht
   und das Entfernen des Broker-Kontos liegen jetzt in `dji/runtime.py`, die

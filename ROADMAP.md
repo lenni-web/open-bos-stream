@@ -73,6 +73,8 @@ Organisationen, Einsätze, Checklisten und DJI-Anbindung im Einzelnen unter
 
 # Letzte Releases
 
+- **0.29.7** (2026-12-09): Intern: Fachregeln der Router für DJI, Pilot 2
+  und Gastlinks in die Dienste verschoben; Roadmap-Stand aktualisiert
 - **0.29.6** (2026-12-06): Nicht übernommene Zeichnungen aus Pilot 2
   verschwinden mit dem Einsatzende von Karte und Fernsteuerung
 - **0.29.5** (2026-12-05): Fehlende Wiedergabekopien nach dem Start und
