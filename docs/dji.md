@@ -167,6 +167,75 @@ Fernpiloten.
 Prüfen am Gerät: Erscheinen andere Drohnen und Personen, mit passendem Namen
 und Symbol? Bewegen sie sich flüssig? Verschwinden sie nach dem Einsatzende?
 
+## Flugbuch
+
+> **Stand:** Noch nicht an der Drohne geprüft.
+
+Jeder Flug einer zugeordneten DJI-Drohne wird automatisch erfasst: Start, wenn
+die Drohne in der Luft meldet, Landung, wenn sie wieder am Boden ist oder zwei
+Minuten keine Daten kommen. Flüge unter 15 Sekunden entfallen. Gespeichert
+werden Dauer, größte Höhe über Startpunkt, größte Entfernung, Strecke,
+Akkustand bei Start und Landung, die Akkus und – falls die Drohne einem
+laufenden Einsatz zugeordnet ist – der Einsatz.
+
+Pilot ist, wer zuletzt an der Fernsteuerung der Drohne über `/dji` angemeldet
+war. Bei geteilten Fernsteuerungen korrigieren Admins der Wehr den Piloten im
+Flugbuch; Pilot und Admins tragen Notizen ein.
+
+- **Seite „Drohnen“ → Flugbuch:** Flüge der Wehr mit Filtern (Zeitraum, Pilot,
+  Drohne), Summen je Pilot und Drohne, CSV-Datei. Jede Drohne zeigt in der
+  Geräteliste Anzahl, Flugzeit und letzten Flug.
+- **Mein Konto → Mein Flugbuch:** eigene Flüge der letzten 12 Monate, etwa
+  für den Nachweis der Flugpraxis.
+- **Einsatz:** Flüge im Abschnitt „Drohnen im Einsatz“ und im Einsatzbericht.
+
+Das Flugbuch hilft beim Nachweis, ersetzt aber kein vorgeschriebenes
+Betriebstagebuch, solange dessen Inhalt nicht abgedeckt ist.
+
+## Akkus
+
+> **Stand:** Noch nicht an der Drohne geprüft; welche Felder ein Modell
+> meldet, unterscheidet sich (z. B. Ladezyklen, Lagertage).
+
+Aus den Flugdaten führt Open BOS je Akku (Seriennummer) Ladezyklen,
+Temperaturen, Flüge, Flugzeit und letzten Ladestand. Hinweise gibt es bei:
+
+| Hinweis | Grenze |
+|---|---|
+| viele Ladezyklen | ab 200 Zyklen |
+| lange voll gelagert | ab 10 Tagen laut Drohne |
+| heiß | über 60 °C |
+| kalt gestartet | unter 15 °C in der ersten Minute des Flugs |
+| tief entladen | unter 10 % bei der Landung |
+
+Neue Hinweise erscheinen im Ereignisprotokoll der Wehr und als
+Push-Benachrichtigung „Auffälliger Drohnenakku“ an alle, die die Drohnen der
+Wehr sehen und das Ereignis eingeschaltet haben. Admins der Wehr setzen
+Hinweise nach der Prüfung zurück, tragen Notizen ein oder sondern Akkus aus.
+Maßgeblich bleiben die Angaben des Herstellers.
+
+## Überflogene Fläche
+
+Aus Position, Höhe über Startpunkt und Kameraneigung schätzt Open BOS den
+Streifen, den die Kamera gesehen hat: Breite = 2 × Höhe × tan(30°), also etwa
+die Flughöhe selbst. Gezählt wird nur bei nach unten gerichteter Kamera
+(Neigung mindestens 45°) und zwischen 5 und 150 m Höhe. Die Einsatzkarte zeigt
+die Streifen als grüne Ebene und je Quadrant den Anteil („≈ 80 % überflogen“);
+ab 90 % schlägt sie „Als abgesucht markieren“ vor. Pilot 2 zeigt den Anteil in
+10-%-Schritten im Namen des Quadranten. Der Einsatzbericht nennt ihn je
+Quadrant.
+
+Die Schätzung kennt weder Gelände noch Bewuchs, Zoom oder Wärmebild.
+Überflogen heißt nicht abgesucht – die Entscheidung bleibt beim Menschen.
+
+## Funde auf der Fernsteuerung
+
+Ein Punkt, der in Pilot 2 mit einem Namen beginnend mit „Fund“ gesetzt wird
+(z. B. „Fund Jacke“), wird zum Fund des Einsatzes der Fernsteuerung: rot auf
+der Einsatzkarte und in Pilot 2, Eintrag im Einsatztagebuch und
+Push-Benachrichtigung. Andere Punkte lassen sich auf der Einsatzkarte mit
+„Als Fund übernehmen“ übernehmen.
+
 ## Abschalten oder Konten verwerfen
 
 ```bash

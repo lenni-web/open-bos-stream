@@ -91,3 +91,23 @@ Die Daten stehen unter der Lizenz CC BY-ND 4.0 und werden unverändert
 angezeigt; die Quellenangabe steht unter der Karte und in der Kartenecke.
 Die Ebene dient nur der Orientierung, ist nicht rechtsverbindlich und
 ersetzt nicht die Prüfung im offiziellen dipul-Map-Tool vor einem Flug.
+
+## Funde und taktische Zeichen auf der Einsatzkarte
+
+Wer den Einsatz bearbeiten darf, setzt im Bedienfeld der Einsatzkarte:
+
+- **„! Fund“:** Stelle antippen, Bezeichnung und Notiz eintragen, optional
+  einen Snapshot von einem Livebild anhängen. Alle im Einsatz bekommen die
+  Push-Benachrichtigung „Fund im Einsatz gemeldet“ (sofern eingeschaltet), das
+  Einsatztagebuch einen Eintrag. Im Livebild-Fenster der Karte setzt „! Fund“
+  den Punkt dorthin, wohin die Kamera zeigt – geschätzt aus Position, Höhe,
+  Flugrichtung und Kameraneigung; bei waagerechter Kamera auf die Drohne
+  selbst. Die Stelle lässt sich vor dem Melden neu antippen.
+- **„◆ Zeichen“:** taktische Zeichen angelehnt an die DV 102 / FwDV 102
+  (Führung, Einheiten, Einrichtungen, Gefahren, Personen). Die Zeichen sind
+  vereinfacht und ersetzen keine normgerechte Lagekarte.
+
+Funde und Zeichen erscheinen in Pilot 2 auf der Einsatz-Ebene, in der
+Gastansicht, im Einsatzbericht und im GeoJSON-Export. Antippen öffnet sie zum
+Bearbeiten, Verschieben oder Löschen. Zur überflogenen Fläche siehe
+[DJI-Anbindung](dji.md#überflogene-fläche).

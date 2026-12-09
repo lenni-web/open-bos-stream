@@ -9,6 +9,26 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Hinzugefügt
+
+- **Flugbuch:** Jeder Flug einer DJI-Drohne wird automatisch erfasst (Start,
+  Landung, Dauer, Höhe, Strecke, Akkus, Einsatz). Pilot ist, wer an der
+  Fernsteuerung angemeldet war; Admins der Wehr korrigieren ihn. Seite
+  „Drohnen“ mit Filtern, Summen je Pilot und Drohne und CSV-Datei, „Mein
+  Flugbuch“ im Konto, Flüge in Einsatzansicht und Einsatzbericht.
+- **Akkus:** Ladezyklen, Temperaturen und Flüge je Akku auf der Seite
+  „Drohnen“. Auffällige Akkus (viele Zyklen, lange voll gelagert, heiß, kalt
+  gestartet, tief entladen) melden sich im Ereignisprotokoll und per Push.
+- **Überflogene Fläche:** Die Einsatzkarte zeigt, welche Streifen die Kamera
+  gesehen hat (geschätzt aus Höhe und Bildwinkel), je Quadrant den Anteil und
+  ab 90 % den Vorschlag „Als abgesucht markieren“. Auch in Pilot 2 und im
+  Einsatzbericht.
+- **Funde:** auf der Einsatzkarte, aus dem Livebild (Stelle, auf die die
+  Kamera zeigt) und in Pilot 2 (Punkt mit Namen „Fund …“), mit Snapshot,
+  Tagebucheintrag und Push-Benachrichtigung an alle im Einsatz.
+- **Taktische Zeichen** angelehnt an die DV 102 auf der Einsatzkarte, in
+  Pilot 2 und im Einsatzbericht.
+
 ---
 
 ## [0.29.7] - 2026-12-09

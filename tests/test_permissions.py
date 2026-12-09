@@ -395,6 +395,7 @@ GATES = {
         GET /dashboard/sources/{source_id}/fullscreen/{lease_id}
         DELETE /dashboard/sources/{source_id}/fullscreen/{lease_id}
         GET /guest; GET /guest/status; GET /guest/incident-map; GET /guest/incident-positions
+        GET /guest/incident-coverage
         GET /api/map/aerial/status; GET /api/map/aerial/tiles/{z}/{x}/{y}.webp
         GET /api/map/basemap/fonts/{fontstack}/{glyph_range}.pbf
         GET /api/map/basemap/sprites/{filename}; GET /api/map/basemap/style/{variant}.json
@@ -429,6 +430,9 @@ GATES = {
         DELETE /api/documents/{document_id}
         GET /api/dji/devices; GET /api/dji/live; GET /api/drones/history; GET /api/drones/sources
         GET /api/pilot-elements
+        GET /api/flights; GET /api/flights.csv; GET /api/flights/mine
+        PATCH /api/flights/{flight_id}; GET /api/flights/{flight_id}/pilots
+        GET /api/drones/batteries
         PUT /api/dji/devices/{serial}/live
         POST /api/dji/devices/{serial}/live/start; POST /api/dji/devices/{serial}/live/stop
         GET /api/incidents; POST /api/incidents; GET /api/incidents/{incident_id}
@@ -450,6 +454,11 @@ GATES = {
         PATCH /api/incidents/{incident_id}/map/items/{item_id}
         DELETE /api/incidents/{incident_id}/map/items/{item_id}
         PUT /api/incidents/{incident_id}/map/position
+        POST /api/incidents/{incident_id}/map/marks
+        PATCH /api/incidents/{incident_id}/map/marks/{mark_id}
+        DELETE /api/incidents/{incident_id}/map/marks/{mark_id}
+        POST /api/incidents/{incident_id}/map/marks/from-pilot/{element_id}
+        GET /api/incidents/{incident_id}/map/coverage
         POST /api/incidents/{incident_id}/guest-links
         DELETE /api/incidents/{incident_id}/guest-links/{link_id}
         GET /api/incidents/{incident_id}/drones
@@ -477,6 +486,7 @@ GATES = {
         GET /config/; PUT /config/sources; POST /dashboard/sources/{source_id}/probe
         POST /encoder/; GET /stream/inputs; GET /system/video-devices
         PATCH /api/dji/devices/{serial}; DELETE /api/dji/devices/{serial}
+        PATCH /api/drones/batteries/{serial}
         GET /api/org/audit; POST /api/org/organizations
         PATCH /api/org/organizations/{organization_id}
         DELETE /api/org/organizations/{organization_id}
@@ -633,6 +643,9 @@ def _incident_rules() -> list:
         rule(f"PATCH {base}/map/items/{{item_id}}", E + "/map/items/{quadrant}", edit, {"note": "x"}),
         rule(f"DELETE {base}/map/items/{{item_id}}", E + "/map/items/{quadrant}", edit),
         rule(f"PUT {base}/map/position", E + "/map/position", edit, {"latitude": 53.0, "longitude": 9.0}),
+        rule(f"POST {base}/map/marks", E + "/map/marks", edit,
+             {"kind": "finding", "latitude": 53.0, "longitude": 9.0, "label": "Jacke"}),
+        rule(f"GET {base}/map/coverage", E + "/map/coverage", view),
         rule(f"POST {base}/guest-links", E + "/guest-links", edit, LINK),
         rule(f"DELETE {base}/guest-links/{{link_id}}", E + "/guest-links/{einsatzlink}", edit),
     ]

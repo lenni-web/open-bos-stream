@@ -107,6 +107,7 @@ function renderDjiDevices() {
                     ${escapeHTML(item.model)} · ${escapeHTML(item.serial)}
                     ${item.state.online && item.state.battery != null ? ` · Akku ${Number(item.state.battery)} %` : ""}
                     ${item.blocked ? " · gesperrt" : ""}</small>
+                ${djiFlightTotalsHTML(item)}
                 ${item.kind === "aircraft" ? droneHistoryHTML("devices", item.serial) : ""}
                 ${item.kind === "aircraft" ? djiLiveHTML(item, data.profiles ?? []) : ""}
                 ${item.can_manage ? `<form class="dji-device-form" onsubmit="saveDjiDevice(event)">
@@ -286,6 +287,7 @@ function renderDroneSourceList(sources) {
 
 function setDjiDevicesActive(active) {
     window.clearInterval(djiDevices.timer);
+    setFlightLogActive(active);
     // Adresse dieses Servers in die Kurzanleitung eintragen.
     document.querySelectorAll("[data-dji-url]").forEach(element => {
         element.textContent = `${window.location.origin}/dji`;

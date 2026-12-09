@@ -37,6 +37,7 @@ def test_known_loops_are_registered() -> None:
     assert names == {
         "automatic_recording_loop", "storage_protection_loop",
         "notification_loop", "load_history_loop", "playback_catch_up_loop",
+        "flight_log_loop",
     }
 
 

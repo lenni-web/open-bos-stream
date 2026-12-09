@@ -137,6 +137,11 @@ function renderAccount() {
         </section>
 
         <section class="account-section">
+            <h3>Mein Flugbuch</h3>
+            ${accountFlightsHTML()}
+        </section>
+
+        <section class="account-section">
             <h3>Passwort ändern</h3>
             <form class="account-form" onsubmit="saveAccountPassword(event)">
                 <input type="text" name="username" value="${escapeHTML(user.username)}"
@@ -173,6 +178,34 @@ function renderAccount() {
         </section>`;
 }
 
+// Eigene Flüge der letzten zwölf Monate (aus den DJI-Flugdaten).
+function accountFlightsHTML() {
+    const flights = accountState.flights;
+    if (!flights) {
+        return '<p class="push-hint">Wird geladen …</p>';
+    }
+    const summary = flights.flights
+        ? `${flights.flights === 1 ? "1 Flug" : `${flights.flights} Flüge`} · ${escapeHTML(formatFlightDuration(flights.seconds))} h
+            in den letzten 12 Monaten${flights.last ? ` · zuletzt ${escapeHTML(accountDate(flights.last))}` : ""}`
+        : "Keine Flüge in den letzten 12 Monaten.";
+    return `<p>${summary}</p>
+        <p class="push-hint">Flüge mit DJI-Drohnen über die Cloud-Anbindung zählen automatisch für das Konto,
+            das an der Fernsteuerung angemeldet war.</p>
+        <div class="push-actions">
+            <button class="bos-button bos-button-small" type="button" onclick="openFlightLogFromAccount()">
+                Flugbuch öffnen</button>
+        </div>`;
+}
+
+function openFlightLogFromAccount() {
+    document.getElementById("account-dialog")?.close();
+    flightLog.filters.pilot = "me";
+    if (typeof showPage === "function") {
+        showPage("drones");
+    }
+    window.setTimeout(() => document.getElementById("flight-log-title")?.scrollIntoView({behavior: "smooth"}), 300);
+}
+
 async function loadAccount() {
     try {
         const data = await api.get("/api/org/me");
@@ -180,6 +213,12 @@ async function loadAccount() {
     } catch (error) {
         accountState.user = null;
         setAccountMessage(error.message, true);
+    }
+    renderAccount();
+    try {
+        accountState.flights = await api.get("/api/flights/mine?days=365");
+    } catch (error) {
+        accountState.flights = {flights: 0, seconds: 0, last: null};
     }
     renderAccount();
 }

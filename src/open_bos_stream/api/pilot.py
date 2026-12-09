@@ -60,7 +60,7 @@ for _name in ("uvicorn.error", "uvicorn.access"):
 
 
 def pilot_map() -> PilotMap:
-    return PilotMap(deps.incident_service())
+    return deps.pilot_map()
 
 
 def _session(token: str | None) -> tuple[dict, dict] | None:

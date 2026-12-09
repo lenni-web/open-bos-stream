@@ -231,6 +231,7 @@ class Container:
             incidents=lambda: _late("incident_service"),
             # Nach einem Neustart: läuft das Livebild einer Drohne schon?
             media_ready=lambda path: bool((self.mediamtx_client.path(path) or {}).get("ready")),
+            battery_notice=self._battery_notice,
         )
         # Einheitliche Dokumente des Landkreises (Checklisten-Modul).
         self.documents_directory = config_path("documents")
@@ -251,6 +252,25 @@ class Container:
             media_storage_service=self.media_storage_service,
             stream_probe_service=self.stream_probe_service,
         )
+
+    @staticmethod
+    def _battery_notice(device: dict, serial: str, text: str) -> None:
+        """Auffälliger Akku: Ereignisprotokoll der Wehr und Push an sie."""
+
+        from open_bos_stream.notifications.monitor import Notice
+
+        name = device["name"] or device["model"]
+        _late("server_event_log").record(
+            "warning", f"Akku {serial} der Drohne {name}: {text}",
+            organization_id=device["organization_id"],
+        )
+        _late("push_service").enqueue(Notice(
+            event="battery_warning",
+            subject=f"Akku auffällig: {name}",
+            body=f"Akku {serial}: {text}",
+            organization_id=device["organization_id"],
+            url="/#drones",
+        ))
 
     @staticmethod
     def _incident_recording_sources() -> set[str]:

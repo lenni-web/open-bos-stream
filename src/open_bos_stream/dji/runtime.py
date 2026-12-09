@@ -36,8 +36,11 @@ class DjiRuntime:
         config_apply,
         incidents: Callable[[], IncidentService],
         media_ready: Callable[[str], bool] = lambda path: False,
+        battery_notice: Callable[[dict, str, str], None] = lambda device, serial, text: None,
     ) -> None:
         self.config = config
+        # Auffälliger Akku: Gerät, Seriennummer des Akkus, Hinweistext.
+        self.battery_notice = battery_notice
         self.media_ready = media_ready
         self.config_apply = config_apply
         # Bei jedem Zugriff gelesen: Tests tauschen den Einsatzdienst aus.
@@ -61,6 +64,7 @@ class DjiRuntime:
             service.rtmp_host = lambda: self.load_config().public_host
             service.publish = self.publish
             service.media_ready = self.media_ready
+            service.notify_battery = lambda device, serial, text: self.battery_notice(device, serial, text)
             self._drones = service
         return self._drones
 
@@ -82,6 +86,7 @@ class DjiRuntime:
         if not dji.enabled:
             return
         self.drones().purge()
+        self.drones().close_interrupted_flights()
         try:
             self.adopt_linked_sources()
         except Exception:
@@ -154,10 +159,14 @@ class DjiRuntime:
         service = self.drones()
         organizations = service.incidents.all_organizations()
         managed = allowed_orgs(user, "drones", MANAGE)
+        devices = service.devices(user)
+        totals = service.drone_flight_totals(
+            [item["serial"] for item in devices if item["kind"] == "aircraft"])
         return {
             "devices": [
-                item | {"receiver": self.receiver_view(item)}
-                for item in service.devices(user)
+                item | {"receiver": self.receiver_view(item),
+                        "flights": totals.get(item["serial"], {"flights": 0, "seconds": 0, "last": ""})}
+                for item in devices
             ],
             "organizations": [
                 {"id": item["id"], "name": item["short_name"] or item["name"]}

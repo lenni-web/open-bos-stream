@@ -258,6 +258,17 @@ async def guest_incident_map(
     return state
 
 
+@router.get("/guest/incident-coverage", dependencies=[GUEST])
+async def guest_incident_coverage(
+    user: User, incidents: Incidents, incident_map: Map, dji: Dji,
+) -> dict:
+    """Überflogene Fläche für Einsatz-Gastlinks (nur lesen)."""
+
+    incident = await _guest_incident(user, incidents)
+    return await run_in_threadpool(
+        lambda: dji.drones().coverage(incident, incident_map.items(incident["id"])))
+
+
 @router.get("/guest/incident-positions", dependencies=[GUEST])
 async def guest_incident_positions(
     user: User, incidents: Incidents, dji: Dji, after: int = 0,

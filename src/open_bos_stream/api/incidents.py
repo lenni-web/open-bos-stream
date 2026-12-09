@@ -21,7 +21,7 @@ from starlette.concurrency import run_in_threadpool
 
 from open_bos_stream.api import deps
 from open_bos_stream.api.deps import (
-    Account, EventLog, GuestLinks, Incidents, Map, Playback, Push, Views,
+    Account, Drones, EventLog, GuestLinks, Incidents, Map, Marks, Playback, Push, Views,
 )
 from open_bos_stream.api.weather import default_location
 from open_bos_stream.auth.guest_access import can_use_source
@@ -31,8 +31,8 @@ from open_bos_stream.auth.permissions import OPERATE, allowed_orgs
 from open_bos_stream.auth.roles import VIEWER
 from open_bos_stream.core.paths import TEMPLATES_DIR
 from open_bos_stream.db.schema import INCIDENT_ROLES, INCIDENT_STATUS
-from open_bos_stream.dji.mapsync import PilotMap
 from open_bos_stream.incidents.export import Entry, log_csv, map_geojson, stream_zip
+from open_bos_stream.incidents.marks import finding_notice
 from open_bos_stream.incidents.service import IncidentAccessError, IncidentError, parse_time
 from open_bos_stream.incidents.views import IncidentViews
 from open_bos_stream.recording.playback import PlaybackPreparationError
@@ -201,6 +201,27 @@ class MapItemUpdate(BaseModel):
     assignee: str | None = Field(default=None, max_length=80)
     note: str | None = Field(default=None, max_length=300)
 
+class MarkIn(BaseModel):
+    kind: str = Field(max_length=16)
+    latitude: float
+    longitude: float
+    label: str = Field(default="", max_length=60)
+    note: str = Field(default="", max_length=300)
+    symbol: str = Field(default="", max_length=40)
+    # "web" (auf der Karte gesetzt) oder "live" (aus dem Livebild).
+    origin: str = Field(default="web", pattern="^(web|live)$")
+    snapshot: str | None = Field(default=None, max_length=200)
+
+class MarkUpdate(BaseModel):
+    label: str | None = Field(default=None, max_length=60)
+    note: str | None = Field(default=None, max_length=300)
+    latitude: float | None = None
+    longitude: float | None = None
+
+class PilotPointIn(BaseModel):
+    kind: str = Field(default="finding", pattern="^(finding|sign)$")
+    symbol: str = Field(default="", max_length=40)
+
 class GridIn(BaseModel):
     west: float
     south: float
@@ -280,7 +301,7 @@ async def change_status(
                 incidents.record, incident_id,
                 f"{revoked} Gastlink(s) mit dem Einsatzende gesperrt", kind="guest",
             )
-        await run_in_threadpool(PilotMap(incidents).end_incident, incident_id)
+        await run_in_threadpool(deps.pilot_map().end_incident, incident_id)
     if payload.status == "ended":
         events.record(
             "info",
@@ -478,9 +499,61 @@ async def take_over_pilot_area(
 ) -> dict:
     """In Pilot 2 gezeichnete Fläche als Quadrant übernehmen."""
 
-    pilot_map = PilotMap(deps.incident_service())
-    await _call(pilot_map.take_over, user, element_id, incident_id, incident_map)
+    await _call(deps.pilot_map().take_over, user, element_id, incident_id, incident_map)
     return await _map_response(user, incident_id, incidents, incident_map)
+
+
+@router.post("/{incident_id}/map/marks")
+async def add_map_mark(
+    incident_id: int, payload: MarkIn, user: Account, incidents: Incidents, incident_map: Map,
+    marks: Marks, push: Push,
+) -> dict:
+    """Fund oder taktisches Zeichen setzen; Funde melden sich per Push."""
+
+    mark = await _call(marks.add, user, incident_id, **payload.model_dump())
+    if mark["kind"] == "finding":
+        incident = await _call(incidents.require, user, incident_id)
+        push.enqueue(finding_notice(incident, mark))
+    return await _map_response(user, incident_id, incidents, incident_map)
+
+
+@router.patch("/{incident_id}/map/marks/{mark_id}")
+async def update_map_mark(
+    incident_id: int, mark_id: int, payload: MarkUpdate,
+    user: Account, incidents: Incidents, incident_map: Map, marks: Marks,
+) -> dict:
+    await _call(marks.update, user, incident_id, mark_id, **payload.model_dump(exclude_unset=True))
+    return await _map_response(user, incident_id, incidents, incident_map)
+
+
+@router.delete("/{incident_id}/map/marks/{mark_id}")
+async def delete_map_mark(
+    incident_id: int, mark_id: int, user: Account, incidents: Incidents, incident_map: Map, marks: Marks,
+) -> dict:
+    await _call(marks.delete, user, incident_id, mark_id)
+    return await _map_response(user, incident_id, incidents, incident_map)
+
+
+@router.post("/{incident_id}/map/marks/from-pilot/{element_id}")
+async def take_over_pilot_point(
+    incident_id: int, element_id: str, payload: PilotPointIn,
+    user: Account, incidents: Incidents, incident_map: Map,
+) -> dict:
+    """In Pilot 2 gesetzten Punkt als Fund oder Zeichen übernehmen."""
+
+    await _call(deps.pilot_map().take_over_point, user, element_id, incident_id,
+                kind=payload.kind, symbol=payload.symbol)
+    return await _map_response(user, incident_id, incidents, incident_map)
+
+
+@router.get("/{incident_id}/map/coverage")
+async def map_coverage(
+    incident_id: int, user: Account, incidents: Incidents, incident_map: Map, drones: Drones,
+) -> dict:
+    """Überflogene Fläche (Schätzung) und Anteil je Quadrant."""
+
+    incident = await _call(incidents.require, user, incident_id)
+    return await run_in_threadpool(drones.coverage, incident, incident_map.items(incident_id))
 
 
 @router.patch("/{incident_id}/map/items/{item_id}")
@@ -653,7 +726,7 @@ def _export_package(views: IncidentViews, incident_map, user: dict, incident_id:
     entries = [
         Entry("bericht.html", text=[report]),
         Entry("verlauf.csv", text=[log_csv(detail["log"])]),
-        Entry("karte.geojson", text=[map_geojson(incident, incident_map.items(incident_id))]),
+        Entry("karte.geojson", text=[map_geojson(incident, incident_map.items(incident_id), detail["marks"])]),
     ]
     entries += [
         Entry(f"{'snapshots' if item['type'] == 'snapshot' else 'aufnahmen'}/{item['name']}", path=path)

@@ -732,11 +732,28 @@ function renderIncidentSources(detail) {
                     <small class="is-muted">${escapeHTML(incidentTime(item.added_at, false))}–${escapeHTML(incidentTime(item.removed_at, false))} Uhr</small></li>`).join("")}</ul>
             </details>` : ""}
             ${notes ? `<p class="incident-hint">${notes}</p>` : ""}
+            ${incidentFlightsHTML(detail.flights || [])}
         </section>`;
+}
+
+// Flüge aus dem Flugbuch, die diesem Einsatz zugeordnet sind.
+function incidentFlightsHTML(flights) {
+    if (!flights.length) {
+        return "";
+    }
+    const seconds = flights.reduce((sum, item) => sum + (item.duration_s || 0), 0);
+    return `<details class="incident-drone-earlier">
+        <summary>Flüge (${flights.length}) · ${escapeHTML(formatFlightDuration(seconds))} h</summary>
+        <ul>${flights.map(item => `<li>${escapeHTML(incidentTime(item.started_at, false))}–${item.open
+            ? "jetzt" : escapeHTML(incidentTime(item.ended_at, false))} Uhr · ${escapeHTML(item.drone_name)}
+            <small class="is-muted">${escapeHTML(item.pilot_name || "ohne Pilot")}${item.max_height_m != null
+                ? ` · max. ${Math.round(item.max_height_m)} m` : ""}</small></li>`).join("")}</ul>
+    </details>`;
 }
 
 function renderIncidentMapSection(detail) {
     const items = detail.map_items || [];
+    const findings = (detail.marks || []).filter(mark => mark.kind === "finding");
     const statusCounts = {};
     items.forEach(item => {
         statusCounts[item.status_label] = (statusCounts[item.status_label] || 0) + 1;
@@ -753,11 +770,14 @@ function renderIncidentMapSection(detail) {
                     ${items.map(item => `
                         <li class="is-${escapeHTML(item.status)}">
                             <strong>${escapeHTML(item.name)}</strong>
-                            <span>${escapeHTML(item.status_label)}${item.assignee ? ` · ${escapeHTML(item.assignee)}` : ""}</span>
+                            <span>${escapeHTML(item.status_label)}${item.assignee ? ` · ${escapeHTML(item.assignee)}` : ""}${
+                                item.coverage ? ` · ≈ ${Number(item.coverage)} % überflogen` : ""}</span>
                         </li>`).join("")}
                 </ul>` : `<p class="incident-empty">Noch keine Quadranten. ${detail.can.edit
                     ? "Auf der Karte lassen sich Raster und Suchflächen zeichnen und der Einsatzort setzen."
                     : ""}</p>`}
+            ${findings.length ? `<p class="incident-hint"><strong>${findings.length === 1 ? "1 Fund" : `${findings.length} Funde`}:</strong>
+                ${findings.map(mark => `${escapeHTML(mark.title)} (${escapeHTML(incidentTime(mark.created_at, false))} Uhr)`).join(" · ")}</p>` : ""}
             <p class="incident-hint">Alle Beteiligten sehen Änderungen auf der Karte sofort.</p>
         </section>`;
 }

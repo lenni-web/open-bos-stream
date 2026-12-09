@@ -57,6 +57,23 @@ class DroneAssignment:
             rows = self._active(connection, serials)
         return rows[-1].incident_id if rows else None
 
+    def controller_incident(self, serial: str) -> int | None:
+        """Einsatz, zu dem eine Meldung dieser Fernsteuerung gehört.
+
+        Der Einsatz ihrer Drohne, sonst der einzige laufende Einsatz ihrer
+        Wehr (ohne die Drohne dabei zuzuordnen).
+        """
+
+        device = self.device(serial)
+        if device is None:
+            return None
+        incident_id = self._incident_for(device)
+        if incident_id is not None or not device["organization_id"]:
+            return incident_id
+        running = [item["id"] for item in self.incidents.list(status="running")
+                   if device["organization_id"] in item["organization_ids"]]
+        return running[0] if len(running) == 1 else None
+
     def _auto_assign(self, device: dict) -> int | None:
         """Nur eindeutig: genau ein laufender Einsatz der Wehr."""
 

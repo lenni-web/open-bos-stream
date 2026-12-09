@@ -17,7 +17,7 @@ from pathlib import Path
 import requests
 from sqlalchemy import delete, select, update
 
-from open_bos_stream.auth.permissions import has_server
+from open_bos_stream.auth.permissions import VIEW, has_server, may
 from open_bos_stream.auth.guest_access import can_see_source
 from open_bos_stream.core.installation import server_access_settings
 from open_bos_stream.core.paths import config_path
@@ -47,7 +47,7 @@ def available_events(user: dict) -> dict[str, str]:
     return {
         key: label
         for key, (label, scope) in PUSH_EVENTS.items()
-        if scope in ("source", "incident") or server
+        if scope in ("source", "incident", "organization") or server
     }
 
 
@@ -273,6 +273,8 @@ class PushService:
                 else None
             )
             return incident is not None and self._auth.incidents.can_view(user, incident)
+        if entry[1] == "organization":
+            return notice.organization_id is not None and may(user, "drones", VIEW, notice.organization_id)
         if notice.source_id is None:
             return True
         source = next(

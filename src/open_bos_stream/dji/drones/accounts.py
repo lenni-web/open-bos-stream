@@ -50,6 +50,8 @@ class DroneAccounts:
                         update(dji_devices).where(dji_devices.c.serial == serial)
                         .values(organization_id=next(iter(operate)))
                     )
+            # Wer sich anmeldet, gilt bis zur nächsten Anmeldung als Pilot.
+            self.note_operator(user, serial)
 
     def unit_name(self, serial: str) -> str:
         """Kurzname der Wehr einer Fernsteuerung für Pilot 2 (leer ohne Wehr).

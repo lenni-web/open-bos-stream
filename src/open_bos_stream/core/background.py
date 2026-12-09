@@ -183,12 +183,30 @@ async def notification_loop() -> None:
         await asyncio.sleep(5)
 
 
+FLIGHT_CHECK_SECONDS = 60
+
+
+async def flight_log_loop() -> None:
+    """Beendet Flüge im Flugbuch, deren Drohne nichts mehr sendet."""
+
+    while True:
+        try:
+            if container.dji.broker is not None:
+                await asyncio.to_thread(container.dji.drones().close_stale_flights)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Flugbuch konnte offene Flüge nicht abschließen.")
+        await asyncio.sleep(FLIGHT_CHECK_SECONDS)
+
+
 LOOPS = (
     automatic_recording_loop,
     storage_protection_loop,
     notification_loop,
     load_history_loop,
     playback_catch_up_loop,
+    flight_log_loop,
 )
 
 

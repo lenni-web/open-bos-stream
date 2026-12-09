@@ -209,6 +209,8 @@ function openMapVideo(sourceId) {
         <div class="map-video-head">
             <strong></strong>
             <small role="status">Verbinde …</small>
+            ${incidentMap.canEdit ? `<button class="bos-button bos-button-small incident-finding-button" type="button"
+                data-action="finding" title="Fund an der Stelle melden, auf die die Kamera zeigt">! Fund</button>` : ""}
             <button class="bos-button bos-button-small" type="button" data-action="large">Größer</button>
             <button class="bos-button bos-button-small" type="button" data-action="close" aria-label="Livebild schließen">✕</button>
         </div>
@@ -216,6 +218,10 @@ function openMapVideo(sourceId) {
         <div class="map-video-controls" hidden></div>`;
     element.querySelector("strong").textContent = stream.name;
     element.querySelector('[data-action="close"]').onclick = closeMapVideo;
+    const finding = element.querySelector('[data-action="finding"]');
+    if (finding) {
+        finding.onclick = () => incidentMarkFromLive(sourceId);
+    }
     element.querySelector('[data-action="large"]').onclick = event => {
         event.target.textContent = element.classList.toggle("is-large") ? "Kleiner" : "Größer";
     };
@@ -506,9 +512,15 @@ function pilotDrawnPopup(event) {
         return;
     }
     const {id, name, user_name: userName, updated} = feature.properties;
-    const takeOver = feature.geometry.type === "Polygon" && incidentMap.selectedId && incidentMap.canEdit
-        ? `<br><button class="bos-button bos-button-small" type="button" data-element="${escapeHTML(id)}"
-            onclick="pilotDrawnTakeOver(this.dataset.element)">Als Quadrant übernehmen</button>` : "";
+    const editable = incidentMap.selectedId && incidentMap.canEdit;
+    let takeOver = "";
+    if (editable && feature.geometry.type === "Polygon") {
+        takeOver = `<br><button class="bos-button bos-button-small" type="button" data-element="${escapeHTML(id)}"
+            onclick="pilotDrawnTakeOver(this.dataset.element)">Als Quadrant übernehmen</button>`;
+    } else if (editable && feature.geometry.type === "Point") {
+        takeOver = `<br><button class="bos-button bos-button-small" type="button" data-element="${escapeHTML(id)}"
+            onclick="pilotDrawnTakeOverPoint(this.dataset.element)">Als Fund übernehmen</button>`;
+    }
     const time = updated ? new Date(Number(updated)).toLocaleString("de-DE", {
         day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "";
     new maplibregl.Popup({maxWidth: "260px"})
@@ -599,6 +611,29 @@ async function pilotDrawnTakeOver(elementId) {
         }
         applyIncidentMapState(state);
         setIncidentMapMessage("Fläche als Quadrant übernommen.");
+    } catch (error) {
+        setIncidentMapMessage(error.message, true);
+    }
+}
+
+async function pilotDrawnTakeOverPoint(elementId) {
+    const incidentId = incidentMap.selectedId;
+    if (!incidentId) {
+        return;
+    }
+    document.querySelectorAll(".maplibregl-popup").forEach(popup => popup.remove());
+    try {
+        const state = await incidentMapFetch(
+            `/api/incidents/${incidentId}/map/marks/from-pilot/${encodeURIComponent(elementId)}`,
+            {method: "POST", body: {kind: "finding"}});
+        if (pilotDrawn.data) {
+            pilotDrawn.data = {...pilotDrawn.data,
+                features: pilotDrawn.data.features.filter(feature => feature.properties.id !== elementId)};
+            pilotDrawn.text = JSON.stringify(pilotDrawn.data);
+            droneMap.map.getSource("pilot-drawn")?.setData(pilotDrawn.data);
+        }
+        applyIncidentMapState({...state, changed: true});
+        setIncidentMapMessage("Punkt als Fund übernommen.");
     } catch (error) {
         setIncidentMapMessage(error.message, true);
     }

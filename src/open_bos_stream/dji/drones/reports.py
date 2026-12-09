@@ -16,6 +16,7 @@ from open_bos_stream.db.schema import (
     drone_records,
     incident_drones,
 )
+from open_bos_stream.dji import coverage as coverage_rules
 from open_bos_stream.dji.telemetry import extract
 from open_bos_stream.incidents.service import (
     parse_time,
@@ -25,6 +26,9 @@ from open_bos_stream.dji.drones.base import (
     TRACK_LIMIT,
     CSV_COLUMNS,
 )
+
+# Überflogene Fläche höchstens so oft neu berechnen (Sekunden).
+COVERAGE_SECONDS = 20
 
 class DroneReports:
     def assignments(self, incident_id: int) -> list[dict]:
@@ -178,3 +182,62 @@ class DroneReports:
                 row.elevation, row.battery, row.home_distance,
                 extract(message.get("data") or {}).get("mode", ""),
             ))
+
+    # -----------------------------------------------------
+    # Überflogene Fläche
+    # -----------------------------------------------------
+
+    def coverage(self, incident: dict, items: list[dict]) -> dict:
+        """Überflogene Streifen und Anteil je Quadrant (geschätzt).
+
+        Zwischengespeichert, bis neue Flugdaten oder Quadranten dazukommen,
+        höchstens alle ``COVERAGE_SECONDS`` neu gerechnet.
+        """
+
+        incident_id = incident["id"]
+        aircraft = {entry["serial"] for entry in self.assignments(incident_id)}
+        with self._engine.connect() as connection:
+            last = connection.execute(
+                select(func.max(drone_records.c.id)).where(drone_records.c.incident_id == incident_id)
+            ).scalar_one() or 0
+        shape = tuple((item["id"], json.dumps(item["geometry"])) for item in items)
+        key = (last, hash(shape), tuple(sorted(aircraft)))
+        now = self.clock()
+        with self._lock:
+            cached = self._coverage.get(incident_id)
+        if cached and (cached["key"] == key or (
+                cached["shape"] == shape and (now - cached["at"]).total_seconds() < COVERAGE_SECONDS)):
+            # Neue Flugdaten erst nach einer Weile; neue Quadranten sofort.
+            return cached["value"]
+        strips = []
+        with self._engine.connect() as connection:
+            for serial in sorted(aircraft):
+                rows = connection.execute(
+                    select(drone_records.c.received_at, drone_records.c.longitude, drone_records.c.latitude,
+                           drone_records.c.elevation, drone_records.c.gimbal_pitch)
+                    .where(drone_records.c.incident_id == incident_id, drone_records.c.serial == serial,
+                           drone_records.c.latitude.is_not(None))
+                    .order_by(drone_records.c.id)
+                ).all()
+                points = [(parse_time(row.received_at).timestamp(), row.longitude, row.latitude,
+                           row.elevation, row.gimbal_pitch) for row in rows]
+                strips += coverage_rules.segments(points)
+        value = {
+            "fov_degrees": coverage_rules.FOV_DEGREES,
+            "strips": coverage_rules.strips_geojson(strips),
+            "items": {
+                str(item["id"]): round(100 * coverage_rules.covered_fraction(
+                    item["geometry"]["coordinates"][0], strips))
+                for item in items
+            },
+        }
+        with self._lock:
+            self._coverage[incident_id] = {"key": key, "shape": shape, "at": now, "value": value}
+        return value
+
+    def coverage_percent(self, incident_id: int) -> dict[str, int]:
+        """Letzter berechneter Anteil je Quadrant (ohne neu zu rechnen)."""
+
+        with self._lock:
+            cached = self._coverage.get(incident_id)
+        return dict(cached["value"]["items"]) if cached else {}

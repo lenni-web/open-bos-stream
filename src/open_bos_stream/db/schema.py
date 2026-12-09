@@ -198,6 +198,8 @@ PUSH_EVENTS = {
     "server_load": ("Server überlastet", "server"),
     "backup_problem": ("Datensicherung fehlgeschlagen oder veraltet", "server"),
     "server_started": ("Server neu gestartet", "server"),
+    "incident_finding": ("Fund im Einsatz gemeldet", "incident"),
+    "battery_warning": ("Auffälliger Drohnenakku (eigene Wehr)", "organization"),
 }
 
 push_subscriptions = Table(
@@ -529,6 +531,15 @@ dji_devices = Table(
     Column("live_quality", Integer, nullable=False, default=0),
     Column("first_seen", String(32), nullable=False),
     Column("last_seen", String(32), nullable=False),
+    # Fernsteuerung: zuletzt über /dji angemeldetes Konto (Pilot im Flugbuch).
+    Column(
+        "operator_user_id",
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    ),
+    Column("operator_name", String(120), nullable=False, default=""),
+    Column("operator_at", String(32), nullable=True),
 )
 
 # In DJI Pilot 2 gezeichnete Elemente (geteilte Ebene der Fernsteuerungen).
@@ -593,6 +604,113 @@ drone_records = Table(
     Column("battery", Integer, nullable=True),
     Column("home_distance", Float, nullable=True),
     Column("payload", Text, nullable=False),
+    # Neigung der Kamera (-90 = senkrecht nach unten), für die überflogene Fläche.
+    Column("gimbal_pitch", Float, nullable=True),
     Index("ix_drone_records_incident", "incident_id", "serial", "id"),
     Index("ix_drone_records_unassigned", "serial", "received_at"),
+)
+
+# Flugbuch: ein Eintrag je Flug (Start bis Landung), aus den DJI-Daten
+# abgeleitet. Bleibt auch ohne Einsatz dauerhaft erhalten.
+flights = Table(
+    "flights",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("serial", String(64), nullable=False),
+    # Name der Drohne beim Flug (Gerät kann später umbenannt werden).
+    Column("drone_name", String(80), nullable=False, default=""),
+    Column("controller_serial", String(64), nullable=True),
+    Column(
+        "organization_id",
+        Integer,
+        ForeignKey("organizations.id", ondelete="SET NULL"),
+        nullable=True,
+    ),
+    Column(
+        "incident_id",
+        Integer,
+        ForeignKey("incidents.id", ondelete="SET NULL"),
+        nullable=True,
+    ),
+    Column(
+        "pilot_user_id",
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    ),
+    Column("pilot_name", String(120), nullable=False, default=""),
+    Column("started_at", String(32), nullable=False),
+    Column("ended_at", String(32), nullable=False),
+    # Noch in der Luft (wird laufend nachgeführt).
+    Column("open", Boolean, nullable=False, default=True),
+    Column("duration_s", Integer, nullable=False, default=0),
+    Column("max_height_m", Float, nullable=True),
+    Column("max_distance_m", Float, nullable=True),
+    Column("path_m", Float, nullable=False, default=0),
+    Column("start_latitude", Float, nullable=True),
+    Column("start_longitude", Float, nullable=True),
+    Column("battery_start", Integer, nullable=True),
+    Column("battery_end", Integer, nullable=True),
+    # Seriennummern der Akkus als JSON-Liste.
+    Column("batteries", Text, nullable=False, default="[]"),
+    Column("note", String(300), nullable=False, default=""),
+    Column("updated_by", String(80), nullable=False, default=""),
+    Index("ix_flights_started", "started_at"),
+    Index("ix_flights_serial", "serial", "started_at"),
+    Index("ix_flights_pilot", "pilot_user_id", "started_at"),
+)
+
+# Akkus der DJI-Drohnen (Seriennummer aus der Telemetrie).
+drone_batteries = Table(
+    "drone_batteries",
+    metadata,
+    Column("serial", String(64), primary_key=True),
+    Column("aircraft_serial", String(64), nullable=False),
+    Column("cycles", Integer, nullable=True),
+    Column("high_voltage_days", Integer, nullable=True),
+    Column("last_percent", Integer, nullable=True),
+    Column("last_temperature", Float, nullable=True),
+    Column("max_temperature", Float, nullable=True),
+    Column("min_temperature", Float, nullable=True),
+    Column("flights", Integer, nullable=False, default=0),
+    Column("flight_seconds", Integer, nullable=False, default=0),
+    # Aktive Hinweise als JSON-Liste von Schlüsseln (siehe dji/batteries.py).
+    Column("warnings", Text, nullable=False, default="[]"),
+    Column("note", String(300), nullable=False, default=""),
+    Column("retired", Boolean, nullable=False, default=False),
+    Column("first_seen", String(32), nullable=False),
+    Column("last_seen", String(32), nullable=False),
+)
+
+# Punkte auf der Einsatzkarte: Funde und taktische Zeichen.
+MAP_MARK_KINDS = {
+    "finding": "Fund",
+    "sign": "Taktisches Zeichen",
+}
+
+incident_marks = Table(
+    "incident_marks",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column(
+        "incident_id",
+        Integer,
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("kind", String(16), nullable=False),
+    # Taktisches Zeichen (Schlüssel aus static/js/tactical-signs.js).
+    Column("symbol", String(40), nullable=False, default=""),
+    Column("label", String(60), nullable=False, default=""),
+    Column("note", String(300), nullable=False, default=""),
+    Column("latitude", Float, nullable=False),
+    Column("longitude", Float, nullable=False),
+    # Woher: "web", "live" (aus dem Livebild) oder "pilot" (DJI Pilot 2).
+    Column("origin", String(16), nullable=False, default="web"),
+    # Snapshot zum Fund (Dateiname in der Mediathek).
+    Column("snapshot", String(200), nullable=True),
+    Column("created_by", String(80), nullable=False, default=""),
+    Column("created_at", String(32), nullable=False),
+    Column("updated_by", String(80), nullable=False, default=""),
+    Column("updated_at", String(32), nullable=False),
 )

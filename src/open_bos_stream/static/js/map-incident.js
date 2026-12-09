@@ -243,6 +243,7 @@ function incidentMapRenderItems() {
             .addTo(m);
     });
     incidentMapRenderPosition();
+    incidentMarksRender();
 }
 
 function incidentMapRenderPosition() {
@@ -325,6 +326,7 @@ function incidentMapFit() {
     }
     incidentMap.fitted = data.incident_id;
     const points = (data.items || []).flatMap(item => item.geometry.coordinates[0]);
+    (data.marks || []).forEach(mark => points.push([mark.longitude, mark.latitude]));
     if (data.position) {
         points.push([data.position.longitude, data.position.latitude]);
     }
@@ -370,8 +372,9 @@ function incidentMapStatusOptions(selected) {
 
 function incidentMapSummary() {
     const items = incidentMap.data?.items ?? [];
+    const extra = incidentMarksSummaryHTML() + incidentCoverageHTML();
     if (!items.length) {
-        return "";
+        return extra;
     }
     const counts = {};
     items.forEach(item => {
@@ -382,7 +385,7 @@ function incidentMapSummary() {
         ${Object.entries(counts).map(([status, count]) => `
             <span><i style="background:${INCIDENT_MAP_COLORS[status] ?? INCIDENT_MAP_COLORS.open}"></i>
                 ${count} ${escapeHTML(statuses[status] ?? status)}</span>`).join("")}
-    </div>${incidentMapTotalsHTML(items)}`;
+    </div>${incidentMapTotalsHTML(items)}${extra}`;
 }
 
 function incidentMapItemArea(item) {
@@ -404,6 +407,9 @@ function incidentMapTotalsHTML(items) {
 function incidentMapToolsHTML() {
     if (!incidentMap.canEdit) {
         return "";
+    }
+    if (["finding", "sign", "move"].includes(incidentMap.mode)) {
+        return incidentMarksToolsHTML();
     }
     if (incidentMap.mode === "grid") {
         return incidentMap.gridCorners
@@ -458,6 +464,10 @@ function incidentMapToolsHTML() {
             title="Fläche frei zeichnen">⬠ Fläche</button>
         <button class="bos-button bos-button-small" type="button" onclick="incidentMapStart('position')"
             title="Einsatzort setzen">⌖ Einsatzort</button>
+        <button class="bos-button bos-button-small incident-finding-button" type="button"
+            onclick="incidentMarkStart('finding')" title="Fund oder Hinweis an einer Stelle melden">! Fund</button>
+        <button class="bos-button bos-button-small" type="button" onclick="incidentMarkStart('sign')"
+            title="Taktisches Zeichen setzen (angelehnt an DV 102)">◆ Zeichen</button>
     </div>`;
 }
 
@@ -535,6 +545,9 @@ function incidentMapChooseAssignee(select) {
 }
 
 function incidentMapItemHTML() {
+    if (incidentMarks.selected) {
+        return incidentMarkHTML();
+    }
     const item = (incidentMap.data?.items ?? []).find(entry => entry.id === incidentMap.selectedItem);
     if (!item) {
         return "";
@@ -543,6 +556,7 @@ function incidentMapItemHTML() {
         return `<form class="incident-map-form incident-map-item" onsubmit="incidentMapSaveItem(event, ${Number(item.id)})">
             <strong>${escapeHTML(item.name)}${item.assignee ? ` · ${escapeHTML(item.assignee)}` : ""}</strong>
             <p class="incident-map-hint">${searchEstimateHTML(incidentMapItemArea(item), "Dieser Quadrant: ")}</p>
+            ${incidentCoverageItemHTML(item)}
             <label>Status <select class="bos-input" name="status">${incidentMapStatusOptions(item.status)}</select></label>
             <label>Notiz
                 <input class="bos-input" name="note" maxlength="300" value="${escapeHTML(item.note)}">
@@ -560,11 +574,13 @@ function incidentMapItemHTML() {
             <span>${escapeHTML(item.status_label)}${item.assignee ? ` · ${escapeHTML(item.assignee)}` : ""}</span>
             ${item.note ? `<p>${escapeHTML(item.note)}</p>` : ""}
             <p class="incident-map-hint">${searchEstimateHTML(incidentMapItemArea(item), "Dieser Quadrant: ")}</p>
+            ${incidentCoverageItemHTML(item)}
             <button class="bos-button bos-button-small" type="button" onclick="incidentMapSelectItem(null)">Schließen</button>
         </div>`;
     }
     return `<form class="incident-map-form incident-map-item" onsubmit="incidentMapSaveItem(event, ${Number(item.id)})">
         <p class="incident-map-hint">${searchEstimateHTML(incidentMapItemArea(item), "Dieser Quadrant: ")}</p>
+        ${incidentCoverageItemHTML(item)}
         <div class="incident-map-row">
             <label>Name <input class="bos-input" name="name" maxlength="40" value="${escapeHTML(item.name)}" required></label>
             <label>Status <select class="bos-input" name="status">${incidentMapStatusOptions(item.status)}</select></label>
@@ -616,7 +632,7 @@ function renderIncidentMapPanel() {
         </select>`;
     const focused = panel.contains(document.activeElement) &&
         ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName);
-    const editing = focused && (incidentMap.selectedItem ||
+    const editing = focused && (incidentMap.selectedItem || incidentMarks.selected || incidentMarks.draft ||
         document.activeElement.closest(".incident-estimate-settings"));
     if (editing && !incidentMap.forceRender) {
         // Laufende Eingabe nicht durch den Abgleich überschreiben.
@@ -720,6 +736,10 @@ function applyIncidentMapState(state) {
     if (incidentMap.selectedItem && !state.items.some(item => item.id === incidentMap.selectedItem)) {
         incidentMap.selectedItem = null;
     }
+    if (incidentMarks.selected && !(state.marks ?? []).some(mark => mark.id === incidentMarks.selected)) {
+        incidentMarks.selected = null;
+    }
+    incidentCoverageRefresh();
     incidentMapRenderItems();
     incidentMapFit();
     renderIncidentMapPanel();
@@ -782,6 +802,7 @@ async function selectIncidentMap(value) {
     }
     incidentMap.selectedId = id;
     incidentMap.selectedItem = null;
+    incidentMarks.selected = null;
     incidentMap.revision = null;
     incidentMap.data = null;
     incidentMap.fitted = null;
@@ -812,6 +833,8 @@ function openIncidentMap(id) {
 // ----------------------------------------------------------
 
 function incidentMapStart(mode) {
+    incidentMarksReset();
+    incidentMarks.selected = null;
     incidentMap.mode = mode;
     incidentMap.draft = [];
     incidentMap.polygonClosed = false;
@@ -826,6 +849,7 @@ function incidentMapStart(mode) {
 }
 
 function incidentMapCancel(render = true) {
+    incidentMarksReset();
     incidentMap.mode = null;
     incidentMap.draft = [];
     incidentMap.polygonClosed = false;
@@ -901,6 +925,10 @@ async function incidentMapSend(path, method, body, message) {
 
 async function incidentMapClick(event) {
     const point = [event.lngLat.lng, event.lngLat.lat];
+    if (["finding", "sign", "move"].includes(incidentMap.mode)) {
+        await incidentMarksClick(point);
+        return;
+    }
     if (incidentMap.mode === "position") {
         incidentMapCancel(false);
         await incidentMapSend("/position", "PUT",
@@ -971,6 +999,7 @@ function incidentMapClaimsClick(event) {
 
 function incidentMapSelectItem(id) {
     incidentMap.selectedItem = id;
+    incidentMarks.selected = null;
     incidentMapRenderItems();
     incidentMap.forceRender = true;
     renderIncidentMapPanel();
@@ -1093,6 +1122,7 @@ function initIncidentMap(mapInstance) {
     });
     renderIncidentMapPanel();
     document.addEventListener("keydown", incidentMapKeydown);
+    initIncidentMarks(mapInstance);
     initDroneMap(mapInstance);
     if (incidentMap.guest) {
         pollIncidentMap();

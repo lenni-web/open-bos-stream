@@ -61,6 +61,7 @@ from open_bos_stream.api.notifications import (
     router as notifications_router,
 )
 from open_bos_stream.api.dji import router as dji_router
+from open_bos_stream.api.flights import router as flights_router
 from open_bos_stream.api.guest import router as guest_router
 from open_bos_stream.api.weather import router as weather_router
 from open_bos_stream.api.organizations import router as organizations_router
@@ -217,4 +218,5 @@ app.include_router(incidents_router)
 app.include_router(checklists_router)
 app.include_router(documents_router)
 app.include_router(dji_router)
+app.include_router(flights_router)
 app.include_router(pilot_router)

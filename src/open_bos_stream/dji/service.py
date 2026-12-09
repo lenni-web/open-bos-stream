@@ -7,7 +7,7 @@ Daten mit dem Einsatz erhalten. Ohne Einsatz werden sie nach
 Zuordnung nachtragen (ab Alarmzeit).
 
 Der Dienst ist in Abschnitte unter ``dji/drones/`` aufgeteilt (Nachrichten,
-Zuordnung, Geräte, Livebild, Konten, Standorte, Auswertung); hier werden sie
+Zuordnung, Geräte, Livebild, Konten, Standorte, Auswertung, Flugbuch); hier werden sie
 zusammengesetzt und der gemeinsame Zustand angelegt.
 """
 
@@ -31,6 +31,7 @@ from open_bos_stream.dji.drones.base import (  # noqa: F401 – auch für Aufruf
     utc_now,
 )
 from open_bos_stream.dji.drones.devices import DroneDevices
+from open_bos_stream.dji.drones.flights import DroneFlights
 from open_bos_stream.dji.drones.live import DroneLive
 from open_bos_stream.dji.drones.locations import DroneLocations
 from open_bos_stream.dji.drones.messages import DroneMessages
@@ -47,6 +48,7 @@ class DroneService(
     DroneAccounts,
     DroneLocations,
     DroneReports,
+    DroneFlights,
 ):
     def __init__(self, incident_service: IncidentService, clock=utc_now) -> None:
         self.incidents = incident_service
@@ -57,6 +59,14 @@ class DroneService(
         self._persons: dict[int, dict[str, dict]] = {}
         # Laufende Flugspur je Drohne, nur im Speicher.
         self._flights: dict[str, dict] = {}
+        # Flugbuch: Drohnen in der Luft, Akkus (letztes Speichern, Ladestand).
+        self._airborne: dict[str, dict] = {}
+        self._battery_saved: dict[str, datetime] = {}
+        self._battery_percent: dict[str, int] = {}
+        # Überflogene Fläche je Einsatz (zwischengespeichert).
+        self._coverage: dict[int, dict] = {}
+        # Von der Anwendung gesetzt: Meldung zu einem auffälligen Akku.
+        self.notify_battery = lambda device, serial, text: None
         self._seen: dict[str, datetime] = {}
         self._purged: datetime | None = None
         self.live = LiveControl()

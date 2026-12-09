@@ -983,3 +983,25 @@ def test_incident_overview_is_a_filterable_table_and_detail_has_two_columns() ->
         assert selector in css
     # Auf dem Handy werden Tabellenzeilen zu Karten.
     assert "@media (max-width: 760px)" in css
+
+
+def test_flight_log_batteries_and_map_marks_are_wired() -> None:
+    """Flugbuch, Akkus, Funde, Zeichen und überflogene Fläche sind eingebunden."""
+
+    drones = (ROOT / "templates" / "components" / "drones_page.html").read_text(encoding="utf-8")
+    index = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+    guest = (ROOT / "templates" / "guest.html").read_text(encoding="utf-8")
+    incident_map = (ROOT / "static" / "js" / "map-incident.js").read_text(encoding="utf-8")
+    drone_map = (ROOT / "static" / "js" / "map-drones.js").read_text(encoding="utf-8")
+    map_css = (ROOT / "static" / "css" / "map.css").read_text(encoding="utf-8")
+
+    # Flugbuch und Akkus sehen alle Konten, nicht nur Admins.
+    admin_block_end = drones.index("    {% endif %}\n")
+    assert admin_block_end < drones.index('id="flight-log"') < drones.index('id="drone-batteries"')
+    assert index.index("flightlog.js") < index.index("dji.js")
+    for page in (index, guest):
+        assert page.index("map-incident.js") < page.index("tactical-signs.js") < page.index("map-marks.js")
+    assert "incidentMarksRender()" in incident_map and "initIncidentMarks(mapInstance)" in incident_map
+    assert 'data-action="finding"' in drone_map and "pilotDrawnTakeOverPoint" in drone_map
+    for selector in (".incident-mark", ".tactical-palette", ".incident-coverage-toggle"):
+        assert selector in map_css

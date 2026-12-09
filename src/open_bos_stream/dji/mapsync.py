@@ -22,7 +22,8 @@ from open_bos_stream.auth.identity import display_name
 from open_bos_stream.auth.permissions import VIEW, may
 from open_bos_stream.db.schema import MAP_ITEM_STATUS, pilot_elements
 from open_bos_stream.incidents.map import IncidentMap
-from open_bos_stream.incidents.service import IncidentError, IncidentService
+from open_bos_stream.incidents.marks import IncidentMarks, mark_title
+from open_bos_stream.incidents.service import IncidentAccessError, IncidentError, IncidentService
 
 
 # Nur diese Farben kennt DJI. "searching" nennt die Doku "orange".
@@ -34,6 +35,10 @@ COLORS = {
     "finding": "#E23C39",
 }
 POSITION_COLOR = "#E23C39"
+FINDING_COLOR = "#E23C39"
+SIGN_COLOR = "#2D8CF0"
+# In Pilot 2 gesetzter Punkt, der als Fund gilt: Name beginnt mit „Fund“.
+FINDING_NAME = re.compile(r"^\s*fund\b[\s:·-]*(?P<label>.*)$", re.IGNORECASE)
 
 # Ebenentypen der Cloud API: eigene bzw. von Pilot geteilte Ebene.
 GROUP_CUSTOM = 0
@@ -133,7 +138,16 @@ def _element(element_id: str, name: str, kind: int, geometry: dict, color: str,
     }
 
 
-def _incident_group(incident: dict, items: list[dict]) -> dict:
+def _coverage_label(percent) -> str:
+    """Überflogener Anteil in Zehnerschritten (sonst ändert sich der Name ständig)."""
+
+    if not isinstance(percent, (int, float)) or percent < 5:
+        return ""
+    return f" · {int(round(percent / 10) * 10)} % überflogen"
+
+
+def _incident_group(incident: dict, items: list[dict], marks: list[dict] | None = None,
+                    coverage: dict | None = None) -> dict:
     title = " · ".join(part for part in (incident["code"], incident.get("keyword")) if part)
     if incident.get("exercise"):
         title = f"ÜBUNG {title}"
@@ -150,18 +164,34 @@ def _incident_group(incident: dict, items: list[dict]) -> dict:
         element_id = _uuid("item", incident["id"], item["id"])
         status = MAP_ITEM_STATUS.get(item["status"], item["status"])
         elements[element_id] = _element(
-            element_id, f"{item['name']} · {status}", 2, item["geometry"],
-            COLORS.get(item["status"], COLORS["open"]),
+            element_id,
+            f"{item['name']} · {status}{_coverage_label((coverage or {}).get(str(item['id'])))}", 2,
+            item["geometry"], COLORS.get(item["status"], COLORS["open"]),
             _millis(item["created_at"]), _millis(item["updated_at"]), "Open BOS",
+        )
+    for mark in marks or []:
+        element_id = _uuid("mark", incident["id"], mark["id"])
+        elements[element_id] = _element(
+            element_id, mark_title(mark)[:100], 0,
+            {"type": "Point", "coordinates": [mark["longitude"], mark["latitude"]]},
+            FINDING_COLOR if mark["kind"] == "finding" else SIGN_COLOR,
+            _millis(mark["created_at"]), _millis(mark["updated_at"]), "Open BOS",
         )
     return {"name": title, "type": GROUP_CUSTOM, "is_lock": True,
             "create_time": created, "elements": elements}
 
 
 class PilotMap:
-    def __init__(self, incidents_service: IncidentService, clock=time.time) -> None:
+    def __init__(self, incidents_service: IncidentService, clock=time.time, *,
+                 coverage=None, incident_for=None, on_finding=None) -> None:
         self.incidents = incidents_service
         self.clock = clock
+        # Überflogener Anteil je Quadrant: Einsatz-ID → {Quadrant-ID: Prozent}.
+        self.coverage = coverage or (lambda incident_id: {})
+        # Einsatz einer Fernsteuerung (Seriennummer → Einsatz-ID oder None).
+        self.incident_for = incident_for or (lambda serial: None)
+        # Neuer Fund aus Pilot 2: (Einsatz, Fund) für Push-Meldungen.
+        self.on_finding = on_finding or (lambda incident, mark: None)
 
     @property
     def _engine(self):
@@ -220,9 +250,11 @@ class PilotMap:
 
         result = {SHARED_GROUP_ID: self._shared_group(user)}
         incident_map = IncidentMap(self.incidents)
+        marks = IncidentMarks(self.incidents)
         for incident in self.incidents.visible(user, status="running"):
             result[group_id(incident["id"])] = _incident_group(
-                incident, incident_map.items(incident["id"]))
+                incident, incident_map.items(incident["id"]), marks.items(incident["id"]),
+                self.coverage(incident["id"]))
         return result
 
     @staticmethod
@@ -333,7 +365,30 @@ class PilotMap:
                 created_ms=values["updated_ms"],
                 **values,
             ))
+        self._report_finding(user, controller, element_id)
         return element_id
+
+    def _report_finding(self, user: dict, controller: dict, element_id: str) -> None:
+        """Punkt namens „Fund …“ gleich als Fund in den Einsatz übernehmen.
+
+        Einsatz ist der ihrer Drohne bzw. der einzige laufende ihrer Wehr.
+        Ohne eindeutigen Einsatz oder Recht bleibt es eine Zeichnung, die
+        sich auf der Einsatzkarte übernehmen lässt.
+        """
+
+        with self._engine.connect() as connection:
+            row = self._row(connection, element_id)
+        match = FINDING_NAME.match(str(row.name or "")) if row else None
+        if match is None:
+            return
+        incident_id = self.incident_for(controller["serial"])
+        if incident_id is None:
+            return
+        try:
+            self.take_over_point(user, element_id, incident_id, label=match["label"],
+                                 actor=f"{display_name(user)} (Fernsteuerung {self._unit_label(row.organization_id, {})})")
+        except (IncidentError, IncidentAccessError, LookupError):
+            return
 
     def update(self, user: dict, element_id: str, name: str | None, content: dict | None) -> str:
         with self.incidents._lock, self._engine.begin() as connection:
@@ -376,6 +431,31 @@ class PilotMap:
             incident_id, f"Quadrant {name} von der Fernsteuerung übernommen ({self._unit_label(row.organization_id, {})})",
             actor=display_name(user), kind="map")
         return created["id"]
+
+    def take_over_point(self, user: dict, element_id: str, incident_id: int, *, kind: str = "finding",
+                        symbol: str = "", label: str | None = None, actor: str | None = None) -> dict:
+        """Punkt aus Pilot 2 als Fund (oder Zeichen) des Einsatzes übernehmen."""
+
+        with self._engine.connect() as connection:
+            row = self._own_row(connection, user, element_id)
+        content = json.loads(row.resource).get("content") or {}
+        point = (content.get("geometry") or {})
+        if point.get("type") != "Point" or _first_point(point) is None:
+            raise IncidentError("Nur Punkte lassen sich als Fund übernehmen.")
+        lon, lat = _first_point(point)
+        if label is None:
+            match = FINDING_NAME.match(str(row.name or ""))
+            label = match["label"] if match else str(row.name or "")
+        mark = IncidentMarks(self.incidents).add(
+            user, incident_id, kind=kind, symbol=symbol, latitude=lat, longitude=lon,
+            label=label, origin="pilot", actor=actor)
+        with self.incidents._lock, self._engine.begin() as connection:
+            connection.execute(delete(pilot_elements).where(pilot_elements.c.id == element_id))
+        if kind == "finding":
+            incident = self.incidents.get(incident_id)
+            if incident is not None:
+                self.on_finding(incident, mark)
+        return mark
 
     # -----------------------------------------------------
     # Einsatzende

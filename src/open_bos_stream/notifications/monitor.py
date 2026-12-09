@@ -52,6 +52,8 @@ class Notice:
     source_id: str | None = None
     # Einsatz (Push nur an Konten, die ihn sehen dürfen) und Ziel beim Antippen.
     incident_id: int | None = None
+    # Wehr (Push nur an Konten, die ihre Drohnen sehen dürfen).
+    organization_id: int | None = None
     url: str = "/"
 
 

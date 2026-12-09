@@ -1,5 +1,8 @@
 """Einsatzkarte: Einsatzort und Quadranten (Suchabschnitte).
 
+Funde und taktische Zeichen verwaltet ``incidents/marks.py``; sie zählen
+dieselbe Revision hoch und stehen im selben Kartenstand.
+
 Jede Änderung erhöht ``incidents.map_revision``. Geöffnete Karten fragen
 alle paar Sekunden nur diesen Zähler ab und laden die Quadranten erst bei
 einer Änderung neu – so sehen alle Beteiligten neue Quadranten sofort.
@@ -99,7 +102,12 @@ class IncidentMap:
         return sorted(result, key=lambda item: _natural(item["name"]))
 
     def state(self, incident: dict) -> dict:
+        # Hier importiert: marks.py baut auf dieser Datei auf.
+        from open_bos_stream.incidents.marks import TACTICAL_SIGNS, IncidentMarks
+
         return {
+            "marks": IncidentMarks(self.incidents).items(incident["id"]),
+            "signs": TACTICAL_SIGNS,
             "incident_id": incident["id"],
             "revision": self.revision(incident["id"]) or 0,
             "position": (

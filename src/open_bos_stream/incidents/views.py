@@ -15,6 +15,7 @@ from open_bos_stream.auth.guest_access import can_use_source
 from open_bos_stream.auth.permissions import OPERATE
 from open_bos_stream.checklists.service import ChecklistService
 from open_bos_stream.incidents.map import IncidentMap
+from open_bos_stream.incidents.marks import IncidentMarks
 from open_bos_stream.incidents.service import IncidentService
 
 SUMMARY_FIELDS = (
@@ -24,6 +25,8 @@ SUMMARY_FIELDS = (
 )
 CHECKLIST_FIELDS = ("id", "title", "total", "done", "open_required", "items", "template_id")
 MAP_ITEM_FIELDS = ("id", "name", "status", "status_label", "assignee", "note", "updated_at", "updated_by")
+MARK_FIELDS = ("id", "kind", "symbol", "title", "label", "note", "latitude", "longitude", "origin",
+               "origin_label", "snapshot", "created_at", "created_by")
 
 
 class IncidentViews:
@@ -85,6 +88,17 @@ class IncidentViews:
         library = self.snapshots if item["type"] == "snapshot" else self.recordings
         return library.get_file(item["name"])
 
+    def _map_items(self, incident: dict) -> list[dict]:
+        """Quadranten mit geschätztem überflogenem Anteil (Prozent oder None)."""
+
+        items = IncidentMap(self.incidents).items(incident["id"])
+        covered = self.drones.coverage(incident, items)["items"] if items and self.drones.assignments(
+            incident["id"]) else {}
+        return [
+            {key: item[key] for key in MAP_ITEM_FIELDS} | {"coverage": covered.get(str(item["id"]))}
+            for item in items
+        ]
+
     def detail(self, user: dict, incident_id: int) -> dict:
         service = self.incidents
         incident = service.require(user, incident_id)
@@ -130,10 +144,12 @@ class IncidentViews:
                 {key: item[key] for key in CHECKLIST_FIELDS}
                 for item in checklists.for_incident(incident_id)
             ],
-            "map_items": [
-                {key: item[key] for key in MAP_ITEM_FIELDS}
-                for item in IncidentMap(service).items(incident_id)
+            "map_items": self._map_items(incident),
+            "marks": [
+                {key: item[key] for key in MARK_FIELDS}
+                for item in IncidentMarks(service).items(incident_id)
             ],
+            "flights": self.drones.incident_flights(user, incident_id),
             "media": self.media(incident),
             "telemetry": self.drones.summary(incident_id),
             "dji_drones": self.drones.deployed(incident_id),

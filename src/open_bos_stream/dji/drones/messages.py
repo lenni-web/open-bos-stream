@@ -70,6 +70,8 @@ class DroneMessages:
             if incident_id is None and channel == "osd" and device["kind"] == "aircraft":
                 incident_id = self._auto_assign(device)
             self._record(incident_id, serial, topic, text, values, now)
+            if channel == "osd" and device["kind"] == "aircraft":
+                self._fly(device, values, data, now, incident_id)
             if channel == "osd":
                 replies = replies + self._supervise(device, now)
         return replies
@@ -186,6 +188,7 @@ class DroneMessages:
                     elevation=values.get("elevation"),
                     battery=values.get("battery"),
                     home_distance=values.get("home_distance"),
+                    gimbal_pitch=values.get("gimbal_pitch"),
                     payload=text,
                 )
             )

@@ -659,3 +659,37 @@ html[data-color-scheme="dark"] .map-layer-legend small {
 .map-video-controls .bos-input { width: auto; min-height: 32px; padding: 2px 6px; background: #1b222b; color: #fff; }
 .map-video-controls small { flex-basis: 100%; color: #ff9aa2; }
 .map-video-controls .map-video-hint { flex-basis: auto; flex: 1; min-width: 0; color: inherit; font-size: 12px; opacity: 0.75; }
+
+/* Funde und taktische Zeichen auf der Einsatzkarte */
+.incident-mark { display: flex; flex-direction: column; align-items: center; padding: 0; border: 0;
+    background: none; cursor: pointer; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)); }
+.incident-mark svg { display: block; }
+.incident-mark.is-selected svg, .incident-mark.is-selected .incident-finding-pin { outline: 3px solid #246bce;
+    outline-offset: 2px; border-radius: 4px; }
+.incident-mark.is-draft { opacity: 0.75; pointer-events: none; }
+.incident-mark-label { margin-top: 2px; padding: 0 5px; border-radius: 4px; background: rgba(23, 32, 43, 0.85);
+    color: #fff; font-size: 11px; line-height: 1.4; white-space: nowrap; }
+.incident-mark-label:empty { display: none; }
+.incident-finding-pin { display: grid; place-items: center; width: 28px; height: 28px; border: 3px solid #fff;
+    border-radius: 50% 50% 50% 0; background: #c92835; color: #fff; font: 700 15px/1 Arial, sans-serif;
+    transform: rotate(-45deg); }
+.incident-finding-pin b { transform: rotate(45deg); }
+.incident-mark-head { display: flex; align-items: center; gap: 8px; }
+.incident-mark-head svg { flex: none; }
+.incident-mark-snapshot { display: block; width: 100%; max-height: 160px; margin: 6px 0; object-fit: cover;
+    border-radius: 6px; }
+.incident-finding-button { color: #c92835; font-weight: 700; }
+.incident-finding-list .map-unit-link strong { color: #c92835; }
+
+.tactical-palette { display: grid; gap: 6px; max-height: 320px; overflow-y: auto; margin-bottom: 8px; }
+.tactical-palette fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 4px;
+    margin: 0; padding: 4px 0 0; border: 0; }
+.tactical-palette legend { padding: 0; font-size: 12px; font-weight: 600; opacity: 0.8; }
+.tactical-choice { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px;
+    border: 1px solid var(--bos-border, rgba(127, 127, 127, 0.35)); border-radius: 6px; background: transparent;
+    color: inherit; font-size: 10px; line-height: 1.15; text-align: center; cursor: pointer; }
+.tactical-choice:hover, .tactical-choice:focus-visible { border-color: #246bce; }
+
+.incident-coverage-toggle { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; font-size: 13px; }
+.incident-coverage-toggle small { display: block; font-size: 11px; opacity: 0.75; }
+.incident-coverage-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

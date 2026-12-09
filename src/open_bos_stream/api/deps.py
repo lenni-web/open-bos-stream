@@ -38,10 +38,12 @@ from open_bos_stream.core.config_apply import ConfigApplyService
 from open_bos_stream.core.event_log import ServerEventLog
 from open_bos_stream.core.models import AppConfig
 from open_bos_stream.dashboard.service import DashboardService
+from open_bos_stream.dji.mapsync import PilotMap
 from open_bos_stream.dji.pilot_access import PilotAccess
 from open_bos_stream.dji.runtime import DjiRuntime
 from open_bos_stream.dji.service import DroneService
 from open_bos_stream.incidents.map import IncidentMap
+from open_bos_stream.incidents.marks import IncidentMarks, finding_notice
 from open_bos_stream.incidents.service import IncidentService
 from open_bos_stream.incidents.views import IncidentViews
 from open_bos_stream.map.basemaps import BasemapService
@@ -262,6 +264,26 @@ def incident_map() -> IncidentMap:
     return IncidentMap(incident_service())
 
 
+def incident_marks() -> IncidentMarks:
+    return IncidentMarks(incident_service())
+
+
+def pilot_map() -> PilotMap:
+    """Karte für Pilot 2 und Übernahmen auf der Einsatzkarte.
+
+    Mit überflogener Fläche, Einsatz der Fernsteuerung und Push-Meldung
+    bei Funden aus Pilot 2.
+    """
+
+    drones = drone_service()
+    return PilotMap(
+        incident_service(),
+        coverage=drones.coverage_percent,
+        incident_for=drones.controller_incident,
+        on_finding=lambda incident, mark: push_service().enqueue(finding_notice(incident, mark)),
+    )
+
+
 def incident_views() -> IncidentViews:
     return IncidentViews(
         incidents=incident_service(),
@@ -285,6 +307,7 @@ Orgs = Annotated[OrgService, Depends(org_service)]
 Access = Annotated[OrgAccess, Depends(org_access)]
 Incidents = Annotated[IncidentService, Depends(incident_service)]
 Map = Annotated[IncidentMap, Depends(incident_map)]
+Marks = Annotated[IncidentMarks, Depends(incident_marks)]
 Views = Annotated[IncidentViews, Depends(incident_views)]
 Auth = Annotated[AuthService, Depends(auth_service)]
 EventLog = Annotated[ServerEventLog, Depends(event_log)]

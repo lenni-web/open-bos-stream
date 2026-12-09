@@ -132,8 +132,8 @@ def log_csv(entries: list[dict]) -> str:
     return "﻿" + buffer.getvalue()
 
 
-def map_geojson(incident: dict, items: list[dict]) -> str:
-    """Einsatzort und Quadranten mit Status."""
+def map_geojson(incident: dict, items: list[dict], marks: list[dict] | None = None) -> str:
+    """Einsatzort, Quadranten mit Status, Funde und taktische Zeichen."""
 
     features = []
     if incident.get("latitude") is not None and incident.get("longitude") is not None:
@@ -150,5 +150,14 @@ def map_geojson(incident: dict, items: list[dict]) -> str:
                 for key in ("name", "status", "status_label", "assignee", "note", "updated_at", "updated_by")
             },
             "geometry": item["geometry"],
+        })
+    for mark in marks or []:
+        features.append({
+            "type": "Feature",
+            "properties": {"name": mark["title"]} | {
+                key: mark.get(key)
+                for key in ("kind", "symbol", "label", "note", "origin", "created_at", "created_by")
+            },
+            "geometry": {"type": "Point", "coordinates": [mark["longitude"], mark["latitude"]]},
         })
     return json.dumps({"type": "FeatureCollection", "features": features}, ensure_ascii=False, indent=2)

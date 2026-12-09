@@ -363,7 +363,8 @@ Organisationen, Einsätze, Checklisten und DJI-Anbindung im Einzelnen unter
 ### Karte
 
 - [x] Drohnen-Geozonen (dipul) mit Zonenabfrage per Klick
-- [ ] Weitere Overlay-Typen und eigene Marker
+- [x] Eigene Marker: Funde und taktische Zeichen auf der Einsatzkarte
+- [ ] Weitere Overlay-Typen
 - [x] Wasser-Ebenen ohne Gülle-, Gas- und andere Fremdtanks
 - [ ] Kartenverwaltung (MBTiles hochladen und auswählen)
 - [x] Umstieg auf MapLibre 6 (ESM, WebGL2)
@@ -403,7 +404,11 @@ Schwerpunkt bleiben Drohnen und Drohneneinsätze. Geplante Reihenfolge:
       (Standorte ✔, andere Drohnen am Gerät noch ungetestet)
     - in Pilot 2 Gezeichnetes auf der Einsatzkarte und als Quadrant
       übernehmen ✔
-11. **1.0** Umbenennung in „Open BOS“ mit Migrationsskript, Dokumenten-Modul
+11. **0.30** Einsatzauswertung aus den Flugdaten (umgesetzt, am Gerät
+    ungetestet): automatisches Flugbuch, Akku-Überwachung, überflogene Fläche
+    je Quadrant, Funde (Web, Livebild, Pilot 2), taktische Zeichen angelehnt
+    an die DV 102
+12. **1.0** Umbenennung in „Open BOS“ mit Migrationsskript, Dokumenten-Modul
     (Ablage je Organisation seit 0.26.9 vorhanden; weiterer Ausbau offen)
 
 Bei Bedarf (zurückgestellt):

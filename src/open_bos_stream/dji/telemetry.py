@@ -104,9 +104,66 @@ def extract(data: dict) -> dict:
     if isinstance(mode, int) and not isinstance(mode, bool):
         values["mode_code"] = mode
         values["mode"] = MODES.get(mode, f"Zustand {mode}")
+    pitch = gimbal_pitch(data)
+    if pitch is not None:
+        values["gimbal_pitch"] = pitch
     home_latitude = _number(data.get("home_latitude"), -90, 90)
     home_longitude = _number(data.get("home_longitude"), -180, 180)
     if home_latitude is not None and home_longitude is not None and (home_latitude, home_longitude) != (0.0, 0.0):
         values["home_latitude"] = home_latitude
         values["home_longitude"] = home_longitude
     return values
+
+
+# Flugzustände, in denen die Drohne in der Luft ist (Flugbuch).
+AIRBORNE_MODES = frozenset({3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17})
+# Am Boden: bereit, Startvorbereitung, startbereit.
+GROUND_MODES = frozenset({0, 1, 2})
+
+
+def gimbal_pitch(data: dict) -> float | None:
+    """Neigung der ersten Kamera (Grad, -90 = senkrecht nach unten).
+
+    Die Cloud API meldet Kameras unter Schlüsseln wie ``"67-0-0"`` (Typ,
+    Untertyp, Anschluss) mit ``gimbal_pitch``.
+    """
+
+    for key in sorted(data):
+        value = data[key]
+        if isinstance(value, dict) and "gimbal_pitch" in value and "-" in str(key):
+            pitch = _number(value.get("gimbal_pitch"), -180, 180)
+            if pitch is not None:
+                return pitch
+    return None
+
+
+def batteries(data: dict) -> list[dict]:
+    """Einzelne Akkus der Drohne aus ``battery.batteries`` (Cloud API).
+
+    Je Akku: Seriennummer, Ladestand, Ladezyklen, Temperatur (°C),
+    Spannung (mV) und Tage, die er voll gelagert wurde. Fehlende Werte sind
+    None; Akkus ohne Seriennummer werden übergangen.
+    """
+
+    battery = data.get("battery")
+    items = battery.get("batteries") if isinstance(battery, dict) else None
+    result = []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        serial = item.get("sn")
+        if not isinstance(serial, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", serial):
+            continue
+        cycles = _number(item.get("loop_times"), 0, 100_000)
+        days = _number(item.get("high_voltage_storage_days"), 0, 10_000)
+        percent = _number(item.get("capacity_percent"), 0, 100)
+        voltage = _number(item.get("voltage"), 0, 100_000)
+        result.append({
+            "serial": serial,
+            "percent": int(percent) if percent is not None else None,
+            "cycles": int(cycles) if cycles is not None else None,
+            "temperature": _number(item.get("temperature"), -60, 150),
+            "voltage_mv": int(voltage) if voltage is not None else None,
+            "high_voltage_days": int(days) if days is not None else None,
+        })
+    return result

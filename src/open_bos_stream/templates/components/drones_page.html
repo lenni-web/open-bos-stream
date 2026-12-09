@@ -127,4 +127,37 @@
             </div>
         </section>
     </div>
+
+    <div class="settings-grid">
+        <section class="bos-card settings-section settings-section-flights settings-section-wide"
+            aria-labelledby="flight-log-title">
+            <div class="settings-section-header">
+                <span class="settings-icon" aria-hidden="true">{{ icon("drone", 20) }}</span>
+                <div>
+                    <span class="section-kicker">Aus den DJI-Flugdaten</span>
+                    <h2 id="flight-log-title">Flugbuch</h2>
+                    <p>Jeder Flug von Start bis Landung, automatisch erfasst. Pilot ist, wer an der Fernsteuerung
+                        angemeldet war{% if can.drones >= 3 %}; bei geteilten Geräten hier korrigieren{% endif %}.</p>
+                </div>
+            </div>
+            <div id="flight-log">
+                <p class="service-inline-status">Wird geladen …</p>
+            </div>
+        </section>
+
+        <section class="bos-card settings-section settings-section-batteries" aria-labelledby="drone-batteries-title">
+            <div class="settings-section-header">
+                <span class="settings-icon" aria-hidden="true">{{ icon("layers", 20) }}</span>
+                <div>
+                    <span class="section-kicker">Aus den DJI-Flugdaten</span>
+                    <h2 id="drone-batteries-title">Akkus</h2>
+                    <p>Ladezyklen, Temperaturen und Hinweise je Akku. Auffällige Akkus melden sich per Push
+                        und im Ereignisprotokoll der Wehr. Maßgeblich bleiben die Angaben des Herstellers.</p>
+                </div>
+            </div>
+            <div id="drone-batteries">
+                <p class="service-inline-status">Wird geladen …</p>
+            </div>
+        </section>
+    </div>
 </section>
