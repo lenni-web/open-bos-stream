@@ -198,6 +198,45 @@ class DroneAssignment:
             actor=display_name(user), kind="source",
         )
 
+    def incident_overview(self, user: dict, incident_id: int) -> dict:
+        """Drohnen eines Einsatzes mit Zustand und Rechten, dazu zuordenbare.
+
+        Zuordenbar sind freigegebene Drohnen mit Wehr, die das Konto bedienen
+        darf und die nicht schon aktiv im Einsatz sind (nur bei laufendem
+        Einsatz und Bearbeitungsrecht).
+        """
+
+        incident = self.incidents.require(user, incident_id)
+        can_edit = self.incidents.can_edit(user, incident)
+        running = incident["status"] == "running"
+        assignments = self.assignments(incident_id)
+        live = {item["serial"]: item for item in self.devices(user)}
+        for entry in assignments:
+            device = live.get(entry["serial"]) or {}
+            entry["state"] = device.get("state") or {"online": False}
+            entry["can_release"] = self.can_release(user, incident, entry["serial"])
+            entry["source_id"] = device.get("source_id")
+            entry["live"] = device.get("live") or {"status": "stopped", "message": ""}
+            entry["can_operate"] = bool(device.get("can_operate"))
+        available = []
+        if can_edit and running:
+            active = {entry["serial"] for entry in assignments if entry["active"]}
+            available = [
+                {"serial": item["serial"], "name": item["name"] or item["model"],
+                 "online": item["state"]["online"]}
+                for item in live.values()
+                if item["kind"] == "aircraft" and not item["blocked"] and item["organization_id"]
+                and item["serial"] not in active
+                and may(user, "drones", OPERATE, item["organization_id"])
+            ]
+        return {
+            "drones": assignments,
+            "summary": self.summary(incident_id),
+            "available": available,
+            "can_edit": can_edit,
+            "running": running,
+        }
+
     def active_serials(self, incident_ids: list[int]) -> list[str]:
         """Drohnen, die diesen laufenden Einsätzen gerade zugeordnet sind."""
 

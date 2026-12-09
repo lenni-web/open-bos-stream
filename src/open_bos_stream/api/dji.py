@@ -22,11 +22,8 @@ from open_bos_stream.auth.permissions import (
     OPERATE,
     VIEW,
     allowed_orgs,
-    may,
 )
 from open_bos_stream.auth.roles import PUBLIC, VIEWER, need
-from open_bos_stream.core.config_apply import ConfigApplyError
-from open_bos_stream.core.models import SOURCE_PROFILE_IDS
 from open_bos_stream.core.paths import TEMPLATES_DIR
 from open_bos_stream.dji import accounts
 from open_bos_stream.dji.config import public_addresses
@@ -129,16 +126,6 @@ async def pilot_live(payload: AccountRequest, user: Account, dji: Dji):
     return JSONResponse(answer, headers={"Cache-Control": "no-store"})
 
 
-async def _drop_account(dji: DjiRuntime, serial: str) -> None:
-    """Zugang einer gesperrten oder entfernten Fernsteuerung löschen."""
-
-    if getattr(dji.load_config(), "device_accounts", False) and accounts.SERIAL.match(serial):
-        try:
-            await run_in_threadpool(accounts.remove, serial)
-        except accounts.AccountError:
-            pass  # Bereits protokolliert; die Anwendung ignoriert das Gerät.
-
-
 # ----------------------------------------------------------------------
 # Quellen der eigenen Wehr (nur lesen)
 # ----------------------------------------------------------------------
@@ -201,36 +188,8 @@ class DeviceUpdate(BaseModel):
     blocked: bool | None = None
 
 
-def _receiver_view(dji: DjiRuntime, device: dict) -> dict:
-    """Livebild-Einstellungen der Drohne, ohne Adresse und Schlüssel."""
-
-    source = dji.receivers().get(device.get("source_id"))
-    quality = device.get("live_quality") or 0
-    if source is None:
-        return {"enabled": False, "profile": "direct", "record": True, "quality": quality}
-    return {"enabled": source.enabled, "profile": source.profile,
-            "record": source.incident_recording, "quality": quality}
-
-
 async def _devices(dji: DjiRuntime, user: dict) -> dict:
-    service = dji.drones()
-    settings = dji.load_config()
-    organizations = await run_in_threadpool(service.incidents.all_organizations)
-    managed = allowed_orgs(user, "drones", MANAGE)
-    return {
-        "devices": [
-            item | {"receiver": _receiver_view(dji, item)}
-            for item in await run_in_threadpool(service.devices, user)
-        ],
-        "organizations": [
-            {"id": item["id"], "name": item["short_name"] or item["name"]}
-            for item in organizations if managed is None or item["id"] in managed
-        ],
-        "organization_names": {item["id"]: item["short_name"] or item["name"] for item in organizations},
-        "profiles": [item for item in SOURCE_PROFILE_IDS if item not in dji.config.hidden_source_profiles],
-        "configured": settings.licensed,
-        "broker_connected": dji.connected,
-    }
+    return await run_in_threadpool(dji.device_overview, user)
 
 
 @router.get("/api/dji/devices", dependencies=[VIEWER])
@@ -242,7 +201,7 @@ async def list_devices(user: Account, dji: Dji) -> dict:
 async def update_device(serial: str, payload: DeviceUpdate, user: Account, dji: Dji) -> dict:
     await _call(dji.drones().update_device, user, serial, **payload.model_dump(exclude_unset=True))
     if payload.blocked:
-        await _drop_account(dji, serial)
+        await run_in_threadpool(dji.drop_account, serial)
     await _call(dji.sync_receiver, serial)
     return await _devices(dji, user)
 
@@ -251,7 +210,7 @@ async def update_device(serial: str, payload: DeviceUpdate, user: Account, dji: 
 async def delete_device(serial: str, user: Account, dji: Dji) -> dict:
     device = await run_in_threadpool(dji.drones().device, serial)
     await _call(dji.drones().delete_device, user, serial)
-    await _drop_account(dji, serial)
+    await run_in_threadpool(dji.drop_account, serial)
     if device:
         await run_in_threadpool(dji.receivers().remove, device["source_id"])
     return await _devices(dji, user)
@@ -265,52 +224,9 @@ class LiveSettings(BaseModel):
     quality: int | None = Field(default=None, ge=0, le=4)
 
 
-def _apply_live(dji: DjiRuntime, user: dict, serial: str, changes: dict) -> None:
-    service = dji.drones()
-    device = service.device(serial)
-    if device is None or device["kind"] != "aircraft" or not service.can_see(user, device):
-        raise LookupError("Drohne nicht gefunden.")
-    autostart = changes.pop("autostart", None)
-    quality = changes.pop("quality", None)
-    settings = {key: value for key, value in changes.items() if value is not None}
-    if settings:
-        if not service.can_manage(user, device):
-            raise IncidentAccessError("Das Livebild richten Admins der Wehr ein.")
-        if not device["organization_id"]:
-            raise IncidentError("Bitte die Drohne zuerst einer Wehr zuordnen.")
-        values = {}
-        profile = settings.get("profile")
-        if profile:
-            if profile not in SOURCE_PROFILE_IDS or profile in dji.config.hidden_source_profiles:
-                raise IncidentError("Dieses Empfangsprofil ist nicht freigegeben.")
-            values["profile"] = profile
-        if "enabled" in settings:
-            values["enabled"] = settings["enabled"]
-        if "record" in settings:
-            values["incident_recording"] = settings["record"]
-        if dji.receivers().get(device["source_id"]) is None and not settings.get("enabled"):
-            raise IncidentError("Bitte zuerst das Livebild einschalten.")
-        if settings.get("enabled") is False:
-            if service.live.view(serial, service.clock())["status"] in ("starting", "live"):
-                try:
-                    service.stop_live(user, serial)
-                except (IncidentError, IncidentAccessError):
-                    pass  # Ausschalten gelingt auch ohne erreichbare Fernsteuerung.
-            service.set_live(user, serial, autostart=False)
-        try:
-            source_id = dji.receivers().save(device, **values)
-        except (ConfigApplyError, ValueError) as exc:
-            raise IncidentError(f"Livebild nicht eingerichtet: {exc}") from exc
-        service.set_live(user, serial, source_id=source_id)
-    if autostart is not None:
-        service.set_live(user, serial, autostart=autostart)
-    if quality is not None:
-        service.set_quality(user, serial, quality)
-
-
 @router.put("/api/dji/devices/{serial}/live", dependencies=[VIEWER])
 async def live_settings(serial: str, payload: LiveSettings, user: Account, dji: Dji) -> dict:
-    await _call(_apply_live, dji, user, serial, payload.model_dump(exclude_unset=True))
+    await _call(dji.apply_live_settings, user, serial, payload.model_dump(exclude_unset=True))
     return await _devices(dji, user)
 
 
@@ -354,51 +270,21 @@ class LocationIn(BaseModel):
     age: float | None = None
 
 
-def _incident_drones(service, user: dict, incident_id: int) -> dict:
-    incident = service.incidents.require(user, incident_id)
-    can_edit = service.incidents.can_edit(user, incident)
-    assignments = service.assignments(incident_id)
-    live = {item["serial"]: item for item in service.devices(user)}
-    for entry in assignments:
-        entry["state"] = (live.get(entry["serial"]) or {}).get("state") or {"online": False}
-        entry["can_release"] = service.can_release(user, incident, entry["serial"])
-        device = live.get(entry["serial"]) or {}
-        entry["source_id"] = device.get("source_id")
-        entry["live"] = device.get("live") or {"status": "stopped", "message": ""}
-        entry["can_operate"] = bool(device.get("can_operate"))
-    available = []
-    if can_edit and incident["status"] == "running":
-        active = {entry["serial"] for entry in assignments if entry["active"]}
-        available = [
-            {"serial": item["serial"], "name": item["name"] or item["model"], "online": item["state"]["online"]}
-            for item in live.values()
-            if item["kind"] == "aircraft" and not item["blocked"] and item["organization_id"]
-            and item["serial"] not in active and may(user, "drones", OPERATE, item["organization_id"])
-        ]
-    return {
-        "drones": assignments,
-        "summary": service.summary(incident_id),
-        "available": available,
-        "can_edit": can_edit,
-        "running": incident["status"] == "running",
-    }
-
-
 @router.get("/api/incidents/{incident_id}/drones", dependencies=[VIEWER])
 async def incident_drone_list(incident_id: int, user: Account, drones: Drones) -> dict:
-    return await _call(_incident_drones, drones, user, incident_id)
+    return await _call(drones.incident_overview, user, incident_id)
 
 
 @router.post("/api/incidents/{incident_id}/drones/{serial}", dependencies=[VIEWER])
 async def assign_drone(incident_id: int, serial: str, user: Account, drones: Drones) -> dict:
     await _call(drones.assign, user, incident_id, serial)
-    return await _call(_incident_drones, drones, user, incident_id)
+    return await _call(drones.incident_overview, user, incident_id)
 
 
 @router.delete("/api/incidents/{incident_id}/drones/{serial}", dependencies=[VIEWER])
 async def release_drone(incident_id: int, serial: str, user: Account, drones: Drones) -> dict:
     await _call(drones.release, user, incident_id, serial)
-    return await _call(_incident_drones, drones, user, incident_id)
+    return await _call(drones.incident_overview, user, incident_id)
 
 
 @router.get("/api/incidents/{incident_id}/positions", dependencies=[VIEWER])

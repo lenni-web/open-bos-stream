@@ -9,6 +9,13 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Changed
+- Intern: Die Regeln zum Einrichten des Drohnen-Livebilds, die Geräteübersicht
+  und das Entfernen des Broker-Kontos liegen jetzt in `dji/runtime.py`, die
+  Übersicht der Drohnen im Einsatz im Drohnendienst
+  (`dji/drones/assignment.py`). Der Router `api/dji.py` ruft sie nur noch
+  auf. Verhalten unverändert.
+
 ---
 
 ## [0.29.6] - 2026-12-06
