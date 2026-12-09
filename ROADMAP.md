@@ -10,7 +10,11 @@ funktional weiterentwickelt.
 
 ---
 
-# Erreichter Stand (bis 0.12.x)
+# Erreichter Stand (bis 0.29.x)
+
+Grundlagen aus den Versionen bis 0.12, ergänzt um den heutigen Stand.
+Organisationen, Einsätze, Checklisten und DJI-Anbindung im Einzelnen unter
+„Weiterentwicklung zu „Open BOS““.
 
 ### Grundlage und Betrieb
 
@@ -22,7 +26,8 @@ funktional weiterentwickelt.
 
 ### Quellen und Streaming
 
-- [x] Bis zu acht gleichwertige Quellen (RTMP, RTSP, SRT, UDP, HTTP, HLS, Capture Card)
+- [x] Gleichwertige Quellen (RTMP, RTSP, SRT, UDP, HTTP, HLS, Capture Card) ohne
+  feste Obergrenze; stattdessen Überwachung der Serverlast
 - [x] Stream Copy, Zeitstempel-Reparatur, Niedriglatenz-Reparatur und Transcoding je Quelle
 - [x] Mehrquellen-Vorschauprofile (480p ausgewogen, 360p sparsam)
 - [x] RTSP-Vorschau-URL mit bedarfsgesteuertem Vollbild-Relay
@@ -32,7 +37,17 @@ funktional weiterentwickelt.
 
 ### Sicherheit
 
-- [x] Rollen Viewer, Admin und Superadmin mit Prüfung in Oberfläche und API
+- [x] Organisationsbaum Landkreis → Samtgemeinde → Ortswehr; Rechte vererben
+  sich nach unten
+- [x] Rollen in der Datenbank, frei anpassbar: je Modul (Einsätze, Checklisten,
+  Vorlagen und Dokumente, Livebilder, Aufnahmen, Gastlinks, Drohnen,
+  Organisation, Benutzer) eine Stufe Ansehen, Bedienen oder Verwalten, dazu
+  die Häkchen „Aufnahme und Snapshot auslösen“ und „Server-Einstellungen“
+- [x] Mitgelieferte Rollen Zuschauer, Drohnenteam, Wehr-Admin und
+  Ortsbrandmeister; fest sind nur Superadmin (alle Rechte) und Gast
+- [x] Prüfung jeder Route in der API (kein Endpunkt ohne Rechteangabe, per
+  Test abgesichert) und Prüfung je Objekt und Organisation
+- [x] Zeitlich begrenzte Gastlinks für ausgewählte Drohnen und für Einsätze
 - [x] Anmeldesperre gegen Durchprobieren von Passwörtern
 - [x] RTMP-Publisher-Tokens je Quelle
 - [x] HLS/WHEP nur für angemeldete Benutzer (Caddy `forward_auth`)
@@ -43,7 +58,8 @@ funktional weiterentwickelt.
 
 - [x] FPS, Geschwindigkeit, Drop-/Dup-Frames, CPU und RAM je Quelle
 - [x] Gesundheitsbewertung und ffprobe-Tiefendiagnose je Quelle
-- [x] Bereinigtes Stream-Protokoll für Admins, Server-Neustart für Superadmins
+- [x] Bereinigtes Stream-Protokoll mit Recht „Server-Einstellungen“,
+  Server-Neustart nur für Superadmins
 - [x] Browser-Testprotokoll, Mehrquellen-Lasttest und Server-Testmonitor
 
 ### Medien und Karte
