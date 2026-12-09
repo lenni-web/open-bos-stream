@@ -73,6 +73,7 @@ Organisationen, Einsätze, Checklisten und DJI-Anbindung im Einzelnen unter
 
 # Letzte Releases
 
+- **0.30.1** (2026-12-09): Funktionsübersicht (PDF) auf Stand 0.30
 - **0.30.0** (2026-12-09): Einsatzauswertung aus den Flugdaten:
   automatisches Flugbuch, Akku-Hinweise, überflogene Fläche je Quadrant,
   Funde (Web, Livebild, Pilot 2) und taktische Zeichen angelehnt an die DV 102

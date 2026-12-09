@@ -11,6 +11,15 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ---
 
+## [0.30.1] - 2026-12-09
+
+### Geändert
+
+- Funktionsübersicht (PDF auf der Anmeldeseite) auf Stand 0.30: Flugbuch,
+  Akkus, überflogene Fläche, Funde und taktische Zeichen.
+
+---
+
 ## [0.30.0] - 2026-12-09
 
 ### Hinzugefügt
