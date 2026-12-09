@@ -15,6 +15,11 @@ Dieses Projekt orientiert sich an den Empfehlungen von
   Übersicht der Drohnen im Einsatz im Drohnendienst
   (`dji/drones/assignment.py`). Der Router `api/dji.py` ruft sie nur noch
   auf. Verhalten unverändert.
+- Intern: Ausstellen und Prüfen des Tokens für die Karte in Pilot 2 liegt in
+  `dji/pilot_access.py`, die Regeln für Gastlinks (wer sie verwaltet,
+  Anlegen, Sperren, Gültigkeit beim Öffnen) in `auth/guest_admin.py`. Die
+  Router `api/pilot.py` und `api/guest.py` rufen sie nur noch auf.
+  Verhalten unverändert.
 
 ---
 

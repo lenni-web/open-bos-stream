@@ -1,8 +1,8 @@
 """Schnittstelle für die Karte in DJI Pilot 2: Token, Ebenen, Lagebild, WebSocket.
 
 Pilot 2 sendet kein Sitzungs-Cookie, sondern den Token aus ``/dji``
-(Kopfzeile ``x-auth-token``, beim WebSocket als Parameter). Er gehört zu
-einem Konto und einer Fernsteuerung; beides wird bei jedem Zugriff geprüft.
+(Kopfzeile ``x-auth-token``, beim WebSocket als Parameter). Ausstellen und
+Prüfen übernimmt ``dji/pilot_access.py``.
 """
 
 from __future__ import annotations
@@ -12,17 +12,17 @@ import re
 import time
 
 import anyio
-from fastapi import APIRouter, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from open_bos_stream.api import deps
-from open_bos_stream.api.deps import Account, Auth, Dji
+from open_bos_stream.api.deps import Account, Pilot
 from open_bos_stream.api.dji import AccountRequest, _call
-from open_bos_stream.auth.permissions import OPERATE, anywhere, may
+from open_bos_stream.auth.permissions import OPERATE
 from open_bos_stream.auth.roles import PUBLIC, VIEWER, need
-from open_bos_stream.dji import accounts, situation
+from open_bos_stream.dji import situation
 from open_bos_stream.dji.mapsync import PilotMap, changes, refresh_all
 from open_bos_stream.incidents.service import IncidentError
 
@@ -30,10 +30,6 @@ from open_bos_stream.incidents.service import IncidentError
 router = APIRouter(tags=["DJI Pilot 2 Karte"])
 logger = logging.getLogger(__name__)
 
-TOKEN_PURPOSE = "pilot"
-# Länger als eine Sitzung: Während eines langen Einsatzes darf die Karte nicht
-# unbemerkt stehen bleiben. Entzug: Gerät sperren oder Konto deaktivieren.
-TOKEN_SECONDS = 7 * 24 * 60 * 60
 # Abstand, in dem der WebSocket nach Änderungen sieht.
 PUSH_SECONDS = 3.0
 BASE = "/map/api/v1/workspaces/{workspace_id}"
@@ -70,41 +66,15 @@ def pilot_map() -> PilotMap:
 def _session(token: str | None) -> tuple[dict, dict] | None:
     """Konto und Fernsteuerung eines Tokens, oder None ohne Zugang."""
 
-    if not deps.dji_runtime().load_config().licensed:
-        return None
-    auth = deps.auth_service()
-    user = auth.verify_token(token, purpose=TOKEN_PURPOSE)
-    if user is None:
-        return None
-    serial = auth.token_claim(token, "serial")
-    device = deps.drone_service().device(str(serial or ""))
-    if device is None or device["kind"] != "controller" or device["blocked"]:
-        return None
-    if device["organization_id"]:
-        if not may(user, "drones", OPERATE, device["organization_id"]):
-            return None
-    elif not anywhere(user, "drones", OPERATE):
-        return None
-    return user, device
+    return deps.pilot_access().session(token)
 
 
 @router.post("/api/dji/pilot-token", dependencies=[need(("drones", OPERATE))])
-async def pilot_token(payload: AccountRequest, user: Account, dji: Dji, auth: Auth):
+async def pilot_token(payload: AccountRequest, user: Account, pilot: Pilot):
     """Token, mit dem diese Fernsteuerung die Karte abruft."""
 
-    serial = payload.serial.strip()
-    if not dji.load_config().licensed or not accounts.SERIAL.match(serial):
-        raise HTTPException(status_code=422, detail="Für diese Fernsteuerung gibt es keine Karte.")
-    await _call(dji.drones().register_controller, user, serial)
-    token = await run_in_threadpool(
-        lambda: auth.create_token(
-            user, purpose=TOKEN_PURPOSE, claims={"serial": serial}, seconds=TOKEN_SECONDS))
-    return JSONResponse(
-        # Pilot 2 zeigt den Namen an und stellt ihn gezeichneten Elementen
-        # voran: die Wehr, nicht die Person (geteiltes Gerät).
-        {"token": token, "user_name": dji.drones().unit_name(serial) or dji.load_config().platform_name},
-        headers={"Cache-Control": "no-store"},
-    )
+    answer = await _call(pilot.issue_token, user, payload.serial)
+    return JSONResponse(answer, headers={"Cache-Control": "no-store"})
 
 
 # ----------------------------------------------------------------------
@@ -125,7 +95,7 @@ async def _handle(request: Request, workspace_id: str, action):
     session = await run_in_threadpool(_session, request.headers.get("x-auth-token"))
     if session is None:
         return _answer(status=401, code=401, message="Anmeldung abgelaufen. Bitte /dji neu öffnen.")
-    if workspace_id != deps.dji_runtime().load_config().workspace():
+    if workspace_id != deps.pilot_access().workspace():
         return _answer(status=404, code=404, message="Unbekannter Arbeitsbereich.")
     try:
         return _answer(await run_in_threadpool(action, *session))

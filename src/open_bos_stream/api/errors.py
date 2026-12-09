@@ -10,6 +10,8 @@ from __future__ import annotations
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from open_bos_stream.auth.guest_admin import GuestLinkAccessError, GuestLinkNotFoundError
+from open_bos_stream.auth.guest_links import GuestLinkError
 from open_bos_stream.auth.service import AuthError
 from open_bos_stream.org.access import OrgAccessError, OrgNotFoundError
 from open_bos_stream.org.service import OrgError
@@ -20,6 +22,10 @@ STATUS = (
     # Konflikte mit dem Bestand (Name vergeben, letzte Rolle, …).
     (OrgError, 409),
     (AuthError, 409),
+    # Gastlinks: fremde Wehr, unbekannt, ungültige Angaben.
+    (GuestLinkAccessError, 403),
+    (GuestLinkNotFoundError, 404),
+    (GuestLinkError, 422),
 )
 
 

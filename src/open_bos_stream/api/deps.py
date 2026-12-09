@@ -25,6 +25,7 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
 
+from open_bos_stream.auth.guest_admin import GuestLinkAdmin
 from open_bos_stream.auth.guest_links import GuestLinkStore
 from open_bos_stream.checklists.documents import DocumentStore
 from open_bos_stream.checklists.service import ChecklistService
@@ -37,6 +38,7 @@ from open_bos_stream.core.config_apply import ConfigApplyService
 from open_bos_stream.core.event_log import ServerEventLog
 from open_bos_stream.core.models import AppConfig
 from open_bos_stream.dashboard.service import DashboardService
+from open_bos_stream.dji.pilot_access import PilotAccess
 from open_bos_stream.dji.runtime import DjiRuntime
 from open_bos_stream.dji.service import DroneService
 from open_bos_stream.incidents.map import IncidentMap
@@ -246,6 +248,16 @@ def org_access(request: Request) -> OrgAccess:
     return OrgAccess(org_service(), current_user(request))
 
 
+def pilot_access() -> PilotAccess:
+    """Token der Karte in DJI Pilot 2 (auch im WebSocket zur Laufzeit)."""
+
+    return PilotAccess(auth_service(), dji_runtime())
+
+
+def guest_admin() -> GuestLinkAdmin:
+    return GuestLinkAdmin(guest_link_store(), runtime_config(), incident_service())
+
+
 def incident_map() -> IncidentMap:
     return IncidentMap(incident_service())
 
@@ -277,6 +289,7 @@ Views = Annotated[IncidentViews, Depends(incident_views)]
 Auth = Annotated[AuthService, Depends(auth_service)]
 EventLog = Annotated[ServerEventLog, Depends(event_log)]
 GuestLinks = Annotated[GuestLinkStore, Depends(guest_link_store)]
+GuestAdmin = Annotated[GuestLinkAdmin, Depends(guest_admin)]
 Push = Annotated[PushService, Depends(push_service)]
 AccountMails = Annotated[AccountMailService, Depends(account_mail_service)]
 RateLimiter = Annotated[LoginRateLimiter, Depends(login_rate_limiter)]
@@ -304,5 +317,6 @@ Checklists = Annotated[ChecklistService, Depends(checklist_service)]
 Documents = Annotated[DocumentStore, Depends(document_store)]
 Dji = Annotated[DjiRuntime, Depends(dji_runtime)]
 Drones = Annotated[DroneService, Depends(drone_service)]
+Pilot = Annotated[PilotAccess, Depends(pilot_access)]
 ConfigFiles = Annotated[ConfigLoader, Depends(config_loader)]
 Fullscreen = Annotated[FullscreenRelayManager, Depends(fullscreen_relay_manager)]

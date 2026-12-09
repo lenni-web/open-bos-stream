@@ -343,6 +343,10 @@ def test_admin_can_create_list_and_revoke(guest_env, monkeypatch) -> None:
     revoked = client.delete(f"/guest-links/{body['link']['id']}")
     assert revoked.json()["link"]["revoked_by"] == "admin"
 
+    missing = client.delete("/guest-links/gibt-es-nicht")
+    assert missing.status_code == 404
+    assert missing.json()["detail"] == "Gastlink wurde nicht gefunden."
+
 
 def test_guest_link_does_not_replace_existing_login(guest_env, monkeypatch) -> None:
     client, _, _, token, _ = guest_env
