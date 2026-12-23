@@ -9,6 +9,11 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+### Geändert
+
+- Python-Bibliotheken aktualisiert, unter anderem FastAPI 0.168.4,
+  Uvicorn 0.58.0, Starlette 1.11.2, cryptography 51.0.1 und paho-mqtt 2.2.0.
+
 ---
 
 ## [0.30.1] - 2026-12-09
