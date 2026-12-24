@@ -497,3 +497,13 @@ def test_network_credentials_are_redacted_from_runner_logs() -> None:
     assert _redact(
         "srt://example.test:8890?passphrase=secret"
     ) == "srt://example.test:8890?***"
+
+
+def test_zuschauerzahl_aus_neuer_und_alter_mediamtx_api():
+    neu = MediaMTXService._status_from_stream(
+        "drohne", {"readerCount": 3, "readers": []}, True
+    )
+    alt = MediaMTXService._status_from_stream(
+        "drohne", {"readers": [{}, {}]}, True
+    )
+    assert (neu.readers, alt.readers) == (3, 2)

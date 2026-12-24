@@ -1,5 +1,7 @@
 # Von Open BOS Stream verwaltete MediaMTX-Basiskonfiguration für lokale Geräte.
 api: yes
+# Nur lokal: die API ist von der Anmeldung ausgenommen.
+apiAddress: 127.0.0.1:9997
 
 authMethod: http
 authHTTPAddress: http://127.0.0.1:8000/internal/mediamtx/auth

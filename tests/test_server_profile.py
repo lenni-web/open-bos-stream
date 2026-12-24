@@ -95,7 +95,7 @@ def test_local_mediamtx_authenticates_rtmp_publishers() -> None:
     assert config["authHTTPAddress"] == (
         "http://127.0.0.1:8000/internal/mediamtx/auth"
     )
-    assert "apiAddress" not in config
+    assert config["apiAddress"] == "127.0.0.1:9997"
     assert "rtspAddress" not in config
     assert "publish" not in config["authHTTPExclude"]
 

@@ -82,11 +82,11 @@ class MediaMTXService:
             online=True,
             publisher=True,
             path=path,
-            readers=len(
-                stream.get(
-                    "readers",
-                    [],
-                )
+            # Ab MediaMTX 1.22 „readerCount“; „readers“ ist veraltet und
+            # bleibt als Rückfall für ältere Installationen.
+            readers=stream.get(
+                "readerCount",
+                len(stream.get("readers", [])),
             ),
 
             ready=stream.get(
