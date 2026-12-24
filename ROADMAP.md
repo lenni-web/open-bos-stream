@@ -73,6 +73,8 @@ Organisationen, Einsätze, Checklisten und DJI-Anbindung im Einzelnen unter
 
 # Letzte Releases
 
+- **0.30.2** (2026-12-24): MediaMTX 1.23.0 als Standard, Python-Bibliotheken
+  aktualisiert, MediaMTX-API im lokalen Profil nur noch auf 127.0.0.1
 - **0.30.1** (2026-12-09): Funktionsübersicht (PDF) auf Stand 0.30
 - **0.30.0** (2026-12-09): Einsatzauswertung aus den Flugdaten:
   automatisches Flugbuch, Akku-Hinweise, überflogene Fläche je Quadrant,

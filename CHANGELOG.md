@@ -9,6 +9,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.30.2] - 2026-12-24
+
 ### Geändert
 
 - Python-Bibliotheken aktualisiert, unter anderem FastAPI 0.168.4,
