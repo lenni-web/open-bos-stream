@@ -73,6 +73,8 @@ Organisationen, Einsätze, Checklisten und DJI-Anbindung im Einzelnen unter
 
 # Letzte Releases
 
+- **0.30.3** (2026-12-30): Python-Bibliotheken, MapLibre GL 6.23.1 und
+  hls.js 1.7.5 aktualisiert
 - **0.30.2** (2026-12-24): MediaMTX 1.23.0 als Standard, Python-Bibliotheken
   aktualisiert, MediaMTX-API im lokalen Profil nur noch auf 127.0.0.1
 - **0.30.1** (2026-12-09): Funktionsübersicht (PDF) auf Stand 0.30

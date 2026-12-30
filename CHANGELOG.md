@@ -9,6 +9,10 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ## [Unreleased]
 
+---
+
+## [0.30.3] - 2026-12-30
+
 ### Geändert
 
 - Python-Bibliotheken aktualisiert: FastAPI 0.168.5, AnyIO 4.17.0,
