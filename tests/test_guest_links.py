@@ -228,6 +228,16 @@ def test_guest_link_opens_reduced_view_only(guest_env, monkeypatch) -> None:
     assert "runtime" not in status["sources"][0]
 
 
+def test_head_request_does_not_open_guest_link(guest_env) -> None:
+    # HEAD (nur Kopfzeilen, z. B. Link-Prüfer) darf keinen Zugriff zählen und
+    # nichts ins Tagebuch schreiben. FastAPI ab 0.170.0 führt dafür den
+    # GET-Code aus.
+    client, store, _, token, _ = guest_env
+    response = client.head(f"/g/{token}", follow_redirects=False)
+    assert response.status_code == 405
+    assert store.find_by_token(token).last_used_at is None
+
+
 def test_invalid_guest_link_shows_friendly_page(guest_env) -> None:
     client = guest_env[0]
     response = client.get("/g/falsch", follow_redirects=False)

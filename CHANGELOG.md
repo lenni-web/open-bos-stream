@@ -11,7 +11,7 @@ Dieses Projekt orientiert sich an den Empfehlungen von
 
 ### Geändert
 
-- Python-Bibliotheken aktualisiert: FastAPI 0.170.4, AnyIO 4.17.0,
+- Python-Bibliotheken aktualisiert: FastAPI 0.168.5, AnyIO 4.17.0,
   annotated-types 0.9.0; für Tests httpx2 und httpcore2 2.18.4.
 - Kartenbibliothek MapLibre GL 6.23.1 und Videoplayer hls.js 1.7.5.
 
