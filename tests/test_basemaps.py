@@ -212,7 +212,7 @@ def test_maplibre_6_is_loaded_as_module() -> None:
     assert "@license 3-Clause BSD" in (vendor / "maplibre-gl.mjs").read_text(
         encoding="utf-8"
     )[:400]
-    assert "v6.19.0" in (vendor / "maplibre-gl.mjs").read_text(encoding="utf-8")[:400]
+    assert "v6.23.1" in (vendor / "maplibre-gl.mjs").read_text(encoding="utf-8")[:400]
     assert (vendor / "maplibre-gl-worker.mjs").is_file()
     assert not (vendor / "maplibre-gl.js").exists()
     for template in ("index.html", "guest.html"):

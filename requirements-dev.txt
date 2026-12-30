@@ -1,7 +1,7 @@
 # Entwicklung und Tests: pip install -r requirements-dev.txt
 -r requirements.txt
-httpcore2==2.18.1
-httpx2==2.18.1
+httpcore2==2.18.4
+httpx2==2.18.4
 iniconfig==2.3.1
 packaging==26.4
 pluggy==1.7.0
